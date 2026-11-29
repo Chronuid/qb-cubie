@@ -28,8 +28,8 @@ def _filesystem_mapping(paths: Any, field: str) -> dict[str, str]:
         path = Path(str(value).rstrip("/\\"))
         if path.name in normalized and Path(normalized[path.name]) != path:
             raise ValueError(
-                f"STATE-GUARD: {field}: ambiguous destination {path.name!r} for sources "
-                f"{normalized[path.name]!r} and {str(value)!r}; use an explicit destination-to-source mapping."
+                f"STATE-GUARD: {field}: ambiguous destination '{path.name}' for sources "
+                f"'{normalized[path.name]}' and '{value}'; use an explicit destination-to-source mapping."
             )
         normalized.setdefault(path.name, str(value))
     return normalized
@@ -148,4 +148,7 @@ class _Hydrator:
 
     @staticmethod
     def _invalid(destination: object, detail: str) -> ValueError:
-        return ValueError(f"Invalid pre.fs destination {destination!r}: {detail}")
+        formatted = (
+            f"'{destination}'" if isinstance(destination, (str, PathLike)) else repr(destination)
+        )
+        return ValueError(f"Invalid pre.fs destination {formatted}: {detail}")
