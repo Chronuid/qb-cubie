@@ -58,3 +58,40 @@ AssertionError: EBT-Assert failed for step 'cubie_run_bug008_m8_docensurance_sin
 ### Lösungsoptionen (ohne Aufweichung von `src/`)
 1. **Option A (Empfohlen — Minimal-Invasiv, `0` Assertion-Edits):** In `_build_doc_ensurance_candidate("doc_ruleset")` `DocRuleSet(rules=(NoOutput(severity="error"), HighComplexity(max_lines=30, severity="error")))` verwenden (oder in `run_parity` für `"doc_ruleset"` ein Snippet mit `> 30` Zeilen gegen `CUBIE_DOC_RULES` schreiben). Dadurch schlägt die enthaltene `error`-Regel deterministisch an, `passed` wird `False`, und `WorldState(returns={..., "passed": False, ...})` bleibt zu 100 % unverändert.
 2. **Option B:** `passed` für `"doc_ruleset"` in `test_ebt_m8_doc_ensurance_single_instance_rules_parity` auf `True` parametrisieren (entspricht ebenfalls dem `CUBIE_DOC_RULES`-Vertrag, ändert aber den erwarteten Return-Wert im Test).
+
+---
+
+## Audit-Abschluss (`NODE_GREEN_AUDIT` — `orchestrator_attempt_2`)
+
+**Status: RESOLVED**
+
+- **Ausgangs-Commit (`HEAD`):** `3f8c697e` (`fix(docframe,ci): implement BUG-008/009 and escalate 2 test fixtures to GREEN_AUDIT`)
+- **Pre-Flight-Triage:** Sauberes Arbeitsverzeichnis (`git status --short` leer, keine Klasse-3-Altlasten).
+
+### 1. Eigenständiger Reproduktions- & Falsifikationsbeleg (`AUDIT-REPRO` & `AUDIT-VERDICT`)
+1. **Unabhängige Reproduktion (`0` Edits):**
+   - `.venv/bin/python -m pytest -q tests/tests_core/tests_services/tests_doc_frame/test_bug_008_foot_and_ruleset.py` lieferte reproduzierbar `2 failed, 52 passed in 15.76s` für exakt die beiden protokollierten Tests:
+     - `test_ebt_m7_footless_docs_still_check_head_and_router_anti_vacuous_pass[footless-f2-missing-prov]` (`DOCFRAME-OUTDATED` statt `DOCFRAME-PROVENANCE-INCOMPLETE`)
+     - `test_ebt_m8_doc_ensurance_single_instance_rules_parity[doc-ruleset]` (`passed: True` statt `passed: False`)
+2. **Urteil Befund 1 — `CONFIRMED` (Fixture-Injektionsfehler, `0` Assertion-Edits):**
+   - Spezifikation (`docs/services/GUIDE_DocFrame.md`, §4.2, §5.1, §7) und Implementierung (`ProvenanceBlock.render` in `src/qb_cubie/core/services/doc_frame/frame_blocks.py:400-431`, `_find_incomplete_provenance` in `src/qb_cubie/core/services/doc_frame/doc_frame_rules.py:78-86`, sowie Vergleichs-Fixture `_write_incomplete_provenance_doc` in `tests/tests_core/tests_services/tests_doc_frame/test_docframe_rules_and_guards.py:94-102`) definieren einheitlich, dass Tag-Attribute (`env`, `model`, `effort`) beim Provenance-Merge Vorrang vor leeren Bullet-Zeilen haben.
+   - Da `_seed_preset_doc` in `REPORT.md` `model="Neon"` am `head`-Tag setzt und `missing_provenance` nur `- **Modell:** Neon` geleert hat, blieb `Modell` über das Tag-Attribut vollständig und löste korrekt `DOCFRAME-OUTDATED` aus.
+   - **Gewählte Reparatur (Option A, `0` Assertion-Edits):** In `test_ebt_m7_footless_docs_still_check_head_and_router_anti_vacuous_pass` wird bei `fault_kind == "missing_provenance"` zusätzlich ` model="Neon"` vom `head`-Tag entfernt (`text.replace(' model="Neon"', "").replace("- **Modell:** Neon", "- **Modell:** ")`). Alle Assertions (`expected_diags` / `WorldState`) blieben zu 100 % unverändert.
+3. **Urteil Befund 2 — `CONFIRMED` (Test-Input-Widerspruch, `0` Assertion-Edits):**
+   - `CUBIE_DOC_RULES` (`src/qb_cubie/core/services/doc_ensurance/doc_rules.py:202-207`) definiert `NoOutput(severity="warning")` und `HighComplexity(max_lines=30, severity="error")` (verifiziert auch über `tests/test_doc_ensurance.py:25-32`). `DocEnsurance._report` (`src/qb_cubie/core/services/doc_ensurance/doc_ensurance.py:333-346`) setzt `passed=False` ausschließlich bei mindestens einer `error`-Diagnose.
+   - `_EMPTY_OUT_CODE_DOC` besitzt 1 Codezeile mit leerem Output-Block und löst unter `CUBIE_DOC_RULES` korrekt nur `DOC-NO-OUTPUT` (`warning`) bei `passed=True` aus. Eine unabhängige Probe gegen `DocEnsurance(..., rules=DocRuleSet(rules=CUBIE_DOC_RULES))` mit einem 32-zeiligen Codeblock bestätigte deterministisch `DOC-HIGH-COMPLEXITY` (`error`) und `passed=False` sowohl für Einzelinstanz als auch 1-Tupel.
+   - **Gewählte Reparatur (Option A2, `0` Assertion-Edits & Erhalt von `CUBIE_DOC_RULES`):** Definition von `_HIGH_COMPLEXITY_CODE_DOC` (32 Codezeilen mit passendem Output `1`) und Verwendung dieses Inputs für `kind == "doc_ruleset"` in `test_ebt_m8_doc_ensurance_single_instance_rules_parity`. Damit bleiben sowohl `DocRuleSet(rules=CUBIE_DOC_RULES)` in `_build_doc_ensurance_candidate` als auch sämtliche Assertions (`WorldState`) zu 100 % unverändert.
+
+### 2. Verifikationstabelle nach dem letzten Edit (`AUDIT-FIX`)
+
+| Prüfung | Kommando | Ergebnis |
+| :--- | :--- | :--- |
+| **Gezielter BUG-008-Test** | `.venv/bin/python -m pytest -q tests/tests_core/tests_services/tests_doc_frame/test_bug_008_foot_and_ruleset.py` | **`54 passed in 15.66s`** |
+| **Abhängige Suiten & Gates** | `.venv/bin/python -m pytest -q tests/tests_core/tests_services/tests_doc_frame/ tests/test_doc_frame.py tests/test_doc_ensurance.py tests/tests_meta/test_ci_workflow_docs_gate.py tests/test_styleguide.py tests/tests_core/tests_services/test_service_architecture_gate.py` | **`206 passed in 50.60s`** |
+| **Ruff (Testdatei)** | `.venv/bin/ruff check tests/tests_core/tests_services/tests_doc_frame/test_bug_008_foot_and_ruleset.py` | **`All checks passed!`** |
+| **Mypy (Testdatei)** | `MYPYPATH=src .venv/bin/mypy tests/tests_core/tests_services/tests_doc_frame/test_bug_008_foot_and_ruleset.py` | **`Success: no issues found in 1 source file`** |
+
+### 3. Schreibgrenzen-Nachweis & Lebenszyklus-Hygiene (`E5a`)
+- **`git diff --name-only`:** Ausschließlich `tests/tests_core/tests_services/tests_doc_frame/test_bug_008_foot_and_ruleset.py` und `tests/GREEN_AUDIT.md` (`src/` = `0`, `docs/` = `0`, Root-`*.md` = `0`, `scripts/` = `0`, `.github/` = `0`).
+- **Lebenszyklus (`E5a`):** `tests/GREEN_AUDIT.md` bleibt nach `Status: RESOLVED` bewusst im Repository erhalten und wird erst nach grünem Abschluss von `NODE_LIVING_DOCS` archiviert bzw. bereinigt.
+

@@ -63,6 +63,15 @@ _PRINT_CODE_DOC = (
     "<details>\n<summary>Ergebnis</summary>\n\n```text\nhello\n```\n</details>\n"
 )
 
+_HIGH_COMPLEXITY_CODE_DOC = (
+    "# Guide\n\n"
+    "Ausreichend lange Erklärung für ein Beispiel mit mehr als dreißig Codezeilen.\n\n"
+    "```python\n"
+    + "\n".join("value = 1" for _ in range(31))
+    + "\nprint(value)\n```\n\n"
+    "<details>\n<summary>Ergebnis</summary>\n\n```text\n1\n```\n</details>\n"
+)
+
 
 class _LegacyFileCheckProbe:
     """Minimal FileCheckProtocol probe for single-instance rules= parity tests."""
@@ -736,7 +745,7 @@ def test_ebt_m7_footless_docs_still_check_head_and_router_anti_vacuous_pass(
         doc_path = _seed_preset_doc(root, preset_id, "")
         text = doc_path.read_text(encoding="utf-8")
         if fault_kind == "missing_provenance":
-            text = text.replace("- **Modell:** Neon", "- **Modell:** ")
+            text = text.replace(' model="Neon"', "").replace("- **Modell:** Neon", "- **Modell:** ")
         elif fault_kind == "stale_head":
             text = text.replace("- **Modell:** Neon", "- **Modell:** OutdatedModel")
         elif fault_kind == "stale_router":
@@ -996,7 +1005,9 @@ def test_ebt_m8_doc_ensurance_single_instance_rules_parity(kind: str) -> None:
     def run_parity() -> dict[str, Any]:
         root = Path.cwd()
         guide = root / "GUIDE_Demo.md"
-        if kind in {"doc_ruleset", "doc_rule_protocol"}:
+        if kind == "doc_ruleset":
+            guide.write_text(_HIGH_COMPLEXITY_CODE_DOC, encoding="utf-8")
+        elif kind == "doc_rule_protocol":
             guide.write_text(_EMPTY_OUT_CODE_DOC, encoding="utf-8")
         elif kind == "workspace_rule_protocol":
             guide.write_text(_VALID_CODE_DOC, encoding="utf-8")
