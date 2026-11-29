@@ -6,11 +6,11 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Final
 
-from ...protocols import Reporter
+from ...protocols import FileCheckProtocol, Reporter
 from ...reporter import PytestReporter
 from ...service_core.markdown import apply_span_replacements
 from ...service_core.reporting import ServiceReport
-from ...service_core.rules import FileCheckRunner
+from ...service_core.rules import FileCheckRunner, WorkspaceCheckRuleProtocol
 from ...service_core.workspace import FileSource, atomic_write_text, load_sources, normalize_excludes
 from ._catalog_scanner import parse_frame_spans
 from .adapters import build_workspace_catalog, normalize_frame_patterns, resolve_target_path
@@ -30,6 +30,7 @@ from .presets import (
     STD_FOOTER_BLOCKS,
     STD_HEAD_BLOCKS,
     FramePattern,
+    should_preserve_foot_span,
 )
 from .protocols import (
     DocFrameReport,
@@ -37,6 +38,7 @@ from .protocols import (
     FrameRenderContext,
     FrameSpan,
 )
+from .rule_profiles import DocFrameRuleSet, FrameRuleProfile
 
 __all__ = [
     "AUTO_INDEX_ROUTER",
@@ -57,6 +59,34 @@ __all__ = [
 ]
 
 _DEFAULT_CHECK_REPORTER: Final[PytestReporter] = PytestReporter()
+_SINGLE_RULE_TYPES: Final[tuple[type[Any], ...]] = (
+    DocFrameRuleSet,
+    FrameRuleProfile,
+    WorkspaceCheckRuleProtocol,
+    FileCheckProtocol,
+)
+DocFrameRulesArg = (
+    DocFrameRuleSet
+    | FrameRuleProfile
+    | WorkspaceCheckRuleProtocol
+    | FileCheckProtocol
+    | Sequence[Any]
+)
+
+
+def _normalize_check_rules(rules: Any) -> Sequence[Any]:
+    """Normalize None, single rule/profile/ruleset instances, or non-empty sequences."""
+    if rules is None:
+        return CUBIE_DOCFRAME_RULES
+    if isinstance(rules, (str, bytes, bool, int)):
+        raise TypeError(f"STATE-GUARD: DocFrame.check rules must be a rule or sequence; got {type(rules).__name__}.")
+    if isinstance(rules, _SINGLE_RULE_TYPES):
+        return (rules,)
+    if not isinstance(rules, Sequence):
+        raise TypeError(f"STATE-GUARD: DocFrame.check rules must be a rule or sequence; got {type(rules).__name__}.")
+    if not rules:
+        raise ValueError("STATE-GUARD: DocFrame.check rules sequence must not be empty.")
+    return rules
 
 
 # ========== DOC-FRAME SERVICE =========================================================================================
@@ -101,7 +131,7 @@ class DocFrame:
         cls,
         target: str | Path | None = None,
         pattern: FramePattern | Sequence[FramePattern] | None = None,
-        rules: Sequence[Any] | None = None,
+        rules: DocFrameRulesArg | None = None,
         excludes: Sequence[str] | None = None,
         reporter: Reporter[ServiceReport] | None = _DEFAULT_CHECK_REPORTER,
     ) -> ServiceReport:
@@ -109,7 +139,7 @@ class DocFrame:
         __tracebackhide__ = True
         target_path, norm_excludes, options = cls._prepare_check_context(target, pattern, excludes)
         runner = FileCheckRunner(
-            rules=CUBIE_DOCFRAME_RULES if rules is None else rules,
+            rules=_normalize_check_rules(rules),
             target=target_path,
             glob="*.md",
             excludes=norm_excludes,
@@ -178,10 +208,12 @@ class DocFrame:
     def _render_single_span(
         self, file_path: Path, rel_path: str, span: FrameSpan, catalog: DocumentCatalog, full_text: str
     ) -> str:
-        """Renders one FrameSpan using its matching FramePattern or raises a STATE-GUARD error."""
+        """Renders one FrameSpan using its matching FramePattern or preserves manual/curated foot spans."""
         if span.frame_id not in self.patterns:
             raise ValueError(f"STATE-GUARD: Unknown FramePattern id {span.frame_id!r} in {file_path}.")
         pattern = self.patterns[span.frame_id]
+        if should_preserve_foot_span(pattern, span):
+            return full_text[span.start_idx : span.end_idx]
         ctx = FrameRenderContext(file_path.resolve(), rel_path, catalog, span)
         inner = pattern.render_zone(span.zone, ctx)
         lead_nl = "\n\n" if span.zone == "foot" else "\n"

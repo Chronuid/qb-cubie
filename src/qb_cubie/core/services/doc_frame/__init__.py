@@ -58,6 +58,7 @@ from .presets import (
 )
 from .protocols import (
     VALID_CATALOG_MODES,
+    VALID_FOOT_MODES,
     VALID_WRAP_TAGS,
     VALID_ZONES,
     DocFrameReport,
@@ -68,6 +69,7 @@ from .protocols import (
     FrameSpan,
     sort_doc_metas,
     validate_catalog_mode,
+    validate_foot_mode,
     validate_wrap_tag,
     validate_zone,
 )
@@ -89,6 +91,7 @@ __all__ = [
     "STD_FOOTER_BLOCKS",
     "STD_HEAD_BLOCKS",
     "VALID_CATALOG_MODES",
+    "VALID_FOOT_MODES",
     "VALID_WRAP_TAGS",
     "VALID_ZONES",
     "AssetImage",
@@ -139,6 +142,7 @@ __all__ = [
     "resolve_banner_rel_path",
     "sort_doc_metas",
     "validate_catalog_mode",
+    "validate_foot_mode",
     "validate_wrap_tag",
     "validate_zone",
 ]

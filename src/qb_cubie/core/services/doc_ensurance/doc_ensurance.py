@@ -64,6 +64,27 @@ __all__ = [
 
 _DEFAULT_REPORTER: Final[PytestReporter] = PytestReporter()
 _RuleEntry = DocRuleProtocol | WorkspaceCheckRuleProtocol | FileCheckProtocol
+DocEnsuranceRulesArg = DocRuleSet | _RuleEntry | CstLinter | Sequence[Any]
+
+
+def _is_single_rule_candidate(item: Any) -> bool:
+    """Return True when item is a single DocRuleSet, rule protocol, or linter candidate."""
+    if isinstance(item, (DocRuleSet, DocRuleProtocol, WorkspaceCheckRuleProtocol, FileCheckProtocol)):
+        return True
+    return hasattr(item, "check") and (hasattr(item, "name") or hasattr(item, "rule_id"))
+
+
+def _normalize_custom_rules(custom: Any) -> Sequence[Any] | None:
+    """Normalize None, single rule/ruleset/linter inputs, or sequences with STATE-GUARDs."""
+    if custom is None:
+        return None
+    if isinstance(custom, (str, bytes, bool, int)):
+        raise TypeError(f"STATE-GUARD: DocEnsurance rules must be a rule or sequence; received {type(custom).__name__}.")
+    if _is_single_rule_candidate(custom):
+        return (custom,)
+    if isinstance(custom, Sequence):
+        return custom
+    raise TypeError(f"STATE-GUARD: DocEnsurance rules must be a rule or sequence; received {type(custom).__name__}.")
 
 
 # ========== 1. ARENA SESSION WORKER (IPC-SAFE PRIMITIVES) =============================================================
@@ -119,7 +140,7 @@ class DocEnsurance:
         reporter: Reporter[DocReport] | None = _DEFAULT_REPORTER,
         pre_state: WorldState | None = None,
         excludes: Sequence[str] | None = None,
-        rules: Sequence[Any] | None = None,
+        rules: DocEnsuranceRulesArg | None = None,
         *,
         timeout: float | None = 10.0,
     ) -> None:
@@ -146,13 +167,14 @@ class DocEnsurance:
 
     @classmethod
     def _build_rules(
-        cls, pattern: DocPatternProtocol, custom: Sequence[Any] | None
+        cls, pattern: DocPatternProtocol, custom: DocEnsuranceRulesArg | None
     ) -> list[_RuleEntry]:
         """Merges default rules, pattern block rules, and user-provided rules without silent muting."""
-        explicit_empty = custom is not None and len(custom) == 0
+        normalized = _normalize_custom_rules(custom)
+        explicit_empty = normalized is not None and len(normalized) == 0
         defaults = (OutputMatchRule(severity="error"),) if explicit_empty else DEFAULT_DOC_RULES
         registry = RuleRegistry(defaults, coerce=cls._coerce_rule, merge=cls._merge_doc_rule)
-        registry.register(*cls._extract_pattern_rules(pattern), *cls._unpack_rule_sets(custom or ()))
+        registry.register(*cls._extract_pattern_rules(pattern), *cls._unpack_rule_sets(normalized or ()))
         if any(r.rule_id == "DOC-NO-OUTPUT" for r in registry.rules):
             registry.remove("DOC-OUT-MISSING")
         return list(registry.rules)

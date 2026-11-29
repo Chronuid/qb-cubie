@@ -15,6 +15,7 @@ from ...service_core.workspace import WorkspaceView
 VALID_ZONES: Final[tuple[str, ...]] = ("head", "router", "foot")
 VALID_WRAP_TAGS: Final[tuple[str, ...]] = ("div", "center")
 VALID_CATALOG_MODES: Final[tuple[str, ...]] = ("table", "links")
+VALID_FOOT_MODES: Final[tuple[str, ...]] = ("auto", "manual")
 
 
 def validate_zone(zone: str) -> str:
@@ -30,6 +31,11 @@ def validate_wrap_tag(tag: str) -> str:
 def validate_catalog_mode(mode: str) -> str:
     """Validates that a CatalogRouter rendering mode is supported."""
     return validate_choice(mode, VALID_CATALOG_MODES, "mode")
+
+
+def validate_foot_mode(mode: str) -> str:
+    """Validates that a qb:frame foot mode attribute is supported."""
+    return validate_choice(mode, VALID_FOOT_MODES, "mode")
 
 
 def sort_doc_metas(entries: Iterable[DocMeta]) -> list[DocMeta]:

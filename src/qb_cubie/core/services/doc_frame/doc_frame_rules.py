@@ -14,7 +14,7 @@ from ...service_core.workspace import FileSource
 from ._catalog_scanner import parse_frame_spans
 from .adapters import prepare_docframe_workspace
 from .frame_blocks import ProvenanceBlock, resolve_banner_rel_path
-from .presets import FramePattern
+from .presets import FramePattern, validate_foot_span_mode
 from .protocols import DocumentCatalog, FrameRenderContext, FrameSpan
 
 _LINK_TARGET_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
@@ -34,18 +34,33 @@ def _parse_and_validate_spans(
     return spans, unclosed
 
 
+def _requires_foot_zone(
+    spans: Sequence[FrameSpan],
+    patterns: Mapping[str, FramePattern],
+    require_foot: bool | None,
+) -> bool:
+    """Determine whether a parsed document requires a zone='foot' qb:frame block."""
+    if require_foot is not None:
+        return require_foot
+    return any(not patterns[span.frame_id].optional_foot for span in spans)
+
+
 def _has_missing_zones(
-    spans: list[FrameSpan], unclosed: list[int], patterns: dict[str, FramePattern]
+    spans: list[FrameSpan],
+    unclosed: list[int],
+    patterns: dict[str, FramePattern],
+    *,
+    require_foot: bool | None = None,
 ) -> tuple[bool, int, str]:
     """Check whether a document has unclosed tags or is missing required head, foot, or router zones."""
     if unclosed:
         return True, unclosed[0], "Unclosed qb:frame comment block in document."
     zones = {s.zone for s in spans}
-    if "head" not in zones or "foot" not in zones:
+    need_foot = _requires_foot_zone(spans, patterns, require_foot)
+    if "head" not in zones or (need_foot and "foot" not in zones):
         return True, 1, "Document is missing required 'head' or 'foot' qb:frame block."
     for span in spans:
-        pat = patterns[span.frame_id]
-        if pat.router and "router" not in zones:
+        if patterns[span.frame_id].router and "router" not in zones:
             return True, span.start_line, f"Document using {span.frame_id} is missing required zone='router' block."
     return False, 1, ""
 
@@ -53,10 +68,11 @@ def _has_missing_zones(
 def _validate_known_patterns(
     spans: Sequence[FrameSpan], patterns: dict[str, FramePattern], file_path: str
 ) -> None:
-    """Raise a STATE-GUARD ValueError if any frame span references an unknown FramePattern id."""
+    """Raise a STATE-GUARD ValueError if any span uses an unknown pattern or forbidden foot mode."""
     for span in spans:
         if span.frame_id not in patterns:
             raise ValueError(f"STATE-GUARD: Unknown FramePattern id {span.frame_id!r} in {file_path}.")
+        validate_foot_span_mode(patterns[span.frame_id], span)
 
 
 def _find_incomplete_provenance(span: FrameSpan, pattern: FramePattern) -> str | None:
@@ -169,9 +185,12 @@ class DocFrameMissing(_DocFrameRuleBase):
 
     severity: str = "error"
     rule_id: str = "DOCFRAME-MISSING"
+    require_foot: bool | None = None
 
     def __post_init__(self) -> None:
         validate_severity(self.severity)
+        if self.require_foot is not None and not isinstance(self.require_foot, bool):
+            raise TypeError("STATE-GUARD: require_foot must be a bool or None.")
 
     def _check_parsed(
         self,
@@ -184,7 +203,7 @@ class DocFrameMissing(_DocFrameRuleBase):
         """Emit DOCFRAME-MISSING when a document lacks valid head, foot, or router blocks."""
         _ = (catalog, file_cache)
         spans, unclosed = parsed
-        missing, line, msg = _has_missing_zones(spans, unclosed, patterns)
+        missing, line, msg = _has_missing_zones(spans, unclosed, patterns, require_foot=self.require_foot)
         if missing:
             return [Diagnostic(file_path, self.rule_id, line, msg, severity=self.severity)]
         return []
@@ -281,7 +300,7 @@ class DocFrameOutdated(_DocFrameRuleBase):
     ) -> list[Diagnostic]:
         """Emit DOCFRAME-OUTDATED when a well-formed frame zone differs from freshly rendered output."""
         spans, unclosed = parsed
-        missing, _, _ = _has_missing_zones(spans, unclosed, patterns)
+        missing, _, _ = _has_missing_zones(spans, unclosed, patterns, require_foot=None)
         if missing:
             return []
         return self._check_spans_sync(Path(file_path), spans, catalog, patterns, file_cache)
@@ -317,7 +336,9 @@ class DocFrameOutdated(_DocFrameRuleBase):
         """Return True when an upstream span error or allowed empty foot zone suppresses outdated checks."""
         if self._has_upstream_span_error(path_obj, span, catalog, pat, file_cache):
             return True
-        return self.allow_empty_foot and span.zone == "foot" and not _has_markdown_links(span.inner_content)
+        if span.zone != "foot" or span.attrs.get("mode") == "auto":
+            return False
+        return (self.allow_empty_foot or pat.optional_foot) and not _has_markdown_links(span.inner_content)
 
     @staticmethod
     def _has_upstream_span_error(

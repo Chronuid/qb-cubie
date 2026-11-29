@@ -24,8 +24,40 @@ from .frame_blocks import (
 from .protocols import (
     FrameBlockProtocol,
     FrameRenderContext,
+    FrameSpan,
+    validate_foot_mode,
     validate_zone,
 )
+
+
+def has_auto_footer_signature(content: str) -> bool:
+    """Return True when foot content carries the auto-generated centered logo signature."""
+    return ('<div align="center">' in content or "<center>" in content) and "cubie-small.png" in content
+
+
+def validate_foot_span_mode(pattern: FramePattern, span: FrameSpan) -> str | None:
+    """Validate optional foot mode attributes and forbid mode='manual' on strict presets."""
+    if span.zone != "foot":
+        return None
+    mode = span.attrs.get("mode")
+    if mode is not None:
+        validate_foot_mode(mode)
+    if mode == "manual" and not pattern.optional_foot:
+        raise ValueError(f"STATE-GUARD: mode='manual' is forbidden on strict FramePattern {pattern.id!r}.")
+    return mode
+
+
+def should_preserve_foot_span(pattern: FramePattern, span: FrameSpan) -> bool:
+    """Return True when a foot span should be preserved untouched instead of auto-rendered."""
+    if span.zone != "foot":
+        return False
+    mode = validate_foot_span_mode(pattern, span)
+    if not pattern.optional_foot or mode == "auto":
+        return False
+    if mode == "manual":
+        return True
+    stripped = span.inner_content.strip()
+    return bool(stripped) and not has_auto_footer_signature(stripped)
 
 
 @dataclass(frozen=True)
@@ -36,16 +68,21 @@ class FramePattern:
     head: Sequence[FrameBlockProtocol] = ()
     foot: Sequence[FrameBlockProtocol] = ()
     router: Sequence[FrameBlockProtocol] = ()
+    optional_foot: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.id, str) or not self.id.strip():
             raise ValueError("STATE-GUARD: FramePattern id must be a non-empty string.")
+        if not isinstance(self.optional_foot, bool):
+            raise TypeError("STATE-GUARD: FramePattern.optional_foot must be a bool.")
         for zone_name, seq in (("head", self.head), ("foot", self.foot), ("router", self.router)):
             _validate_block_sequence(zone_name, seq)
 
     def render_zone(self, zone: str, ctx: FrameRenderContext) -> str:
         """Renders all configured blocks for the requested zone ('head', 'router', or 'foot')."""
         validate_zone(zone)
+        if zone == "foot" and should_preserve_foot_span(self, ctx.span):
+            return ctx.span.inner_content.strip()
         blocks = {"head": self.head, "router": self.router, "foot": self.foot}[zone]
         rendered = [out for block in blocks if (out := block.render(ctx))]
         return "\n\n".join(rendered)
@@ -139,6 +176,7 @@ CUBIE_DOC_FRAME_1: Final[FramePattern] = FramePattern(
     id="CUBIE_DOC_FRAME_1",
     head=STD_HEAD_BLOCKS,
     foot=STD_FOOTER_BLOCKS,
+    optional_foot=False,
 )
 
 CUBIE_DOC_FRAME_2: Final[FramePattern] = FramePattern(
@@ -150,6 +188,7 @@ CUBIE_DOC_FRAME_2: Final[FramePattern] = FramePattern(
         PromptSlot(optional=True),
     ),
     foot=STD_FOOTER_BLOCKS,
+    optional_foot=True,
 )
 
 CUBIE_DOC_FRAME_3: Final[FramePattern] = FramePattern(
@@ -157,6 +196,7 @@ CUBIE_DOC_FRAME_3: Final[FramePattern] = FramePattern(
     head=STD_HEAD_BLOCKS,
     router=(AUTO_INDEX_ROUTER,),
     foot=STD_FOOTER_BLOCKS,
+    optional_foot=True,
 )
 
 DEFAULT_FRAME_PATTERNS: Final[tuple[FramePattern, ...]] = (

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+import dataclasses
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -57,6 +58,13 @@ def _get_cached_spans(
     return spans
 
 
+def _bind_profile_rule(rule: WorkspaceCheckRuleProtocol, *, relax_foot: bool) -> WorkspaceCheckRuleProtocol:
+    """Relax DocFrameOutdated.allow_empty_foot when a profile softens DocFrameFootLinks to warning."""
+    if relax_foot and isinstance(rule, DocFrameOutdated) and not rule.allow_empty_foot:
+        return dataclasses.replace(rule, allow_empty_foot=True)
+    return rule
+
+
 def _run_scoped_rules(
     rules: Sequence[WorkspaceCheckRuleProtocol],
     source: FileSource,
@@ -64,9 +72,11 @@ def _run_scoped_rules(
     file_cache: FileContextCache,
 ) -> list[DiagnosticProtocol]:
     """Execute rules sequentially for a matching profile while honoring depends_on error guards."""
+    relax_foot = any(isinstance(r, DocFrameFootLinks) and r.severity == "warning" for r in rules)
     failed: set[str] = set()
     diags: list[DiagnosticProtocol] = []
-    for rule in rules:
+    for raw_rule in rules:
+        rule = _bind_profile_rule(raw_rule, relax_foot=relax_foot)
         if any(dep in failed for dep in rule.depends_on):
             continue
         emitted = list(rule.check_file(source, workspace_ctx, file_cache))
@@ -199,7 +209,7 @@ CUBIE_DOCFRAME_RULE_SET: Final[DocFrameRuleSet] = DocFrameRuleSet(
             pattern=CUBIE_DOC_FRAME_2,
             rules=(
                 DocFrameMissing(severity="error"),
-                DocFrameOutdated(severity="error", allow_empty_foot=True),
+                DocFrameOutdated(severity="error"),
                 DocFrameBrokenRoute(severity="error"),
                 DocFrameProvenanceIncomplete(severity="error"),
                 DocFrameFootLinks(severity="warning"),
@@ -209,7 +219,7 @@ CUBIE_DOCFRAME_RULE_SET: Final[DocFrameRuleSet] = DocFrameRuleSet(
             pattern=CUBIE_DOC_FRAME_3,
             rules=(
                 DocFrameMissing(severity="error"),
-                DocFrameOutdated(severity="error", allow_empty_foot=True),
+                DocFrameOutdated(severity="error"),
                 DocFrameBrokenRoute(severity="error"),
                 DocFrameFootLinks(severity="warning"),
             ),

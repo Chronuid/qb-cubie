@@ -13,14 +13,16 @@ from ...service_core.markdown import (
     parse_kv_attrs,
 )
 from ...service_core.workspace import InMemoryWorkspaceView, WorkspaceView
-from .protocols import DocMeta, DocumentCatalog, FrameSpan, sort_doc_metas, validate_zone
+from .protocols import DocMeta, DocumentCatalog, FrameSpan, sort_doc_metas, validate_foot_mode, validate_zone
 
 
 def _validate_frame_attrs(attrs: dict[str, str]) -> None:
-    """Validate mandatory id and optional zone attributes on a qb:frame directive."""
+    """Validate mandatory id, zone, and optional foot mode attributes on a qb:frame directive."""
     if not attrs.get("id", "").strip():
         raise ValueError("STATE-GUARD: qb:frame comment requires a non-empty 'id' attribute.")
-    validate_zone(attrs.get("zone", "head"))
+    zone = validate_zone(attrs.get("zone", "head"))
+    if zone == "foot" and "mode" in attrs:
+        validate_foot_mode(attrs["mode"])
 
 
 _FRAME_SCANNER = DirectiveSpanScanner("frame", validate_attrs=_validate_frame_attrs)

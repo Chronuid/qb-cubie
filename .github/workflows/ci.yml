@@ -9,8 +9,52 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Classify Changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+      run_docs_gate: ${{ steps.classify.outputs.run_docs_gate }}
+      run_full_matrix: ${{ steps.classify.outputs.run_full_matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - id: classify
+        name: Classify changed paths
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_BEFORE_SHA: ${{ github.event.before }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: python scripts/classify_ci_changes.py
+
+  docs:
+    name: Documentation Gates
+    needs: changes
+    if: needs.changes.outputs.run_docs_gate == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install uv
+        run: python -m pip install uv==0.11.3
+      - name: Install locked development dependencies
+        run: uv sync --locked --group dev --python '3.13'
+      - name: Run documentation gates
+        run: uv run --no-sync python -m pytest -q tests/test_doc_frame.py tests/test_doc_ensurance.py
+
   wheel:
     name: Wheel / ${{ matrix.os }} / Python ${{ matrix.python }}
+    needs: changes
+    if: needs.changes.outputs.run_full_matrix == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -35,6 +79,8 @@ jobs:
 
   tests:
     name: Repository / ${{ matrix.os }} / Python ${{ matrix.python }}
+    needs: changes
+    if: needs.changes.outputs.run_full_matrix == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -53,7 +99,9 @@ jobs:
       - name: Install uv
         run: python -m pip install uv==0.11.3
       - name: Install locked development dependencies
-        run: uv sync --locked --group dev --python ${{ matrix.python }}
+        env:
+          MATRIX_PYTHON: ${{ matrix.python }}
+        run: uv sync --locked --group dev --python "$MATRIX_PYTHON"
       - name: Provision arena bases
         run: uv run --no-sync python scripts/provision_test_arenas.py
       - name: Run fast repository tests
