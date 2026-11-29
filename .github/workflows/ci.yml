@@ -63,7 +63,7 @@ jobs:
         # Linux (ubuntu-24.04) and macOS (macos-15) are active and green.
         # windows-2022 is temporarily frozen/disabled while Windows CI is red.
         # See docs/CI_PLATFORM_STATUS.md for details.
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04, macos-15, windows-2022]
         python: ['3.13', '3.14']
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +89,7 @@ jobs:
         # Linux (ubuntu-24.04) and macOS (macos-15) are active and green.
         # windows-2022 is temporarily frozen/disabled while Windows CI is red.
         # See docs/CI_PLATFORM_STATUS.md for details.
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04, macos-15, windows-2022]
         python: ['3.13', '3.14']
     steps:
       - uses: actions/checkout@v4
