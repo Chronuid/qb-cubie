@@ -400,7 +400,7 @@ def test_hydration_error_preserves_backslash_destination_without_escaping(
     destination = (
         f"{tmp_path / 'outside'}\\target"
         if destination_kind == "absolute"
-        else r"nested\sub/../../outside"
+        else r"nested\sub/../../../outside"
     )
     message = _assert_rejected(arena, WorldState(fs={destination: str(source)}), tmp_path, destination)
     assert f"'{destination}'" in message
