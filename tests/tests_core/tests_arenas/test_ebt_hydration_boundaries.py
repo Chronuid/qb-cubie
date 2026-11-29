@@ -13,7 +13,7 @@ import tempfile
 import venv
 from pathlib import Path
 
-import cloudpickle
+import cloudpickle  # type: ignore[import-untyped]
 import pytest
 
 from qb_cubie import EBT, CloudpickleCodec, PickleCodec, PyVenv, TempFS, WorldState
@@ -64,7 +64,9 @@ def _assert_rejected(arena, state, tmp_path, destination, *, entrypoint="ebt", e
             else:
                 case.run()
         # Diagnose the offending mapping, not just a generic filesystem error.
-        assert str(destination) in str(caught.value)
+        message = str(caught.value)
+        assert str(destination) in message
+        return message
     finally:
         assert not marker.exists(), "Invalid hydration must fail before target execution"
         assert arena.workspace_path is None
@@ -387,3 +389,18 @@ def test_cloudpickle_result_deserialization_can_execute_in_host(arena):
         returns=lambda result: result[0] != host_pid and result[1] == host_pid,
     )).run()
     assert trace.evaluation is True
+
+
+@pytest.mark.parametrize("destination_kind", ["absolute", "nested-parent"])
+def test_hydration_error_preserves_backslash_destination_without_escaping(
+    arena, tmp_path, destination_kind,
+):
+    source = tmp_path / "source.txt"
+    source.write_text("payload", encoding="utf-8")
+    destination = (
+        f"{tmp_path / 'outside'}\\target"
+        if destination_kind == "absolute"
+        else r"nested\sub/../../outside"
+    )
+    message = _assert_rejected(arena, WorldState(fs={destination: str(source)}), tmp_path, destination)
+    assert f"'{destination}'" in message

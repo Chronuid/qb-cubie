@@ -149,3 +149,18 @@ def test_collision_preserves_declared_fs_for_retry(tmp_path, field):
     assert second.fs == ["first/shared", "second/shared"]
     assert case.run_trace is None
     assert not marker.exists()
+
+
+@pytest.mark.parametrize("field", ["pre", "post"])
+def test_collision_error_preserves_backslash_paths_without_escaping(tmp_path, field):
+    sources = [
+        r"C:\Users\runneradmin\first/shared",
+        r"C:\Users\runneradmin\second/shared",
+    ]
+    marker = tmp_path / "called"
+    with pytest.raises(ValueError) as error:
+        EBT(target=partial(mark_execution, marker),
+            **{field: WorldState(fs=sources)}, reporter=None).run()
+    message = str(error.value)
+    assert all(source in message for source in sources)
+    assert not marker.exists()
