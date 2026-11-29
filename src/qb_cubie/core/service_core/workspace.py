@@ -71,7 +71,7 @@ class InMemoryWorkspaceView:
     def _normalize_query(self, rel_or_abs: str | Path) -> str | None:
         """Normalize a relative or absolute path query relative to self._root."""
         candidate = Path(rel_or_abs)
-        if candidate.is_absolute():
+        if candidate.is_absolute() or candidate.anchor or candidate.drive:
             rel = self._strip_root(candidate)
             if rel is None:
                 return None
