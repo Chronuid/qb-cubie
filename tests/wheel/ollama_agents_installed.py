@@ -188,10 +188,29 @@ def test_unavailable_model_fails_without_creating_an_example_or_inference(tmp_pa
     assert not any(route == '/api/chat' for route, _ in calls)
 
 
-def test_installed_two_plus_five_study_preserves_all_attempts_and_external_evidence(tmp_path, provider):
-    from ollama_agents.pilot.live import measure_smoke
+def _assert_stage_completed(stage, runs):
+    incomplete = [
+        {
+            'status': run.get('status'),
+            'error': run.get('error'),
+            **{
+                key: run[key]
+                for key in ('benchmark', 'task_id', 'case_id', 'repetition', 'attempt', 'summary')
+                if key in run
+            },
+        }
+        for run in runs
+        if run.get('status') != 'completed'
+    ]
+    assert stage.get('evidence_complete') and not incomplete, (
+        f"stage={stage.get('stage')!r} role={stage.get('role')!r} archive={stage.get('archive')!r} "
+        f"evidence_complete={stage.get('evidence_complete')!r} incomplete_runs={incomplete!r}"
+    )
 
+
+def test_installed_two_plus_five_study_preserves_all_attempts_and_external_evidence(tmp_path, provider):
     from cubie_benchmarks.reporting.archives import read_archive
+    from ollama_agents.pilot.live import measure_smoke
 
     endpoint, calls = provider
     root = tmp_path / 'calibrated study'
@@ -204,7 +223,7 @@ def test_installed_two_plus_five_study_preserves_all_attempts_and_external_evide
         archive = root / stage['archive']
         runs = read_archive(archive)['runs']
         counts.append(len(runs))
-        assert stage['evidence_complete'] and all(run['status'] == 'completed' for run in runs)
+        _assert_stage_completed(stage, runs)
         assert all(run['quality_passed'] is True for run in runs)
         model_calls += sum(record['model_calls'] for record in stage['evidence'])
         if stage['stage'] == 'pilot':
