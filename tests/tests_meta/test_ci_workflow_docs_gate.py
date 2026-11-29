@@ -504,7 +504,7 @@ def test_ebt_m12_ci_workflow_docs_job_contract() -> None:
 
 
 def test_ebt_m12_ci_workflow_full_matrix_gating_permissions_and_runners() -> None:
-    """Mutant M12: wheel & tests jobs gate on run_full_matrix, permissions stay read-only, windows-2022 stays off."""
+    """Mutant M12: wheel & tests jobs gate on run_full_matrix, permissions stay read-only, 3-OS matrix is active."""
 
     def inspect_gating_and_security() -> dict[str, bool]:
         text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -520,9 +520,13 @@ def test_ebt_m12_ci_workflow_full_matrix_gating_permissions_and_runners() -> Non
             "wheel_if_full_matrix": "needs.changes.outputs.run_full_matrix == 'true'" in wheel,
             "tests_needs_changes": bool(re.search(r"needs:\s*changes\b", tests_job)),
             "tests_if_full_matrix": "needs.changes.outputs.run_full_matrix == 'true'" in tests_job,
-            "no_active_windows_2022": all("windows-2022" not in line for line in active_lines),
+            "active_3os_matrix": len(active_os_lines) == 2
+            and all("windows-2022" in line for line in active_os_lines),
             "expected_active_os_matrices": active_os_lines
-            == ["os: [ubuntu-24.04, macos-15]", "os: [ubuntu-24.04, macos-15]"],
+            == [
+                "os: [ubuntu-24.04, macos-15, windows-2022]",
+                "os: [ubuntu-24.04, macos-15, windows-2022]",
+            ],
         }
 
     EBT(
@@ -534,7 +538,7 @@ def test_ebt_m12_ci_workflow_full_matrix_gating_permissions_and_runners() -> Non
                 "wheel_if_full_matrix": True,
                 "tests_needs_changes": True,
                 "tests_if_full_matrix": True,
-                "no_active_windows_2022": True,
+                "active_3os_matrix": True,
                 "expected_active_os_matrices": True,
             }
         ),
