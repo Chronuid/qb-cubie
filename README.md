@@ -32,6 +32,8 @@ Reviewer können zusätzliche, ausdrücklich formulierte Kriterien beurteilen.
 uv pip install qb-cubie
 ```
 
+Für Windows-Systeme steht zusätzlich der [Quick-Start unter Windows](./docs/GUIDE_Quick-Start-on-Windows.md) bereit – mit Schritt-für-Schritt-Anleitung für `winget` und `uv`, PyCharm-Einrichtung, PowerShell-Troubleshooting sowie Hinweisen zu Windows-Internals und Cubie-Arenen.
+
 ## Einstieg
 
 Voraussetzung ist Python ≥ 3.13. Der öffentliche Distributionsname lautet `qb-cubie`, der Python-Importname `qb_cubie`. In den internen Handbüchern wird weiterhin „cubie“ verwendet. Frühere Importe aus `cubie` müssen auf `qb_cubie` umgestellt werden.
@@ -202,6 +204,7 @@ Für den historischen Prüfstand siehe außerdem das [Gutachten](./GUTACHTEN.md)
 [↦ | Erwartungssteuerung & Safety (`expect`-Flags) | ↤](./docs/GUIDE_Expect-Flags.md)  
 [↦ | Qualitätssicherung mit Cubie | ↤](./docs/GUIDE_Quality-Assurance.md)  
 [↦ | Fortgeschrittene Quantoren (`all` vs. `exists`) | ↤](./docs/GUIDE_Quantifiers.md)  
+[↦ | Quick-Start unter Windows | ↤](./docs/GUIDE_Quick-Start-on-Windows.md)  
 [↦ | Test-Guided Development (TGD) | ↤](./docs/GUIDE_TGD.md)  
 
 [↦ | Service-Core | ↤](./docs/services/GUIDE_Service-Core.md)  

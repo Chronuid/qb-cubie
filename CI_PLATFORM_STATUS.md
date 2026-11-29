@@ -52,6 +52,7 @@ Dieses Dokument erfasst den aktuellen Plattformsupport in der Continuous Integra
 [↦ | Erwartungssteuerung & Safety (`expect`-Flags) | ↤](./docs/GUIDE_Expect-Flags.md)  
 [↦ | Qualitätssicherung mit Cubie | ↤](./docs/GUIDE_Quality-Assurance.md)  
 [↦ | Fortgeschrittene Quantoren (`all` vs. `exists`) | ↤](./docs/GUIDE_Quantifiers.md)  
+[↦ | Quick-Start unter Windows | ↤](./docs/GUIDE_Quick-Start-on-Windows.md)  
 [↦ | Test-Guided Development (TGD) | ↤](./docs/GUIDE_TGD.md)  
 
 [↦ | Service-Core | ↤](./docs/services/GUIDE_Service-Core.md)  
