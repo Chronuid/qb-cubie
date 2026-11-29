@@ -188,11 +188,34 @@ def test_unavailable_model_fails_without_creating_an_example_or_inference(tmp_pa
     assert not any(route == '/api/chat' for route, _ in calls)
 
 
+def _failed_phases(run):
+    phases = run.get('phases') or []
+    return [
+        {k: p[k] for k in ('phase', 'status', 'error', 'summary') if k in p}
+        for p in phases
+        if isinstance(p, dict) and (p.get('status') != 'completed' or p.get('error') or p.get('summary'))
+    ]
+
+
+def _stderr_excerpts(archive):
+    if not archive:
+        return {}
+    excerpts = {}
+    for path in sorted(Path(archive).glob('episodes/*/transport/stderr.log')):
+        text = path.read_text(encoding='utf-8', errors='replace').strip()
+        if text:
+            excerpts[str(path.relative_to(archive))] = '\n'.join(text.splitlines()[-20:])[-2000:]
+    return excerpts
+
+
 def _assert_stage_completed(stage, runs):
     incomplete = [
         {
             'status': run.get('status'),
             'error': run.get('error'),
+            'reason': run.get('reason'),
+            'process_reason': run.get('process_reason'),
+            **({'phases': failed} if (failed := _failed_phases(run)) else {}),
             **{
                 key: run[key]
                 for key in ('benchmark', 'task_id', 'case_id', 'repetition', 'attempt', 'summary')
@@ -202,9 +225,13 @@ def _assert_stage_completed(stage, runs):
         for run in runs
         if run.get('status') != 'completed'
     ]
-    assert stage.get('evidence_complete') and not incomplete, (
+    if stage.get('evidence_complete') and not incomplete:
+        return
+    stderr = _stderr_excerpts(stage.get('archive'))
+    stderr_info = f' stderr={stderr!r}' if stderr else ''
+    raise AssertionError(
         f"stage={stage.get('stage')!r} role={stage.get('role')!r} archive={stage.get('archive')!r} "
-        f"evidence_complete={stage.get('evidence_complete')!r} incomplete_runs={incomplete!r}"
+        f"evidence_complete={stage.get('evidence_complete')!r} incomplete_runs={incomplete!r}{stderr_info}"
     )
 
 
