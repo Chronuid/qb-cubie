@@ -161,7 +161,7 @@ def test_relocate_link_handles_symlinked_base_prefix(tmp_path):
     script_link.symlink_to(body)
 
     _relocation.relocate_scripts(alias_base, clone)
-    assert Path(os.readlink(script_link)).resolve() == clone_body.resolve()
+    assert _relocation._readlink_target(script_link).resolve() == clone_body.resolve()
 
     outside = tmp_path / "outside.py"
     outside.write_text("#!/bin/sh\necho bad\n", encoding="utf-8")
@@ -171,7 +171,8 @@ def test_relocate_link_handles_symlinked_base_prefix(tmp_path):
         _relocation.relocate_scripts(alias_base, clone)
 
 
-def test_relocate_link_strips_win32_extended_length_prefix(tmp_path, monkeypatch):
+@pytest.mark.parametrize("already_prefixed", [False, True])
+def test_relocate_link_strips_win32_extended_length_prefix(tmp_path, monkeypatch, already_prefixed):
     base = tmp_path / "base_env"
     (base / "bin").mkdir(parents=True)
     body = base / "alias-body.py"
@@ -190,14 +191,25 @@ def test_relocate_link_strips_win32_extended_length_prefix(tmp_path, monkeypatch
         pytest.skip(f"Symlink creation unavailable on this host: {exc}")
 
     original_readlink = os.readlink
-    monkeypatch.setattr(
-        _relocation.os,
-        "readlink",
-        lambda path: f"\\\\?\\{original_readlink(path)}" if Path(path) == script_link else original_readlink(path),
-    )
 
+    def _base_readlink(path: str | os.PathLike[str]) -> str:
+        raw = original_readlink(path)
+        if already_prefixed and not raw.startswith("\\\\?\\"):
+            return f"\\\\?\\{raw}"
+        return raw
+
+    def _extended_readlink(path: str | os.PathLike[str]) -> str:
+        raw = _base_readlink(path)
+        if Path(path) == script_link and not raw.startswith("\\\\?\\"):
+            return f"\\\\?\\{raw}"
+        return raw
+
+    monkeypatch.setattr(_relocation.os, "readlink", _extended_readlink)
+
+    assert not _extended_readlink(script_link).startswith("\\\\?\\\\\\?\\")
     _relocation.relocate_scripts(base, clone)
-    assert Path(original_readlink(script_link)).resolve() == clone_body.resolve()
+    assert not _extended_readlink(script_link).startswith("\\\\?\\\\\\?\\")
+    assert _relocation._readlink_target(script_link).resolve() == clone_body.resolve()
 
 
 def test_tempfs_teardown_cleans_readonly_subtree(tmp_path, monkeypatch):
