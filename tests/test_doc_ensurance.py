@@ -36,6 +36,6 @@ def test_docs_code_examples() -> None:
     """Verifies that all documentation code examples follow Cubie conventions."""
     DocEnsurance(
         pattern=CUBIE_DOC_STYLE,
-        rules=(REPO_DOC_RULES,),
+        rules=REPO_DOC_RULES,  # type: ignore[arg-type]
         excludes=DOC_EXCLUDES,
     ).run()

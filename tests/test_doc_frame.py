@@ -13,7 +13,6 @@ from qb_cubie.core.services import (
     DocFrameRuleSet,
     FrameRuleProfile,
 )
-
 from tests.test_doc_ensurance import DOC_EXCLUDES
 
 CUBIE_DOCFRAME_PROFILE_1 = FrameRuleProfile(
@@ -30,7 +29,7 @@ CUBIE_DOCFRAME_PROFILE_2 = FrameRuleProfile(
     pattern=CUBIE_DOC_FRAME_2,
     rules=(
         DocFrameMissing(severity="error"),
-        DocFrameOutdated(severity="error", allow_empty_foot=True),
+        DocFrameOutdated(severity="error"),
         DocFrameBrokenRoute(severity="error"),
         DocFrameProvenanceIncomplete(severity="error"),
         DocFrameFootLinks(severity="warning"),
@@ -41,7 +40,7 @@ CUBIE_DOCFRAME_PROFILE_3 = FrameRuleProfile(
     pattern=CUBIE_DOC_FRAME_3,
     rules=(
         DocFrameMissing(severity="error"),
-        DocFrameOutdated(severity="error", allow_empty_foot=True),
+        DocFrameOutdated(severity="error"),
         DocFrameBrokenRoute(severity="error"),
         DocFrameFootLinks(severity="warning"),
     ),
@@ -64,6 +63,6 @@ def test_docs_frames() -> None:
             CUBIE_DOC_FRAME_2,
             CUBIE_DOC_FRAME_3,
         ),
-        rules=(REPO_DOCFRAME_RULES,),
+        rules=REPO_DOCFRAME_RULES,  # type: ignore[arg-type]
         excludes=DOC_EXCLUDES,
     )
