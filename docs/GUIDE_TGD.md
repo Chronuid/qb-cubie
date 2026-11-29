@@ -168,6 +168,19 @@ Je nach Situation kombinierst du die TGD-Bausteine so schlank oder so gründlich
 * **Operative Knoten-Handbücher (für Menschen & KI-Agenten):** [TGD-Knoten-Handbücher (`docs/tgd/`)](tgd/README.md) mit den sechs Einzelverträgen ([`ANALYSIS`](tgd/NODE_ANALYSIS.md), [`HYPOTHESIS`](tgd/NODE_HYPOTHESIS.md), [`PHASE_RED`](tgd/NODE_PHASE_RED.md), [`PHASE_GREEN`](tgd/NODE_PHASE_GREEN.md), [`GREEN_AUDIT`](tgd/NODE_GREEN_AUDIT.md), [`LIVING_DOCS`](tgd/NODE_LIVING_DOCS.md)).
 * **Konkretes `qb-cubie`-Projekt-Profil (Kommandos, Minimal-Runs, Gates & `PM1`–`PM8`):** [`DEV-GUIDE: TGD-Workflow-Profil für qb-cubie`](dev/DEV-GUIDE_TGD-Workflow.md).
 
+### Iterative und geschichtete TGD-Zyklen (Einzel-Scope pro Lauf)
+
+Größere Vorhaben oder mehrere unabhängige Bugs werden nicht in einen einzigen Riesen-Lauf gepresst, sondern nach dem **Single-Responsibility-Prinzip (SRP)** in kleine, nacheinander laufende TGD-Zyklen geschnitten:
+
+* **Einfach erklärt (für Einsteiger):**
+  * **Iterative Zyklen (Raum für Raum):** Auf einer Baustelle renovierst du erst Raum A komplett bis zur Endabnahme, bevor du Raum B anfängst — statt in beiden Räumen gleichzeitig Wände aufzureißen und am Ende den Überblick zu verlieren, welches Kabel zu welchem Schalter gehört.
+  * **Geschichtete Zyklen (Rohbau vor Innenausbau):** Bei einem Neubau nimmst du zuerst das Fundament und den Rohbau ab (Schicht 1), bevor auf dieser stabilen Basis der Innenausbau folgt (Schicht 2).
+* **Für Experten & KI-Agenten (Fehler-Radius, Triage & Quota-Hygiene):**
+  * **Kleiner Fehler- & Audit-Radius:** Jeder `RUN`-Zyklus deckt genau **einen** kohärenten Scope ab; unabhängige Fixes laufen sequenziell als eigene Zyklen (`RUN-1`, `RUN-2`, ...) auf jeweils sauberem `HEAD`.
+  * **Sequenzialität im selben Working Tree:** Parallele schreibende Agenten im selben Arbeitsverzeichnis triggern die [Pre-Flight-Triage (Klasse 3)](tgd/README.md#41-pre-flight-triage-des-arbeitsverzeichnisses-3-klassen-modell) und vermischen `git diff`-Schreibgrenzen.
+  * **Geschichtete Wellen & schlanke Übergaben:** Mehrstufige Vorhaben stabilisieren erst die Basis-Schicht bis `PHASE LIVING DOCS`, bevor die nächste Welle aufsetzt; eine zweistufige Referenzliste (`Must-Read` vs. `On-Demand`) schont Kontext und Quota.
+* **Praxisleitfaden & Kopiervorlagen:** [`DEV-GUIDE: RUN-Dokumente & iterative/geschichtete TGD-Zyklen`](dev/DEV-GUIDE_Run-Documents.md).
+
 <!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->
 
 ---

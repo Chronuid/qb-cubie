@@ -56,46 +56,19 @@ git status --short && git log -n 1 --oneline
 
 ---
 
-## 2. Plattformunabhängiges Minimal-Run-Dokument (`RUN-*.md`)
+## 2. Plattformunabhängiges Minimal-Run-Dokument (`RUN-*.md` — SSOT-Verweis)
 
 Arbeitsaufträge für einzelne Durchläufe heißen **`RUN-*.md`** (z. B. `RUN-01_PHASE_RED.md`) und liegen im entkoppelten Lauf-Ordner `docs/misc/runs/<run-id>/`. Da dieser Ordner über `DOC_EXCLUDES` von den globalen Doku-Gates entkoppelt ist, bleibt sämtliche Struktur in einem `RUN-*.md` bewusst **schlank und optional** — nutzbar für Menschen ebenso wie für beliebige externe Agenten ohne Plattform-Abhängigkeit.
 
-* **Optionaler Provenance-Rahmen:** Soll ein Run-Dokument formal protokolliert oder später ins Archiv (`docs/misc/lake/`) übernommen werden, kann optional der leichtgewichtige Provenance-Rahmen **`CUBIE_DOC_FRAME_2`** verwendet werden.
-* **Referenzen im Körper & optionale `foot`-Zone:** Relevante Eingabe-Dateien dürfen gezielt direkt im Dokumentenkörper genannt werden, um ihren unmittelbaren Bezug klarzumachen. Ergänzend kann eine optionale `foot`-Zone genutzt werden, um verwandte Artikel und Referenzen als **Standard-Markdown-Links** zu bündeln (keine werkzeugspezifische `@`-Syntax in `DocFrame`-Zonen).
+* **Kanonische SSOT (Anatomie, SRP-Zuschnitt & Kopiervorlagen):** Aufbau, zweistufige Referenzlisten (`Must-Read` vs. `On-Demand`), Ticket-Zuschnitt (iterative & geschichtete TGD-Zyklen) sowie die drei kompakten Kopiervorlagen (**Typ A–C**) sind zentral in [`DEV-GUIDE: RUN-Dokumente & iterative/geschichtete TGD-Zyklen`](./DEV-GUIDE_Run-Documents.md) gepflegt, um Doppelpflege zu vermeiden.
+* **Optionaler Provenance-Rahmen in `qb-cubie`:** Soll ein Run-Dokument formal protokolliert oder später ins Archiv (`docs/misc/lake/`) übernommen werden, kann optional der leichtgewichtige Provenance-Rahmen **`CUBIE_DOC_FRAME_2`** verwendet werden.
+* **Referenzen im Körper & optionale `foot`-Zone:** Relevante Eingabe-Dateien dürfen gezielt direkt im Dokumentenkörper genannt werden. Eine optionale `foot`-Zone bündelt verwandte Referenzen als **Standard-Markdown-Links** (keine werkzeugspezifische `@`-Syntax in `DocFrame`-Zonen).
 
-````markdown
-# RUN: <Thema> — <Zyklus> / <Knoten-ID>
-
-- **Knoten-Handbuch:** [NODE_<KNOTEN>.md](../../../tgd/NODE_<KNOTEN>.md)
-- **Projekt-Profil:** [DEV-GUIDE_TGD-Workflow.md](../../../dev/DEV-GUIDE_TGD-Workflow.md)
-- **Run / Zyklus:** `<run-id>` (z. B. `service-core-z2`)
-- **Ausgangs-Commit (`HEAD`):** `<kurzer-hash>` ("<Commit-Message>")
-- **Ziel-Artefakt:** `<pfad/zum/ziel.md>` *(oder `tests/` / `src/` / `docs/` gemäß Knoten-Handbuch)*
-- **Herkunft:** *(optional, 1 Zeile, z. B. `Mensch` oder `Agent / Modell + Nutzer-Anpassung`)*
-
-## 1. Ziel (Scope dieses Schritts)
-<1–2 präzise Sätze, die fachlich eindeutig zum gewählten Knoten passen.>
-
-## 2. Kontext-Delta (seit letztem Knoten)
-<Nur neue Fakten seit dem Vorgänger-Commit — keine wiederholte Projekt-Vorgeschichte.>
-
-## 3. Freigabe & Beschlüsse (`Consent-by-Exception`)
-- **Basis:** `EMPFEHLUNGEN: ALLE` *(übernimmt alle Standard-Empfehlungen aus dem Vorgänger-Bericht)*
-- **Abweichungen / Ausnahmen:** *(nur benennen, was von den Empfehlungen abweicht — sonst `Keine`)*
-  - `E2`: <Konkrete gewählte Abweichung / Alternative>
-  - `E5`: `ZURÜCKGESTELLT`
-
-## 4. Relevante Referenzen
-- [NODE_<KNOTEN>.md](../../../tgd/NODE_<KNOTEN>.md)
-- [DEV-GUIDE_TGD-Workflow.md](../../../dev/DEV-GUIDE_TGD-Workflow.md)
-- [Vorgänger-Artefakt](<relativer-pfad>)
-````
-
-### Anti-Drift- & Freigabe-Regeln
-1. **Kein doppelter `## Auftrag`-Fußblock:** Die maßgebliche Knoten-ID samt Verweis auf das Knoten-Handbuch steht einmalig im Kopfbereich.
-2. **Consent-by-Exception statt Bürokratie:** Offene Entscheidungspunkte (`E1..En`) aus `HYPOTHESIS` tragen dort stets eine eindeutig markierte Standard-Empfehlung. Im Folge-Run genügt daher das explizite Signal **`EMPFEHLUNGEN: ALLE`** plus eventuelle konkrete Abweichungen. Ein unspezifisches, ungebundenes `"ok."` ohne Bezug bleibt dagegen mehrdeutig und führt im Pre-Flight zur Rückfrage.
-3. **Pre-Flight-Stopp bei Widerspruch:** Widerspricht `## 1. Ziel` dem angegebenen `Knoten-Handbuch` oder fehlen bei offenen Alternativen sowohl `EMPFEHLUNGEN: ALLE` als auch Einzelentscheidungen, stoppt der Lauf vor der ersten Dateiänderung.
-4. **Werkzeugneutralität:** Im kanonischen Format und in `DocFrame`-Zonen werden ausschließlich Standard-Markdown-Links verwendet. Werkzeugspezifische Kurzschreibweisen (wie IDE-/CLI-`@`-Referenzen) sind höchstens als privater Komfort-Zusatz im freien Textkörper exkludierter `RUN-*.md`-Dateien zulässig, niemals als Voraussetzung des Protokolls.
+### Anti-Drift- & Freigabe-Regeln (Kurzfassung)
+1. **Kein doppelter `## Auftrag`-Fußblock (`PM7`):** Die maßgebliche Knoten-ID samt Verweis auf das Knoten-Handbuch steht einmalig im Kopfbereich.
+2. **Consent-by-Exception statt Bürokratie:** Offene Entscheidungspunkte (`E1..En`) aus `HYPOTHESIS` tragen dort eine eindeutig markierte Standard-Empfehlung; im Folge-Run genügt **`EMPFEHLUNGEN: ALLE`** plus eventuelle konkrete Abweichungen (ein ungebundenes `"ok."` führt im Pre-Flight zur Rückfrage).
+3. **Pre-Flight-Stopp bei Widerspruch:** Widerspricht `## 1. Ziel` dem angegebenen `Knoten-Handbuch` oder fehlen bei offenen Alternativen eindeutige Freigaben, stoppt der Lauf vor der ersten Dateiänderung.
+4. **Werkzeugneutralität:** Im kanonischen Format und in `DocFrame`-Zonen werden ausschließlich Standard-Markdown-Links verwendet.
 
 ---
 
@@ -164,6 +137,7 @@ Alle acht in der TGD-Analyse identifizierten Prozess-Mutanten sind in `qb-cubie`
 [↦ | DEV-GUIDE: `CUBIE_DOC_FRAME_*`-Konventionen für Agenten | ↤](./DEV-GUIDE_DocFrame-Conventions.md)  
 [↦ | DEV-GUIDE: Next Steps – `services`-Zweig, Sprint-Aufarbeitung und Audit-Fixes | ↤](./DEV-GUIDE_Next-Steps.md)  
 [↦ | DEV-GUIDE: Release-Vorbereitung und sauberer Release | ↤](./DEV-GUIDE_Release-Preparation.md)  
+[↦ | DEV-GUIDE: `RUN`-Dokumente & iterative/geschichtete TGD-Zyklen | ↤](./DEV-GUIDE_Run-Documents.md)  
 [↦ | DEV-GUIDE: Service-Architektur & strikte Service-Isolation | ↤](./DEV-GUIDE_Services.md)  
 [↦ | DEV-GUIDE: TGD-Workflow-Profil für `qb-cubie` | ↤](./DEV-GUIDE_TGD-Workflow.md)  
 [↦ | DEV-GUIDE: Bugs dokumentieren (`KNOWN_ISSUES.md`) | ↤](./DEV-GUIDE_Write-down-the-bugs.md)  

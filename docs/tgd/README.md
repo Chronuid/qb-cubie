@@ -119,7 +119,11 @@ Bevor in irgendeinem Knoten die erste Änderung erfolgt, wird der Status des Arb
    * 1–2 präzise Sätze zum konkreten Ziel dieses Schritts,
    * Kontext-Delta seit dem letzten Knoten,
    * Freigabe per `EMPFEHLUNGEN: ALLE` plus eventuelle Abweichungen / Ausnahmen,
-   * kuratierte Liste der realen Eingabe-Artefakte und des Ziel-Outputs.
+   * zweistufig kuratierte Referenzliste (**`Must-Read`** für unmittelbare Pflicht-Eingaben, **`On-Demand`** für optionale Nachschlage-Links) sowie das Ziel-Artefakt.
+4. **Zyklus-Zuschnitt nach SRP (Iterative & geschichtete Zyklen):**
+   * **Ein kohärenter Scope pro Zyklus:** Fachlich unabhängige Bugs oder Features werden nicht in einem Monolith-Lauf gemischt, sondern als **iterative TGD-Zyklen** (`RUN-1`, `RUN-2`, ...) nacheinander abgeschlossen. Größere Vorhaben schneiden **geschichtete Zyklen** (erst Fundament-Schicht bis `NODE_LIVING_DOCS` stabilisieren, dann Folge-Schicht auf dem verifizierten Stand aufsetzen).
+   * **Sequenzialität im selben Working Tree:** Schreibende Läufe im selben Arbeitsverzeichnis laufen streng sequenziell (andernfalls greift Klasse 3 der Pre-Flight-Triage); Parallelität setzt isolierte Workspaces/Branches voraus.
+   * **Praxisleitfaden & Kopiervorlagen:** [`DEV-GUIDE: RUN-Dokumente & iterative/geschichtete TGD-Zyklen`](../dev/DEV-GUIDE_Run-Documents.md).
 
 ### 4.3 Allgemeiner 3-Zustands-Lebenszyklus temporärer Artefakte
 
