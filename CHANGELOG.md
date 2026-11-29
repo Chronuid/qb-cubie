@@ -2,6 +2,29 @@
 
 Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert.
 
+## [Unreleased]
+
+### Added
+- **Optionale & kuratierte `foot`-Zonen in `DocFrame` (`BUG-008`):**
+  - `FramePattern` ([`presets.py`](./src/qb_cubie/core/services/doc_frame/presets.py)) erhält `optional_foot: bool = False` (`False` für `CUBIE_DOC_FRAME_1`, `True` für `CUBIE_DOC_FRAME_2` und `CUBIE_DOC_FRAME_3`) sowie `has_auto_footer_signature()`, `validate_foot_span_mode()` und `should_preserve_foot_span()`.
+  - [`protocols.py`](./src/qb_cubie/core/services/doc_frame/protocols.py) ergänzt `VALID_FOOT_MODES = ("auto", "manual")` und `validate_foot_mode()` (re-exportiert über [`doc_frame/__init__.py`](./src/qb_cubie/core/services/doc_frame/__init__.py)); [`_catalog_scanner.py`](./src/qb_cubie/core/services/doc_frame/_catalog_scanner.py) validiert `mode` in `zone="foot"` per `STATE-GUARD`.
+  - `DocFrameMissing` ([`doc_frame_rules.py`](./src/qb_cubie/core/services/doc_frame/doc_frame_rules.py)) erhält `require_foot: bool | None = None` zur expliziten Steuerung fehlender `foot`-Zonen.
+- **CI-Pfadklassifizierer für reine Dokumentations-Änderungen (`BUG-009`):**
+  - Neues Skript [`scripts/classify_ci_changes.py`](./scripts/classify_ci_changes.py) (`ChangeDecision`, `is_docs_only_path`, `classify_paths`, `resolve_changed_paths`, `classify_event`, `write_github_output`) sowie Meta-Gate [`tests/tests_meta/test_ci_workflow_docs_gate.py`](./tests/tests_meta/test_ci_workflow_docs_gate.py).
+
+### Changed
+- **Direkte Einzelinstanz-Übergabe für `rules=` (`BUG-008`):**
+  - `DocFrame.check(..., rules: DocFrameRulesArg | None = None)` ([`doc_frame.py`](./src/qb_cubie/core/services/doc_frame/doc_frame.py)) normalisiert über `_normalize_check_rules()` neben Sequenzen auch einzelne `DocFrameRuleSet`-, `FrameRuleProfile`-, `WorkspaceCheckRuleProtocol`- und `FileCheckProtocol`-Instanzen direkt (ohne 1-Tupel-Wrapper) und schützt per `STATE-GUARD` gegen leere Sequenzen sowie skalare Fehltypen.
+  - `DocEnsurance(..., rules: DocEnsuranceRulesArg | None = None)` ([`doc_ensurance.py`](./src/qb_cubie/core/services/doc_ensurance/doc_ensurance.py)) normalisiert über `_normalize_custom_rules()` und `_is_single_rule_candidate()` einzelne `DocRuleSet`-, Regel- und Linter-Instanzen direkt, während `rules=()` weiterhin `DOC-OUT-MISSING` abwählt.
+- **Automatische `allow_empty_foot`-Entspannung in `FrameRuleProfile` ([`rule_profiles.py`](./src/qb_cubie/core/services/doc_frame/rule_profiles.py)):**
+  - `_bind_profile_rule()` / `_run_scoped_rules()` entspannt `DocFrameOutdated.allow_empty_foot` automatisch auf `True`, wenn das Profil `DocFrameFootLinks(severity="warning")` enthält; `CUBIE_DOCFRAME_RULE_SET` nutzt für `CUBIE_DOC_FRAME_2` und `CUBIE_DOC_FRAME_3` wieder `DocFrameOutdated(severity="error")` ohne manuelles `allow_empty_foot=True`.
+- **Zweistufiges CI-Routing in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (`BUG-009`):**
+  - Vorgeschalteter Job `changes` (`Classify Changes`, `fetch-depth: 0`) routet reine Dokumentations-Änderungen (`docs/**`, Root-`*.md`, `tests/README.md`) exklusiv auf den schlanken Job `docs` (`Documentation Gates` auf `ubuntu-24.04` mit Python `3.13`: `pytest -q tests/test_doc_frame.py tests/test_doc_ensurance.py`) und fällt bei Code-/Test-/Konfig-Diffs, leerem/unklarem Diff oder `workflow_dispatch` sicher auf `wheel` und `tests` zurück.
+
+### Fixed
+- **`[BUG-008]` behoben:** Kuratierte eigene Markdown-Footer und ausgelassene `foot`-Zonen bei `CUBIE_DOC_FRAME_2` und `CUBIE_DOC_FRAME_3` werden von `DocFrame.update()` nicht mehr still überschrieben (sofern kein `mode="auto"` gesetzt ist) und lösen kein `DOCFRAME-OUTDATED` oder `DOCFRAME-MISSING` mehr aus; `mode="manual"` auf strikten Presets (`CUBIE_DOC_FRAME_1`) wird per `STATE-GUARD` abgewiesen. `DocFrame.check(rules=...)` und `DocEnsurance(rules=...)` akzeptieren `DocFrameRuleSet` bzw. `DocRuleSet` direkt als Einzelinstanz.
+- **`[BUG-009]` behoben:** Reine Dokumentations-Commits und -PRs lösen in GitHub Actions nicht mehr die gesamte Multi-OS-Matrix (`wheel` + `tests`), sondern gezielt das `Documentation Gates`-Job-Set aus.
+
 ## [0.1.3] - 2026-11-28
 
 ### Added

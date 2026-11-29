@@ -55,7 +55,7 @@ Die Klasse `DocEnsurance` fungiert als zentraler **Stateful Orchestrator**. Ihr 
 * **`reporter`** (`Reporter[DocReport] | None`, Default: `PytestReporter()`): Konsument des finalen `DocReport`. `None` aktiviert den geräuschlosen Headless-Modus für programmatische Analysen und Meta-Tests.
 * **`pre_state`** (`WorldState | None`, Default: `WorldState()`): Ausgangszustand (insb. `WorldState(fs={...})`), der vor jeder Session frisch in den Arena-Workspace hydratisiert wird.
 * **`excludes`** (`Sequence[str] | None`, Default: `None`): Zusätzliche Datei-, Ordner- oder Teilpfad-Ausschlüsse, die mit `DEFAULT_EXCLUDES` (`.venv`, `.git`, `__pycache__` etc.) vereinigt werden.
-* **`rules`** (`Sequence[DocRuleProtocol | Linter | type] | None`, Default: `None`): Optionale Liste zusätzlicher oder überschreibender Prüfregeln und Linter-Backends.
+* **`rules`** (`DocEnsuranceRulesArg | None`, Default: `None`): Optionale Einzelinstanz (`DocRuleSet`, `DocRuleProtocol`, `WorkspaceCheckRuleProtocol`, `FileCheckProtocol`, Linter) oder Sequenz zusätzlicher bzw. überschreibender Prüfregeln und Linter-Backends.
 * **`timeout`** (`float | None`, Keyword-only, Default: `10.0`): Maximale Laufzeit (TTL in Sekunden) pro Arena-Session auf POSIX-Systemen.
 
 ### Konfigurations-Invariante für Arena-Timeouts (`_configure_arena`)
@@ -244,7 +244,7 @@ class DocRuleProtocol(Protocol):
 `DocEnsurance` delegiert die Regel-Verwaltung an **`qb_cubie.core.service_core.rules.RuleRegistry`** (mit eigener `coerce`-Funktion und `CstLinter`-`merge`-Hook) und führt Regeln aus drei Quellen zusammen:
 1. **`DEFAULT_DOC_RULES`** (`DOC-OUT-MISSING` + `DOC-OUT`). Übergibt der Nutzer explizit eine leere Sequenz `rules=()`, wird `DOC-OUT-MISSING` abgewählt und nur `OutputMatchRule` (`DOC-OUT`) als Minimal-Default behalten.
 2. **Block-gebundene Regeln (`_extract_pattern_rules`):** Alle in `pattern.pre`, `pattern.anchor` und `pattern.post` hinterlegten `.rules`.
-3. **Explizite Service-Regeln:** Über `DocEnsurance(rules=...)` oder `service.register_rule(*rules)` übergebene Einträge.
+3. **Explizite Service-Regeln:** Über `DocEnsurance(rules=...)` oder `service.register_rule(*rules)` übergebene Einträge; `_normalize_custom_rules()` akzeptiert über `_is_single_rule_candidate()` auch einzelne `DocRuleSet`-, Regel- oder Linter-Instanzen direkt ohne 1-Tupel-Wrapper und weist skalare Fehltypen (`str`, `bytes`, `bool`, `int`) per `STATE-GUARD` ab.
 
 Dabei gelten drei zentrale Invarianten:
 * **0-Arg-Klassen-, `WorkspaceCheckRuleProtocol`- / `FileCheckProtocol`- & Linter-Coercion (`_coerce_rule`):** Wird eine Klasse übergeben (`isinstance(item, type)`), instanziiert `_coerce_rule` diese parameterlos (`item()`). Erfüllt das Objekt danach `DocRuleProtocol`, `WorkspaceCheckRuleProtocol` oder `FileCheckProtocol`, wird es direkt genutzt; besitzt es `.check` und `.name` (das `Linter`-Protokoll), wird es automatisch in `DocLinterRule(linter=instance)` gewrappt. Alles andere löst sofort einen `TypeError("STATE-GUARD: ...")` aus.

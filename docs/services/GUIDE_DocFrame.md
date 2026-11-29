@@ -101,7 +101,7 @@ DocFrame.update(
 DocFrame.check(
     target: str | Path | None = None,
     pattern: FramePattern | Sequence[FramePattern] | None = None,
-    rules: Sequence[Any] | None = None,
+    rules: DocFrameRulesArg | None = None,
     excludes: Sequence[str] | None = None,
     reporter: Reporter[ServiceReport] | None = PytestReporter(),
 ) -> ServiceReport
@@ -117,6 +117,7 @@ DocFrame.scan_catalog(
 | :--- | :--- | :--- |
 | **`target`** | `None` (Projekt-Root) | Bestimmt den zu aktualisierenden oder zu prüfenden Ziel-Scope: `None` löst automatisch das Projekt-Root ab der nächstgelegenen `pyproject.toml` (Fallback: `Path.cwd()`) auf; akzeptiert zudem existierende Ordnerpfade (`"docs"`) oder Einzeldateien (`"docs/services/GUIDE_DocFrame.md"`). |
 | **`pattern`** | `DEFAULT_FRAME_PATTERNS` | Ein einzelnes `FramePattern` oder eine Sequenz von `FramePattern`-Objekten. `None` registriert automatisch `CUBIE_DOC_FRAME_1`, `CUBIE_DOC_FRAME_2` und `CUBIE_DOC_FRAME_3`. |
+| **`rules`** | `CUBIE_DOCFRAME_RULES` | Akzeptiert neben nicht-leeren Sequenzen auch direkt eine einzelne Regel-, Profil- oder Regelset-Instanz (`DocFrameRuleSet`, `FrameRuleProfile`, `WorkspaceCheckRuleProtocol`, `FileCheckProtocol`) ohne 1-Tupel-Wrapper. |
 | **`excludes`** | `DEFAULT_EXCLUDES` | Ergänzt die Standard-Ausschlüsse (`.venv`, `.git`, `__pycache__`) um zusätzliche Ordnernamen (`"experiments"`), Dateinamen (`"CHANGELOG.md"`) oder relative Teilpfade (`"docs/drafts"`). |
 | **`reporter`** | `None` (`update`) / `PytestReporter()` (`check`) | Pluggable Reporter (`PytestReporter`, `JsonReporter` oder `None`). `JsonReporter` persistiert sowohl `DocFrameReport` als auch `ServiceReport` atomar im `schema_version: 1`-Format. |
 | **`DocFrame.update(...)`** | Klassenmethode | Führt Pass 1 (`build_catalog`) und Pass 2 (Zonen-Rendering) aus, schreibt nur tatsächlich veränderte Dateien atomar über `atomic_write_text` zurück und liefert einen `DocFrameReport(target, passed, updated_files, catalog, diagnostics)`. |
@@ -249,9 +250,9 @@ In `qb-cubie` decken drei vordefinierte `FramePattern`-Presets (`DEFAULT_FRAME_P
 
 | Preset | Ziel-Dokumente | Pflicht-Zonen (`zone=...`) | Geschützte Autoren-Slots & Auto-Routing |
 | :--- | :--- | :--- | :--- |
-| **`CUBIE_DOC_FRAME_1`** | Handbücher & Dev-Guides (`GUIDE_*.md`, `DEV-GUIDE_*.md`, Root-`README.md`) | `head`, `foot` | Schützt `# Titel`, Einleitung (`HeaderContentSlot`) und optionalen Disclaimer (`DisclaimerSlot`); generiert Schnellnavigation + dynamischen Footer. |
-| **`CUBIE_DOC_FRAME_2`** | Gutachten, Hypothesen, Audits & Feldberichte | `head`, `foot` | Synchronisiert Provenance-Pflichtfelder (`Plattform / Umgebung`, `Modell`, `Reasoning-Effort`), bewahrt freie Zusatzfelder und optionalen Prompt-Text (`PromptSlot`). |
-| **`CUBIE_DOC_FRAME_3`** | Dedizierte Bereichs-Indizes (`README.md` in Unterordnern) | `head`, `router`, `foot` | Wie `FRAME_1`, ergänzt um eine `zone="router"` im Dokumentkörper, die automatisch Index-Tabellen (`mode="table"`) oder Link-Listen (`mode="links"`) rendert. |
+| **`CUBIE_DOC_FRAME_1`** | Handbücher & Dev-Guides (`GUIDE_*.md`, `DEV-GUIDE_*.md`, Root-`README.md`) | `head`, `foot` (`optional_foot=False`) | Schützt `# Titel`, Einleitung (`HeaderContentSlot`) und optionalen Disclaimer (`DisclaimerSlot`); generiert Schnellnavigation + dynamischen Footer. |
+| **`CUBIE_DOC_FRAME_2`** | Gutachten, Hypothesen, Audits & Feldberichte | `head` (`foot` optional, `optional_foot=True`) | Synchronisiert Provenance-Pflichtfelder (`Plattform / Umgebung`, `Modell`, `Reasoning-Effort`), bewahrt freie Zusatzfelder und optionalen Prompt-Text (`PromptSlot`); bewahrt eigene kuratierte Footer (`mode="manual"` bzw. ohne Auto-Footer-Signatur). |
+| **`CUBIE_DOC_FRAME_3`** | Dedizierte Bereichs-Indizes (`README.md` in Unterordnern) | `head`, `router` (`foot` optional, `optional_foot=True`) | Wie `FRAME_1`, ergänzt um eine `zone="router"` im Dokumentkörper, die automatisch Index-Tabellen (`mode="table"`) oder Link-Listen (`mode="links"`) rendert, sowie optionale bzw. kuratierte `foot`-Zonen. |
 
 ### 4.1 Handbuch-Rahmen (`CUBIE_DOC_FRAME_1`)
 
@@ -408,6 +409,7 @@ Prüffrage A
 | **`routable`** | `head` | `"true"`, `"false"` | Bei `"false"` (`"0"`, `"no"`) wird das Dokument aus allen automatischen Routern und Tabellen ausgeblendet. |
 | **`env`, `model`, `effort`** | `head` (`FRAME_2`) | `env="CLI" model="Argon"` | Setzt oder überschreibt die drei Pflichtfelder im `ProvenanceBlock`; `title="..."` ergänzt optional den H1-Titel. |
 | **`mode`** | `router` (`FRAME_3`) | `"table"`, `"links"` | Steuert im `CatalogRouter`, ob eine Markdown-Tabelle oder eine `[↦ \| ... \| ↤]`-Linkliste erzeugt wird. |
+| **`mode`** | `foot` (`FRAME_2`/`3`) | `"auto"`, `"manual"` | Steuert bei Presets mit `optional_foot=True`, ob `DocFrame.update()` den Standard-Footer rendert (`"auto"`) oder den manuell kuratierten Inhalt bewahrt (`"manual"`). Ohne `mode`-Attribut bleiben nicht-leere kuratierte Footer (ohne `cubie-small.png`-Signatur) ebenfalls erhalten. Auf strikten Presets (`optional_foot=False`, z. B. `CUBIE_DOC_FRAME_1`) ist `mode="manual"` per `STATE-GUARD` verboten. |
 | **`dir`** | `router` (`FRAME_3`) | `"."`, `"docs/misc"` | Zielordner für die Katalog-Abfrage (relativ zur aktuellen Datei oder ab Repository-Root). |
 | **`recursive`** | `router` (`FRAME_3`) | `"true"`, `"false"` | Bezieht bei `"true"` auch alle Unterordner von `dir` in die Katalog-Auswahl ein. |
 | **`glob`** | `router` (`FRAME_3`) | `"*.md"`, `"GUIDE_*.md"` | Filtert die im `CatalogRouter` gelisteten Dateinamen nach einem `fnmatch`-Muster. |
@@ -417,7 +419,7 @@ Prüffrage A
 Genau wie im `qb-cubie`-Kern validiert `DocFrame` sämtliche Marker-Attribute und Konfigurationsparameter sofort über explizite `STATE-GUARD`s (`service_core.guards` & `service_core.markdown.parse_kv_attrs(..., mode="quoted")`):
 * **Zwingend gequotete Attributwerte:** Alle Marker-Attribute müssen als `key="val"` oder `key='val'` notiert werden — ungequotete Werte (wie `order=10`) oder fehlerhafte Tokens werden **nicht** still verworfen, sondern lösen sofort einen `ValueError("STATE-GUARD: Malformed or unquoted attribute ...")` aus.
 * **Einzeilige Öffnungs-Tags:** Ein unvollständiges `<!-- qb:frame ...` ohne abschließendes `-->` auf derselben Zeile wird vom `DirectiveSpanScanner` als ungeschlossenes Tag erkannt und als `DOCFRAME-MISSING` gemeldet.
-* **Wertebereichs-Guards:** Ungültige Zonen-Namen, fehlende `id`-Attribute, nicht-ganzzahlige `order`-Werte oder unzulässige `routable`-/`recursive`-/`mode`-Angaben lösen unmittelbar einen `ValueError` aus.
+* **Wertebereichs-Guards:** Ungültige Zonen-Namen, fehlende `id`-Attribute, nicht-ganzzahlige `order`-Werte, unzulässige `routable`-/`recursive`-/`mode`-Angaben sowie `mode="manual"` auf strikten `optional_foot=False`-Presets (`CUBIE_DOC_FRAME_1`) lösen unmittelbar einen `ValueError` aus.
 
 Das folgende Beispiel zeigt, wie ein nicht-ganzzahliges `order`-Attribut direkt beim Extrahieren der Metadaten über den `STATE-GUARD` abgewiesen wird:
 
@@ -444,7 +446,7 @@ Damit Rahmen-Drifts und tote Routen genauso zuverlässig abgefangen werden wie k
 
 * **Eigenständige Prüfung via `DocFrame.check()` (`FileCheckRunner`):** `DocFrame.check()` baut einmalig den `DocumentCatalog` auf und führt `CUBIE_DOCFRAME_RULES` direkt über `FileCheckRunner` aus — vollständig ohne Import oder Ausführung von `DocEnsurance`. Über `FileContextCache` wird jede Markdown-Datei (`parse_frame_spans`) über alle vier Regeln hinweg exakt **einmal** geparst. *(Kompatibilitätsbrücke: `DocEnsurance` unterstützt weiterhin generische `WorkspaceCheckRuleProtocol`- und `FileCheckProtocol`-Regeln über `execute_file_checks`.)*
 * **Kaskadenfreie Abschirmung (`depends_on` & Span-Cache):** `DocFrameOutdated` deklariert `depends_on = ("DOCFRAME-MISSING",)`, sodass Dateien mit fehlenden Pflicht-Zonen automatisch übersprungen werden. Auf Span-Ebene verhindert der geteilte `FileContextCache`, dass ein Span mit unvollständigen Provenance-Daten (`DOCFRAME-PROVENANCE-INCOMPLETE`) oder totem Link (`DOCFRAME-BROKEN-ROUTE`) doppelt als `DOCFRAME-OUTDATED` gemeldet wird.
-* **Feingranulare Severity-Steuerung (`"error"` vs. `"warning"`):** Jede der vier Regel-Klassen (`DocFrameMissing`, `DocFrameOutdated`, `DocFrameBrokenRoute`, `DocFrameProvenanceIncomplete`) akzeptiert `severity="warning"` oder `severity="error"` und lässt sich über `RuleRegistry` bzw. `DocFrame.check(rules=...)` beliebig kombinieren oder überschreiben.
+* **Feingranulare Severity-Steuerung (`"error"` vs. `"warning"`) & direkte Regelübergabe:** Jede der Regel-Klassen (`DocFrameMissing`, `DocFrameOutdated`, `DocFrameBrokenRoute`, `DocFrameProvenanceIncomplete`, `DocFrameFootLinks`) akzeptiert `severity="warning"` oder `severity="error"` und lässt sich über `FrameRuleProfile`, `DocFrameRuleSet`, `RuleRegistry` bzw. `DocFrame.check(rules=...)` beliebig kombinieren oder überschreiben — wobei `DocFrame.check(rules=...)` sowohl Sequenzen als auch einzelne Instanzen (`DocFrameRuleSet`, `FrameRuleProfile`, `WorkspaceCheckRuleProtocol`, `FileCheckProtocol`) direkt ohne 1-Tupel-Wrapper annimmt.
 
 Im ersten Schritt der Session `frame_verification` legen wir ein Dokument an, dessen Rahmen gegenüber dem Katalog manipuliert (veraltet) ist, und prüfen es nativ mit `DocFrame.check()`:
 
@@ -507,14 +509,14 @@ Jeder Rahmen-Befund wird als unveränderliches Core-`Diagnostic(file_path, rule_
 * **`DOCFRAME-MISSING` (`DocFrameMissing` / Alias `DocFrameMissingRule`):**
   Meldet strukturell unvollständige Rahmen:
   1. Ein öffnender `<!-- qb:frame ... -->`-Kommentar wurde nicht durch `<!-- /qb:frame -->` geschlossen (Diagnose exakt auf der Startzeile des ungeschlossenen Tags).
-  2. In der Datei fehlt entweder die `zone="head"` oder die `zone="foot"` (Diagnose auf Zeile `1`; gilt auch für leere 0-Byte-Dateien).
+  2. In der Datei fehlt `zone="head"` oder — sofern ein verwendetes Preset `optional_foot=False` setzt (`CUBIE_DOC_FRAME_1`) bzw. `DocFrameMissing(require_foot=True)` übergeben wurde — `zone="foot"` (Diagnose auf Zeile `1`; gilt auch für leere 0-Byte-Dateien). Bei `optional_foot=True`-Presets (`CUBIE_DOC_FRAME_2`, `CUBIE_DOC_FRAME_3`) darf `zone="foot"` weggelassen werden, solange `require_foot` nicht auf `True` steht.
   3. Die Datei nutzt ein `FramePattern` mit konfigurierter `router`-Zone (wie `CUBIE_DOC_FRAME_3`), besitzt aber keinen `zone="router"`-Block (Diagnose auf der Startzeile des Referenz-Spans).
 * **`DOCFRAME-PROVENANCE-INCOMPLETE` (`DocFrameProvenanceIncomplete` / Alias `DocFrameProvenanceRule`):**
   Feuert auf der Startzeile eines `zone="head"`-Spans mit `ProvenanceBlock` (`CUBIE_DOC_FRAME_2`), wenn nach dem Zusammenführen der bestehenden `- **Key:** Value`-Aufzählungspunkte und der Tag-Attribute (`env`, `model`, `effort`) mindestens eines der Pflichtfelder (`"Plattform / Umgebung"`, `"Modell"`, `"Reasoning-Effort"`) fehlt oder leer ist.
 * **`DOCFRAME-BROKEN-ROUTE` (`DocFrameBrokenRoute` / Alias `DocFrameBrokenRouteRule`):**
   Prüft jeden Rahmen-Span darauf, ob ein referenziertes `banner="..."`-Asset oder ein relativer Markdown-Link bzw. Bild-Verweis `[...](...)` innerhalb des Rahmen-Inhalts physisch im Dateisystem fehlt. URL-Anker (`#...`) und Query-Strings (`?...`) werden vor der Pfadprüfung abgetrennt; externe Links (`http://`, `https://`, `mailto:`) werden ignoriert.
 * **`DOCFRAME-OUTDATED` (`DocFrameOutdated` / Alias `DocFrameOutdatedRule`):**
-  Vergleicht jede strukturell gültige und fehlerfreie Rahmen-Zone im Dry-Run mit dem frisch gerenderten Soll-Zustand (`pat.render_zone(span.zone, ctx)`). Weicht der gespeicherte Inhalt ab (z. B. weil ein neues Handbuch hinzugekommen ist oder sich ein Titel geändert hat), weist die Diagnose mit Zeilennummer und Zonenname auf `DocFrame.update()` hin. Mit `allow_empty_foot=True` wird eine `foot`-Zone ohne Links toleriert, wenn deren Prüfung über `DocFrameFootLinks(severity="warning")` erfolgt.
+  Vergleicht jede strukturell gültige und fehlerfreie Rahmen-Zone im Dry-Run mit dem frisch gerenderten Soll-Zustand (`pat.render_zone(span.zone, ctx)`). Weicht der gespeicherte Inhalt ab (z. B. weil ein neues Handbuch hinzugekommen ist oder sich ein Titel geändert hat), weist die Diagnose mit Zeilennummer und Zonenname auf `DocFrame.update()` hin. Linkfreie `foot`-Zonen werden automatisch übersprungen, sobald `allow_empty_foot=True` oder `pat.optional_foot=True` gilt (außer bei explizitem `mode="auto"`), und `FrameRuleProfile` setzt `allow_empty_foot=True` automatisch, wenn im selben Profil `DocFrameFootLinks(severity="warning")` aktiv ist; kuratierte `foot`-Zonen auf `optional_foot=True`-Presets bleiben ebenfalls unbeanstandet.
 * **`DOCFRAME-FOOT-LINKS` (`DocFrameFootLinks` / Alias `DocFrameFootLinksRule`):**
   Prüft, ob eine `zone="foot"` vorhanden ist und mindestens einen Standard-Markdown-Link (`[...](...)`) enthält. In `CUBIE_DOCFRAME_RULE_SET` (und `tests/test_doc_frame.py`) ist die Regel für `CUBIE_DOC_FRAME_1` strikt (`severity="error"`) und für `CUBIE_DOC_FRAME_2` sowie `CUBIE_DOC_FRAME_3` auf `severity="warning"` abgeschwächt.
 

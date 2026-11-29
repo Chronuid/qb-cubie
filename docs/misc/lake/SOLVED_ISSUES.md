@@ -35,6 +35,39 @@ Sobald ein Bug-Fix vollständig in einem veröffentlichten Release im [`CHANGELO
 
 ## Archivierte Bug-Fixes
 
+### [BUG-008] `DocFrame`: `foot`-Zone-Kopplung, `update()`-Überschreibung kuratierter Footer & 1-Tupel-Regelübergabe
+
+- **Status:** Behoben *(Unreleased / nach `v0.1.3` — Zyklus `orchestrator_attempt_2`, Fix-Commit `3f8c697e`)*
+- **Schweregrad:** Mittel
+- **Bereich:** `src/qb_cubie/core/services/doc_frame/{__init__.py,protocols.py,_catalog_scanner.py,presets.py,doc_frame.py,doc_frame_rules.py,rule_profiles.py}`, `src/qb_cubie/core/services/doc_ensurance/doc_ensurance.py`, `tests/tests_core/tests_services/tests_doc_frame/test_bug_008_foot_and_ruleset.py`
+
+**Ursache & Lösung:**  
+- **Optionale `foot`-Zonen & Erhalt kuratierter Footer (`protocols.py`, `_catalog_scanner.py`, `presets.py`, `doc_frame.py`):**
+  - `FramePattern` ergänzt `optional_foot: bool = False` (`False` für `CUBIE_DOC_FRAME_1`, `True` für `CUBIE_DOC_FRAME_2` und `CUBIE_DOC_FRAME_3`).
+  - `protocols.py` ergänzt `VALID_FOOT_MODES = ("auto", "manual")` und `validate_foot_mode()`; `_catalog_scanner.py` (`_validate_frame_attrs`) validiert `mode` bei `zone="foot"` sofort via `STATE-GUARD`.
+  - `presets.py` ergänzt `has_auto_footer_signature()`, `validate_foot_span_mode()` (verbietet `mode="manual"` auf strikten Presets wie `CUBIE_DOC_FRAME_1`), `should_preserve_foot_span()` und integriert die Prüfung in `FramePattern.render_zone()`. `DocFrame._render_single_span()` bewahrt bei `optional_foot=True`-Presets sowohl `mode="manual"` als auch nicht-leere kuratierte Footer ohne Auto-Footer-Signatur (`cubie-small.png` im `<div align="center">`/`<center>`-Wrapper), während `mode="auto"` das Standard-Footer-Rendering erzwingt.
+- **Entkoppelte `foot`-Prüfregeln & automatische Profil-Entspannung (`doc_frame_rules.py`, `rule_profiles.py`):**
+  - `DocFrameMissing` ergänzt `require_foot: bool | None = None`; `_requires_foot_zone()` verlangt `zone="foot"` nur bei `require_foot=True` oder bei Presets mit `optional_foot=False`.
+  - `DocFrameOutdated._should_skip_span()` toleriert linkfreie `foot`-Zonen bei `self.allow_empty_foot or pat.optional_foot` (außer bei `mode="auto"`).
+  - `rule_profiles.py` (`_bind_profile_rule` / `_run_scoped_rules`) entspannt `DocFrameOutdated.allow_empty_foot` automatisch auf `True`, sobald im Profil `DocFrameFootLinks(severity="warning")` aktiv ist; `CUBIE_DOCFRAME_RULE_SET` benötigt für `CUBIE_DOC_FRAME_2` und `CUBIE_DOC_FRAME_3` kein explizites `allow_empty_foot=True` mehr.
+- **Einzelinstanz-Normalisierung für `rules=` (`doc_frame.py`, `doc_ensurance.py`):**
+  - `DocFrame.check(..., rules: DocFrameRulesArg | None = None)` normalisiert über `_normalize_check_rules()` einzelne Instanzen (`DocFrameRuleSet`, `FrameRuleProfile`, `WorkspaceCheckRuleProtocol`, `FileCheckProtocol`) zu `(rules,)` und weist leere Sequenzen sowie ungültige Skalar-/Fehltypen per `STATE-GUARD` ab.
+  - `DocEnsurance(..., rules: DocEnsuranceRulesArg | None = None)` normalisiert über `_normalize_custom_rules()` und `_is_single_rule_candidate()` einzelne `DocRuleSet`-, Regel- und Linter-Instanzen direkt zu `(custom,)`, während `rules=()` weiterhin `DOC-OUT-MISSING` abwählt.
+
+---
+
+### [BUG-009] GitHub Actions CI-Matrix läuft bei reinen Dokumentations-Änderungen vollständig durch
+
+- **Status:** Behoben *(Unreleased / nach `v0.1.3` — Zyklus `orchestrator_attempt_2`, Fix-Commit `3f8c697e`)*
+- **Schweregrad:** Niedrig
+- **Bereich:** `scripts/classify_ci_changes.py`, `.github/workflows/ci.yml`, `tests/tests_meta/test_ci_workflow_docs_gate.py`
+
+**Ursache & Lösung:**  
+- **Fail-sichere Pfad-Klassifizierung (`scripts/classify_ci_changes.py`):** Implementiert `ChangeDecision(docs_only, run_docs_gate, run_full_matrix, reason)`, `is_docs_only_path()` (erlaubt strikt `docs/<...>`, Root-`*.md` und `tests/README.md`, weist Traversal und nicht-dokumentarische Pfade ab), `classify_paths()`, `resolve_changed_paths()` (für `push` und `pull_request`/`pull_request_target` via `git diff -z --name-only`) und `write_github_output()`. Bei leerem Diff, nicht auflösbarer Git-Historie (z. B. `GITHUB_BEFORE_SHA` mit Null-SHA) oder `workflow_dispatch` greift als Fail-Safe immer `run_full_matrix=True`.
+- **Zweistufiges Workflow-Routing (`.github/workflows/ci.yml`):** Der neue Job `changes` (`Classify Changes`, `fetch-depth: 0`) steuert über seine Outputs den schlanken Job `docs` (`Documentation Gates` auf `ubuntu-24.04` / Python `3.13` mit `pytest -q tests/test_doc_frame.py tests/test_doc_ensurance.py` bei `run_docs_gate == 'true'`) sowie die vollständigen Jobs `wheel` und `tests` (`if: needs.changes.outputs.run_full_matrix == 'true'`).
+
+---
+
 ### [BUG-006] `tests/test_styleguide.py::test_function_size` unterstützt keine `# noqa`-Ausnahmekommentare mit Begründung
 
 - **Status:** Geschlossen *(Won't Fix / By Design in `v0.1.3`)*
@@ -126,14 +159,19 @@ Sobald ein Bug-Fix vollständig in einem veröffentlichten Release im [`CHANGELO
 
 [↦ | Analysis: Stärkung der CI-Matrix für Windows und macOS | ↤](./ANALYSIS_CI_MATRIX.md)  
 [↦ | Analyse: Möglichkeiten zum Bau eines Analyse-Werkzeugs für EBT-Case-Coverage auf Quellcode-Objekten | ↤](./ANALYSIS_COVERAGE_OPTIONS.md)  
+[↦ | Analyse: SRP-Regel-Interfaces & konfigurierbare `foot`-Zone (`DocFrame` & `DocEnsurance`) | ↤](./ANALYSIS_DOCFRAME-RULES-SRP.md)  
+[↦ | Analyse: Drift- & Bestandsinventur für Release `v0.1.3` (`RUN-4`) | ↤](./ANALYSIS_RELEASE-0-1-3-DOCS.md)  
 [↦ | Analyse: Service-Core-Vermessung (`DocEnsurance` & `DocFrame`) | ↤](./ANALYSIS_SERVICE-CORE.md)  
 [↦ | Analyse: Empirische Git- & Artefakt-Vermessung der TGD-Versuchsreihe (`v0.0.3` bis `HEAD`) | ↤](./ANALYSIS_TGD-EXPERIMENTS.md)  
 [↦ | Wheel / windows-2022 / Python 3.13 sagt: | ↤](./CI-Data.md)  
+[↦ | GREEN_AUDIT: Fixture-Defekt in `_seed_preset_workspace` (`CUBIE_DOC_FRAME_3`) | ↤](./GREEN_AUDIT_DOCFRAME-RULES-SRP.md)  
 [↦ | GREEN_AUDIT — Zyklus 2, Phase Green (`qb_cubie.core.service_core`) | ↤](./GREEN_AUDIT_SERVICE-CORE-Z2.md)  
+[↦ | Hypothese: SRP-Regel-Interfaces & konfigurierbare `foot`-Zone (`DocFrame` & `DocEnsurance`) | ↤](./HYPOTHESIS_DOCFRAME-RULES-SRP.md)  
 [↦ | Hypothesen: Konzepte & Architektur-Design für einen `qb-cubie` Service-Core | ↤](./HYPOTHESIS_SERVICE-CORE.md)  
 [↦ | Hypothesen: Modulare TGD-Knoten-Handbücher (`docs/tgd/`) & Minimal-Orchestrierung | ↤](./HYPOTHESIS_TGD-NODES.md)  
 [↦ | Archiv behobener Bugs (`SOLVED_ISSUES.md`) | ↤](./SOLVED_ISSUES.md)  
 [↦ | Überblick | ↤](./deep-research-report(1).md)  
+[↦ | Gutachten zu Chronuid/qb‑cubie v0.1.3 (Stand 2026‑11‑28) | ↤](./deep-research-report(2).md)  
 [↦ | Technische Bestandsaufnahme von **qb-cubie** 0.1.0 | ↤](./deep-research-report.md)  
 
 </div>

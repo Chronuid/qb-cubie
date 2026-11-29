@@ -27,57 +27,6 @@ Hinweise zum Eintragen und Pflegen neuer Bugs stehen im [DEV-GUIDE: Bugs dokumen
 
 ## Offene Bugs
 
-### [BUG-008] `DocFrame`: `foot`-Zone-Kopplung, `update()`-Überschreibung kuratierter Footer & 1-Tupel-Regelübergabe
-
-- **Status:** Offen
-- **Schweregrad:** Mittel
-- **Bereich:** `src/qb_cubie/core/services/doc_frame/doc_frame_rules.py` (`DocFrameOutdated`, `_should_skip_span`, `_has_missing_zones`), `src/qb_cubie/core/services/doc_frame/doc_frame.py` (`DocFrame.check`) & `src/qb_cubie/core/services/doc_ensurance/doc_ensurance.py` (`DocEnsurance`)
-- **Umgebung / Version:** `v0.1.2` / Commit `8ff3d79e`, Python `3.13`, Linux (plattformunabhängig)
-
-**Ist-Verhalten:**  
-1. `DocFrameOutdated` (`doc_frame_rules.py`) erfordert aktuell zwingend `allow_empty_foot=True`, sobald `DocFrameFootLinks(severity="warning")` genutzt wird. Zudem unterdrückt `_should_skip_span()` `DOCFRAME-OUTDATED` nur bei komplett linkfreien `foot`-Zonen (`not _has_markdown_links(span.inner_content)`), sodass eigene kuratierte Markdown-Links in `zone="foot"` (oder ein `DocFrame.update()`-Lauf gegen `STD_FOOTER_BLOCKS`) bei `CUBIE_DOC_FRAME_2` und `CUBIE_DOC_FRAME_3` weiterhin einen `DOCFRAME-OUTDATED`-Error auslösen; `DocFrameMissing` (`_has_missing_zones()`) verlangt die `foot`-Tags zudem weiterhin hart als `error`.
-2. `DocFrame.check()` und `DocEnsurance` akzeptieren `DocFrameRuleSet` bzw. `DocRuleSet` derzeit nur verpackt als 1-Tupel (`rules=(REPO_DOCFRAME_RULES,)` bzw. `rules=(REPO_DOC_RULES,)`), statt eine einzelne Regelset-Instanz direkt entgegenzunehmen.
-
-**Soll-Verhalten:**  
-1. Bei Presets mit optionaler/abgeschwächter `foot`-Zone (`CUBIE_DOC_FRAME_2`, `CUBIE_DOC_FRAME_3`) bleiben kuratierte eigene Markdown-Links in `zone="foot"` (oder das bewusste Weglassen der `foot`-Zone bei `CUBIE_DOC_FRAME_3`, vgl. archivierten [`BUG-005`](./docs/misc/lake/SOLVED_ISSUES.md)) ohne `DOCFRAME-OUTDATED`-Error zulässig und werden von `DocFrame.update()` nicht still mit `STD_FOOTER_BLOCKS` überschrieben.
-2. `DocFrame.check(..., rules=...)` und `DocEnsurance(..., rules=...)` akzeptieren `DocFrameRuleSet` bzw. `DocRuleSet` sowohl direkt als Einzelinstanz als auch innerhalb einer Sequenz.
-
-**Reproduktion:**  
-1. In einem `CUBIE_DOC_FRAME_2`-Dokument (z. B. einem Bericht) eigene kuratierte Links in `zone="foot"` ablegen und `DocFrame.check(rules=(REPO_DOCFRAME_RULES,))` ausführen $\to$ `DOCFRAME-OUTDATED` (`error`).
-2. `DocFrame.check(rules=REPO_DOCFRAME_RULES)` oder `DocEnsurance(rules=REPO_DOC_RULES)` ohne 1-Tupel-Wrapper aufrufen.
-
-**Workaround:**  
-Bei `CUBIE_DOC_FRAME_2` die `foot`-Zone leer lassen (`allow_empty_foot=True`) bzw. `DocFrame.update()` die Standard-Footer rendern lassen; `DocFrameRuleSet` und `DocRuleSet` als 1-Tupel `(REPO_DOCFRAME_RULES,)` / `(REPO_DOC_RULES,)` übergeben.
-
-**Hinweise / Ursache:**  
-`_should_skip_span()` in `doc_frame_rules.py` prüft `self.allow_empty_foot and span.zone == "foot" and not _has_markdown_links(span.inner_content)` statt eines expliziten Opt-outs für kuratierte oder optionale Footer; die `rules`-Normalisierung in `DocFrame.check()` / `DocEnsurance` prüft bislang auf `Sequence` statt auch `DocFrameRuleSet` / `DocRuleSet` direkt zu akzeptieren.
-
----
-
-### [BUG-009] GitHub Actions CI-Matrix läuft bei reinen Dokumentations-Änderungen vollständig durch
-
-- **Status:** Offen
-- **Schweregrad:** Niedrig
-- **Bereich:** `.github/workflows/ci.yml`
-- **Umgebung / Version:** `v0.1.2`, GitHub Actions (`ubuntu-24.04`, `macos-15`, Python `3.13` & `3.14`)
-
-**Ist-Verhalten:**  
-Bei Pushes und Pull Requests, die ausschließlich Dokumentationsdateien (`docs/**`, `*.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`) betreffen, startet `.github/workflows/ci.yml` die komplette CI-Test-Matrix (`Wheel` und `Repository` über alle aktiven Plattform- und Python-Kombinationen inklusive `slow`-Tests).
-
-**Soll-Verhalten:**  
-Reine Dokumentations-Änderungen ohne Code- oder Test-Diffs außerhalb der Doku-Gates triggern einen schlanken Doku-Gate-Lauf (`docframe`, `docensurance`, `tests/test_doc_frame.py`, `tests/test_doc_ensurance.py`), statt die vollständige Multi-OS-Testmatrix zu blockieren.
-
-**Reproduktion:**  
-Einen Commit oder Pull Request erstellen, der ausschließlich Dateien unter `docs/` oder Root-Markdown-Dateien (`README.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`) ändert, und die ausgelösten Jobs in `.github/workflows/ci.yml` prüfen.
-
-**Workaround:**  
-Vor dem Push lokal `.venv/bin/python -m pytest -q tests/test_doc_frame.py tests/test_doc_ensurance.py` ausführen; auf GitHub den vollständigen Matrix-Durchlauf abwarten.
-
-**Hinweise / Ursache:**  
-In `.github/workflows/ci.yml` fehlen `paths`/`paths-ignore`-Filter bzw. eine vorgeschaltete Change-Detection (`dorny/paths-filter` oder `git diff`), die reine Doku-Commits auf ein dediziertes `docs`-Gate routet.
-
----
-
 ### [BUG-004] `DocFrame.update()` aktualisiert keine verstreuten relativen Links außerhalb generierter Router-/Footer-Blöcke bei Doku-Umbauten
 
 - **Status:** Offen
@@ -115,7 +64,7 @@ Nach dem Verschieben von Dokumenten alle verstreuten Links im Repository per Suc
 Die folgenden Rahmenbedingungen sind dokumentiertes Verhalten (keine unerwarteten Bugs), aber für den produktiven Einsatz zu beachten:
 
 - **Keine OS-Sicherheitsgrenze in Core-Arenen:** `TempFS` und `PyVenv` laufen mit Benutzerrechten des Hosts und eignen sich nur für vertrauenswürdigen Code (siehe [Arena-Management](./docs/core/GUIDE_Arena-Management.md)).
-- **Plattformabdeckung & unterstützte Venv-Launcher (Linux & macOS Tier 1 aktiv, Windows-CI vorübergehend eingefroren):** Die vollständige Testsuite (`Wheel` + `Repository`) ist in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) für Linux (`ubuntu-24.04`) und macOS (`macos-15`) aktiviert und grün (`Python 3.13` & `3.14`), inkl. Multi-Platform-Mypy (`linux`/`darwin`/`win32`) und LF-invarianter Benchmark-Templates. Die Windows-CI (`windows-2022`) ist nach verbleibenden Windows-Befunden (dokumentiert in [`docs/misc/lake/CI-Data.md`](docs/misc/lake/CI-Data.md) und [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md)) vorübergehend aus der aktiven Matrix eingefroren. In `PyVenv` werden neben POSIX-Shebangs/-Trampolinen (inkl. CRLF) auch Windows-`python.exe`/`pythonw.exe`-Text-Shebangs, verifizierte `uv`-PE-Ressourcen-Trampolines und `distlib`/`pip`-Wrapper kontrolliert auf den Klon angepasst; beliebige sonstige native `.exe`-Binaries sowie unbekannte `#!`-Skripte bleiben bewusst mit `RuntimeError` ausgeschlossen. Intrinsische OS-Checks (`/proc`-Watchdog auf Linux, `SIGKILL`-Crash-Check auf POSIX, nativer `cowsay.exe`-Test auf Windows) laufen plattformbezogen (siehe [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md)).
+- **Plattformabdeckung & unterstützte Venv-Launcher (Linux & macOS Tier 1 aktiv, Windows-CI vorübergehend eingefroren):** Die vollständige Testsuite (`Wheel` + `Repository`) ist in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) für Linux (`ubuntu-24.04`) und macOS (`macos-15`) aktiviert und grün (`Python 3.13` & `3.14`), inkl. Multi-Platform-Mypy (`linux`/`darwin`/`win32`) und LF-invarianter Benchmark-Templates; reine Dokumentations-Commits routet der vorgeschaltete Job `changes` ([`scripts/classify_ci_changes.py`](./scripts/classify_ci_changes.py)) direkt auf den schlanken Job `docs` (`Documentation Gates` auf `ubuntu-24.04`, Python `3.13`). Die Windows-CI (`windows-2022`) ist nach verbleibenden Windows-Befunden (dokumentiert in [`docs/misc/lake/CI-Data.md`](docs/misc/lake/CI-Data.md) und [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md)) vorübergehend aus der aktiven Matrix eingefroren. In `PyVenv` werden neben POSIX-Shebangs/-Trampolinen (inkl. CRLF) auch Windows-`python.exe`/`pythonw.exe`-Text-Shebangs, verifizierte `uv`-PE-Ressourcen-Trampolines und `distlib`/`pip`-Wrapper kontrolliert auf den Klon angepasst; beliebige sonstige native `.exe`-Binaries sowie unbekannte `#!`-Skripte bleiben bewusst mit `RuntimeError` ausgeschlossen. Intrinsische OS-Checks (`/proc`-Watchdog auf Linux, `SIGKILL`-Crash-Check auf POSIX, nativer `cowsay.exe`-Test auf Windows) laufen plattformbezogen (siehe [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md)).
 - **Prädikate und externe Daten:** Erwartungsobjekte müssen tief kopierbar sein. Funktionen behalten Referenzen auf Closures, globale Variablen und externe Ressourcen; deren Zustand wird nicht eingefroren. Historische Traces archivieren keine Dateiinhalte.
 - **PyVenv-Importhilfen (`decontams`):** `decontams` ersetzt nur ausdrücklich gewählte Module. Ohne installiertes `pytest` unterstützt eine begrenzte Importhilfe dessen Testdeklarationen; Laufzeitaufrufe benötigen die echte Bibliothek.
 - **Grafischer Reviewer (`tkinter`):** Nur der Start der GUI benötigt `tkinter` und eine grafische Umgebung. Paketimport, EBT und Headless-RBT funktionieren ohne Tk.

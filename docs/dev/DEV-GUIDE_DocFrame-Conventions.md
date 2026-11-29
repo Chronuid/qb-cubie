@@ -28,9 +28,9 @@ Kompakte Kurzreferenz aller aktuellen `CUBIE_DOC_FRAME_*`-Rahmenkonventionen (`C
 
 | Preset | Einsatzbereich | Pflicht-Zonen | Besonderheit |
 | :--- | :--- | :--- | :--- |
-| **`CUBIE_DOC_FRAME_1`** | Handbücher (`GUIDE_*.md`), Dev-Guides (`DEV-GUIDE_*.md`), Essays, `README.md` ohne Auto-Index | `head`, `foot` | Zentrierter Kopf mit Titel, Banner, Intro, optionalem Disclaimer und Quick-Nav |
-| **`CUBIE_DOC_FRAME_2`** | Agenten-Berichte, Analysen (`ANALYSIS*.md`), Audits, Hypothesen, TGD-Protokolle | `head`, `foot` | Provenance-Header (`env`, `model`, `effort`) + optionaler `PromptSlot` |
-| **`CUBIE_DOC_FRAME_3`** | Ordner-Indizes und Routing-`README.md`s (z. B. `docs/README.md`, `docs/dev/README.md`) | `head`, `router`, `foot` | Wie `FRAME_1`, plus automatisch generierte Index-Tabelle/Linkliste in `zone="router"` |
+| **`CUBIE_DOC_FRAME_1`** | Handbücher (`GUIDE_*.md`), Dev-Guides (`DEV-GUIDE_*.md`), Essays, `README.md` ohne Auto-Index | `head`, `foot` (`optional_foot=False`) | Zentrierter Kopf mit Titel, Banner, Intro, optionalem Disclaimer und Quick-Nav |
+| **`CUBIE_DOC_FRAME_2`** | Agenten-Berichte, Analysen (`ANALYSIS*.md`), Audits, Hypothesen, TGD-Protokolle | `head` (`foot` optional, `optional_foot=True`) | Provenance-Header (`env`, `model`, `effort`) + optionaler `PromptSlot`; bewahrt kuratierte Footer (`mode="manual"` bzw. ohne Auto-Footer-Signatur) |
+| **`CUBIE_DOC_FRAME_3`** | Ordner-Indizes und Routing-`README.md`s (z. B. `docs/README.md`, `docs/dev/README.md`) | `head`, `router` (`foot` optional, `optional_foot=True`) | Wie `FRAME_1`, plus automatisch generierte Index-Tabelle/Linkliste in `zone="router"` sowie optionale bzw. kuratierte `foot`-Zone |
 
 ---
 
@@ -71,10 +71,11 @@ Rahmen werden als einzeilige HTML-Kommentar-Paare außerhalb von Code-Fences not
 * **Pflicht-Attribute im `head`-Tag:** `env="..."` (`Plattform / Umgebung`), `model="..."` (`Modell`), `effort="..."` (`Reasoning-Effort`). Tag-Attribute überschreiben beim Update die jeweiligen Bullet-Werte.
 * **Vor dem ersten `---`:** Nur optionale `# H1`-Überschrift und Bullet-Zeilen im Format `- **Schlüssel:** Wert` (alle Zusatzfelder wie `Analysedatum`, `Synthesebasis`, `Stand` bleiben erhalten; sonstige Zeilen werden beim Update entfernt).
 * **Nach dem ersten `---` (`PromptSlot`):** Freier Platz für Aufgabenstellung, Leitfragen oder mehrzeilige Codeblöcke (z. B. `git log -n 1`).
+* **`foot`-Zone (`optional_foot=True`):** Optional; eigene kuratierte Markdown-Links bleiben ohne Auto-Footer-Signatur (`cubie-small.png`) bzw. mit `mode="manual"` bei `DocFrame.update()` erhalten, während `mode="auto"` den Standard-Footer rendert.
 * Details & Kopiervorlage: [Berichte, Analysen & Audits (`CUBIE_DOC_FRAME_2`)](./DEV-GUIDE_Agent-Reports.md).
 
 ### `CUBIE_DOC_FRAME_3` (Index- & Routing-Dokumente)
-* Besitzt `head` und `foot` wie `FRAME_1` sowie mindestens eine **`zone="router"`**.
+* Besitzt `head` wie `FRAME_1`, mindestens eine **`zone="router"`** und optional eine **`zone="foot"`** (`optional_foot=True`, unterstützt ebenfalls `mode="auto"|"manual"`).
 * **Router-Attribute:**
   * `mode="table"` (Default, 2-spaltige Tabelle `Dokument | Inhalt und Geltung`) oder `mode="links"` (`[↦ | ... | ↤]`-Liste).
   * `dir="."` (aktueller Ordner) oder Repo-/ordnerrelativer Pfad (z. B. `dir="docs/dev/services"`).
@@ -89,10 +90,10 @@ Die atomaren `WorkspaceCheckRuleProtocol`-Regeln werden nativ über `DocFrame.ch
 
 | Regel-ID | Auslöser |
 | :--- | :--- |
-| `DOCFRAME-MISSING` | Ungeschlossener `qb:frame`-Tag, fehlende `head`-/`foot`-Zone oder fehlende `router`-Zone bei `FRAME_3` |
+| `DOCFRAME-MISSING` | Ungeschlossener `qb:frame`-Tag, fehlende `head`-Zone, fehlende `foot`-Zone bei strikten Presets (`optional_foot=False`, z. B. `FRAME_1`) bzw. `require_foot=True`, oder fehlende `router`-Zone bei `FRAME_3` |
 | `DOCFRAME-PROVENANCE-INCOMPLETE` | Pflichtfeld (`Plattform / Umgebung`, `Modell`, `Reasoning-Effort`) in `FRAME_2` fehlt oder ist leer |
 | `DOCFRAME-BROKEN-ROUTE` | Banner-Asset oder relativer Markdown-Link innerhalb eines Rahmens fehlt im `WorkspaceView` |
-| `DOCFRAME-OUTDATED` | Gespeicherter Rahmen-Inhalt weicht vom aktuellen `DocumentCatalog`/Renderer ab (`allow_empty_foot=True` optional für `FRAME_2`/`FRAME_3`) |
+| `DOCFRAME-OUTDATED` | Gespeicherter Rahmen-Inhalt weicht vom aktuellen `DocumentCatalog`/Renderer ab (linkfreie `foot`-Zonen werden bei `allow_empty_foot=True`, `optional_foot=True` sowie automatisch in `FrameRuleProfile` mit `DocFrameFootLinks(severity="warning")` übersprungen, außer bei `mode="auto"`; kuratierte Footer auf `FRAME_2`/`FRAME_3` bleiben zulässig) |
 | `DOCFRAME-FOOT-LINKS` | `zone="foot"` fehlt oder enthält keinen Standard-Markdown-Link (`error` bei `FRAME_1`, `warning` bei `FRAME_2`/`FRAME_3` in `CUBIE_DOCFRAME_RULE_SET`) |
 
 ---

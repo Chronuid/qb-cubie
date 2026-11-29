@@ -80,7 +80,7 @@ DocEnsurance(
     reporter: Reporter[DocReport] | None = PytestReporter(),
     pre_state: WorldState | None = None,
     excludes: Sequence[str] | None = None,
-    rules: Sequence[DocRuleProtocol | Linter | type] | None = None,
+    rules: DocEnsuranceRulesArg | None = None,
     *,
     timeout: float | None = 10.0,
 )
@@ -95,7 +95,7 @@ DocEnsurance(
 | **`reporter`** | `PytestReporter()` | Konsumiert den erzeugten `DocReport`. `PytestReporter()` gibt für Diagnosen mit `severity="warning"` eine `UserWarning` aus und löst bei `severity="error"` einen `AssertionError` (inkl. `session_id`/Kontext) aus; `JsonReporter(path)` persistiert den `DocReport` atomar als JSON (`schema_version: 1`); `reporter=None` gibt ihn still zurück. |
 | **`pre_state`** | `WorldState()` | Hydratisiert vor jeder Session definierte Dateien oder Ordner in den Arena-Workspace (z. B. `WorldState(fs={"config.ini": "ReadMe.md"})`). |
 | **`excludes`** | `DEFAULT_EXCLUDES` | Ergänzt die Standard-Ausschlüsse (`.venv`, `__pycache__`, `.git`) um Ordnernamen (`"experiments"`), Dateinamen (`"GUTACHTEN.md"`) oder relative Teilpfade (`"docs/drafts"`). Validiert über `service_core.workspace.normalize_excludes` (bloße Strings wie `excludes="tests"` werfen sofort `TypeError("STATE-GUARD: ...")`). |
-| **`rules`** | `DEFAULT_DOC_RULES` | Registriert zusätzliche oder überschreibende Check-Regeln (`DocRuleProtocol`, `WorkspaceCheckRuleProtocol`, `FileCheckProtocol`) und Linter (`CstLinter`, `AstLinter`, `Pylint`, `MyPy`) über `service_core.rules.RuleRegistry`. |
+| **`rules`** | `DEFAULT_DOC_RULES` | Registriert zusätzliche oder überschreibende Check-Regeln (`DocRuleSet`, `DocRuleProtocol`, `WorkspaceCheckRuleProtocol`, `FileCheckProtocol`) und Linter (`CstLinter`, `AstLinter`, `Pylint`, `MyPy`) über `service_core.rules.RuleRegistry` — sowohl direkt als Einzelinstanz (`rules=REPO_DOC_RULES`) ohne 1-Tupel-Wrapper als auch als Sequenz (`rules=[...]` oder `rules=()`). |
 | **`timeout`** | `10.0` (Keyword-only) | Maximale Laufzeit (TTL) in Sekunden pro Session auf POSIX-Systemen; verhindert Endlosschleifen oder blockierende `input()`-Aufrufe. `None` deaktiviert das Limit. |
 
 ### Aufruf über die Core-CLI (`qb-cubie`)

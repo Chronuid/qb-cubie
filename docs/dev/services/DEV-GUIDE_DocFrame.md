@@ -41,15 +41,15 @@ Um die Schranken des Cubie-Styleguides ($\le 500$ Zeilen pro Service-Modul, $\le
 
 | Modul | Architektonische Rolle | Kern-Komponenten |
 | :--- | :--- | :--- |
-| **`protocols.py`** | Unveränderliche Daten-Container (DTOs), Sortier-Invariante, Guard-Validatoren (via `service_core.guards.validate_choice`) und Protokoll-Vertrag | `DocMeta`, `FrameSpan`, `DocumentCatalog` (mit `workspace: WorkspaceView \| None`), `FrameRenderContext`, `DocFrameReport` (mit `.service == "doc_frame"`), `FrameBlockProtocol`, `sort_doc_metas`, `validate_zone`, `validate_wrap_tag`, `validate_catalog_mode`, `VALID_ZONES`, `VALID_WRAP_TAGS`, `VALID_CATALOG_MODES` |
-| **`_catalog_scanner.py`** | Fence-sicherer Kommentar-Scanner (via `service_core.markdown.DirectiveSpanScanner("frame")`, `parse_kv_attrs`, `HTML_WRAP_RE`, `is_horizontal_rule`) & Pass-1-Metadaten-Extraktor (Ebene 0, I/O-frei) | `_FRAME_SCANNER`, `parse_frame_spans`, `parse_tag_attrs`, `extract_doc_meta`, `build_catalog_from_sources` |
+| **`protocols.py`** | Unveränderliche Daten-Container (DTOs), Sortier-Invariante, Guard-Validatoren (via `service_core.guards.validate_choice`) und Protokoll-Vertrag | `DocMeta`, `FrameSpan`, `DocumentCatalog` (mit `workspace: WorkspaceView \| None`), `FrameRenderContext`, `DocFrameReport` (mit `.service == "doc_frame"`), `FrameBlockProtocol`, `sort_doc_metas`, `validate_zone`, `validate_wrap_tag`, `validate_catalog_mode`, `validate_foot_mode`, `VALID_ZONES`, `VALID_WRAP_TAGS`, `VALID_CATALOG_MODES`, `VALID_FOOT_MODES` |
+| **`_catalog_scanner.py`** | Fence-sicherer Kommentar-Scanner (via `service_core.markdown.DirectiveSpanScanner("frame")`, `parse_kv_attrs`, `HTML_WRAP_RE`, `is_horizontal_rule`) & Pass-1-Metadaten-Extraktor (Ebene 0, I/O-frei) | `_FRAME_SCANNER`, `_validate_frame_attrs`, `parse_frame_spans`, `parse_tag_attrs`, `extract_doc_meta`, `build_catalog_from_sources` |
 | **`frame_blocks.py`** | 100 % I/O-freie Struktur-Bausteine (re-exportiert `compute_rel_link` und nutzt `HTML_WRAP_RE` aus `service_core.markdown`), dynamische Router (via `WorkspaceView.has_path`) & geschützte Content-Slots (Ebene 1) | `Divider`, `StaticBlock`, `AssetImage`, `CenterWrap`, `CompactNav`, `RouteGroup`, `FolderRouter`, `SiblingRouter`, `CatalogRouter` (`CatalogTable`), `HeaderContentSlot`, `DisclaimerSlot`, `TitleSlot`, `ProvenanceBlock`, `PromptSlot`, `compute_rel_link`, `resolve_banner_rel_path` |
-| **`presets.py`** | Zentrale Single Source of Truth für Kopf-/Fuß-Templates, Standard-Presets & den verpflichtenden erkenntnistheoretischen Anker (Ebene 2, I/O-frei) | `FramePattern`, `EPISTEMIC_NOTICE_TEXT`, `EPISTEMIC_NOTICE`, `CUBIE_DOC_FRAME_1`, `CUBIE_DOC_FRAME_2`, `CUBIE_DOC_FRAME_3`, `DEFAULT_FRAME_PATTERNS`, `STD_HEAD_BLOCKS`, `STD_FOOTER_BLOCKS`, `HEADER_QUICK_NAV`, `GUIDE_ROUTER`, `SERVICE_ROUTER`, `CONTEXT_ROUTER`, `AUTO_INDEX_ROUTER` |
-| **`doc_frame_rules.py`** | I/O-freie Dokument-Diagnose-Regeln nach `WorkspaceCheckRuleProtocol` mit `FileContextCache` & `depends_on` (Ebene 2) | `_DocFrameRuleBase`, `DocFrameMissing` (`DocFrameMissingRule`), `DocFrameOutdated` (`DocFrameOutdatedRule`, inkl. `allow_empty_foot`), `DocFrameBrokenRoute` (`DocFrameBrokenRouteRule`), `DocFrameProvenanceIncomplete` (`DocFrameProvenanceRule`), `DocFrameFootLinks` (`DocFrameFootLinksRule`), `CUBIE_DOCFRAME_RULES` |
-| **`rule_profiles.py`** | Preset-spezifische Profilbindungen & Regelsets nach SRP (Ebene 2) | `FrameRuleProfile`, `DocFrameRuleSet`, `CUBIE_DOCFRAME_PROFILE_1..3`, `CUBIE_DOCFRAME_RULE_SET` |
+| **`presets.py`** | Zentrale Single Source of Truth für Kopf-/Fuß-Templates, Standard-Presets, `optional_foot`-Steuerung & den verpflichtenden erkenntnistheoretischen Anker (Ebene 2, I/O-frei) | `FramePattern`, `has_auto_footer_signature`, `validate_foot_span_mode`, `should_preserve_foot_span`, `EPISTEMIC_NOTICE_TEXT`, `EPISTEMIC_NOTICE`, `CUBIE_DOC_FRAME_1`, `CUBIE_DOC_FRAME_2`, `CUBIE_DOC_FRAME_3`, `DEFAULT_FRAME_PATTERNS`, `STD_HEAD_BLOCKS`, `STD_FOOTER_BLOCKS`, `HEADER_QUICK_NAV`, `GUIDE_ROUTER`, `SERVICE_ROUTER`, `CONTEXT_ROUTER`, `AUTO_INDEX_ROUTER` |
+| **`doc_frame_rules.py`** | I/O-freie Dokument-Diagnose-Regeln nach `WorkspaceCheckRuleProtocol` mit `FileContextCache` & `depends_on` (Ebene 2) | `_DocFrameRuleBase`, `DocFrameMissing` (`DocFrameMissingRule`, inkl. `require_foot`), `DocFrameOutdated` (`DocFrameOutdatedRule`, inkl. `allow_empty_foot`), `DocFrameBrokenRoute` (`DocFrameBrokenRouteRule`), `DocFrameProvenanceIncomplete` (`DocFrameProvenanceRule`), `DocFrameFootLinks` (`DocFrameFootLinksRule`), `CUBIE_DOCFRAME_RULES` |
+| **`rule_profiles.py`** | Preset-spezifische Profilbindungen, automatische `allow_empty_foot`-Entspannung & Regelsets nach SRP (Ebene 2) | `FrameRuleProfile`, `DocFrameRuleSet`, `CUBIE_DOCFRAME_PROFILE_1..3`, `CUBIE_DOCFRAME_RULE_SET` |
 | **`adapters.py`** | Imperative Shell für Dateisystem-Auflösung, Katalog-Crawling & `FileSystemWorkspaceView`-Injektion | `resolve_target_path`, `normalize_frame_patterns`, `resolve_catalog_root`, `build_workspace_catalog`, `prepare_docframe_workspace` |
 | **`cli.py` & `__main__.py`** | Lazy CLI-Adapter nach `service_core.cli_spec.ServiceCommandProtocol` (`qb-cubie docframe update\|check`) | `DocFrameCommand`, `COMMAND`, Module-Entrypoint `python -m qb_cubie.core.services.doc_frame` |
-| **`doc_frame.py`** | 2-Pass-Orchestrator (`update`, `check`, `scan_catalog`) via `service_core` (`FileCheckRunner`, `atomic_write_text`, `apply_span_replacements`) & Preset-Re-Export (Ebene 3) | `DocFrame` (sowie Re-Export von `FramePattern` und allen Presets aus `presets.py`) |
+| **`doc_frame.py`** | 2-Pass-Orchestrator (`update`, `check`, `scan_catalog`) via `service_core` (`FileCheckRunner`, `atomic_write_text`, `apply_span_replacements`) & Preset-Re-Export (Ebene 3) | `DocFrame`, `DocFrameRulesArg`, `_normalize_check_rules` (sowie Re-Export von `FramePattern` und allen Presets aus `presets.py`) |
 
 ---
 
@@ -67,7 +67,7 @@ Die Klasse `DocFrame` fungiert sowohl als zustandsbehafteter Service-Orchestrato
 1. **`DocFrame.update(target=None, pattern=None, excludes=None, reporter=None) -> DocFrameReport`:**
    Führt Pass 1 (`build_catalog`) und Pass 2 (`_render_file_frames`) aus, schreibt nur real geänderte Dateien (`new_content != content`) atomar über `service_core.workspace.atomic_write_text` zurück, benachrichtigt optional `reporter` und gibt den `DocFrameReport` inklusive `updated_files` und `catalog` zurück.
 2. **`DocFrame.check(target=None, pattern=None, rules=None, excludes=None, reporter=PytestReporter()) -> ServiceReport`:**
-   Baut den `DocumentCatalog` einmalig auf und delegiert die vollständige Multi-File-Verifikation nativ an `service_core.rules.FileCheckRunner` (Standardregeln: `CUBIE_DOCFRAME_RULES`, `service="doc_frame"`). Läuft 100 % isoliert ohne Import von `doc_ensurance`.
+   Baut den `DocumentCatalog` einmalig auf und delegiert die vollständige Multi-File-Verifikation nativ an `service_core.rules.FileCheckRunner` (Standardregeln: `CUBIE_DOCFRAME_RULES`, `service="doc_frame"`). `_normalize_check_rules(rules)` akzeptiert für `rules: DocFrameRulesArg | None` neben nicht-leeren Sequenzen auch einzelne Instanzen (`DocFrameRuleSet`, `FrameRuleProfile`, `WorkspaceCheckRuleProtocol`, `FileCheckProtocol`) direkt ohne 1-Tupel-Wrapper und weist leere Sequenzen sowie skalare Fehltypen per `STATE-GUARD` ab. Läuft 100 % isoliert ohne Import von `doc_ensurance`.
 3. **`DocFrame.scan_catalog(target=None, excludes=None) -> DocumentCatalog`:**
    Führt ausschließlich Pass 1 (`build_catalog`) aus und liefert den unveränderlichen `DocumentCatalog` (inkl. `FileSystemWorkspaceView`) ohne Dateisystem-Schreibzugriffe zurück.
 4. **Lazy CLI-Einstiegspunkt (`src/qb_cubie/cli.py` + `doc_frame/cli.py`, `[project.scripts].qb-cubie`):**
@@ -118,10 +118,11 @@ Damit automatisch generierte Fußzeilen und Index-Tabellen über alle Betriebssy
 * **Stufe 1 (`(1, entry.order, name, path)`):** Dokumente mit explizitem `order="<int>"`-Attribut im `head`-Tag folgen aufsteigend nach ihrem Zahlenwert (bei Gleichstand alphabetisch nach Dateiname und Pfad).
 * **Stufe 2 (`(2, 0, name, path)`):** Alle übrigen Dokumente ohne `order`-Attribut folgen deterministisch alphabetisch nach Dateiname (`Path(entry.path).name`) und relativem Gesamtpfad.
 
-Flankiert wird `protocols.py` durch drei strikte `STATE-GUARD`-Validatoren:
+Flankiert wird `protocols.py` durch vier strikte `STATE-GUARD`-Validatoren:
 * `validate_zone(zone)`: Erlaubt ausschließlich `VALID_ZONES = ("head", "router", "foot")`.
 * `validate_wrap_tag(tag)`: Erlaubt für `CenterWrap` ausschließlich `VALID_WRAP_TAGS = ("div", "center")`.
 * `validate_catalog_mode(mode)`: Erlaubt für `CatalogRouter` ausschließlich `VALID_CATALOG_MODES = ("table", "links")`.
+* `validate_foot_mode(mode)`: Erlaubt für `zone="foot"`-Attribute ausschließlich `VALID_FOOT_MODES = ("auto", "manual")`.
 
 ---
 
@@ -138,7 +139,7 @@ Ein Dokumentations-Handbuch (wie `GUIDE_DocFrame.md` oder dieser Dev-Guide) enth
 1. **Dynamisches Code-Fence-Tracking (`FenceTracker`):**
    Beginnt eine getrimmte Zeile außerhalb eines Fences mit mindestens drei Backticks (`` ``` ``) oder Tilden (`~~~`), merkt sich `FenceTracker` den exakten Fence-Präfix (z. B. ```` ```` ```` bei einem 4-Backtick-Block). Solange der Fence aktiv ist, ignoriert der Scanner sämtliche `qb:frame`-Tags im Inneren. Erst eine Zeile aus mindestens genauso vielen identischen Fence-Zeichen ohne Folgezeichen schließt den Fence.
 2. **Strikte Attribut-Extraktion & Sofort-Guards (`parse_kv_attrs(..., mode="quoted")` & `_validate_frame_attrs`):**
-   Trifft `DirectiveSpanScanner` außerhalb eines Fences auf einen einzeiligen Öffnungs-Tag (`^<!--\s*qb:frame(?=\s|-->)([^>]*)-->$`), parst `parse_kv_attrs(..., mode="quoted")` (auch re-exportiert als `parse_tag_attrs`) strikt Leerzeichen-getrennte `key="val"`- oder `key='val'`-Paare. Ungequotete Werte (z. B. `order=10`) oder syntaktisch defekte Tokens werfen sofort `ValueError("STATE-GUARD: Malformed or unquoted attribute ...")` statt still ignoriert zu werden. Anschließend prüft `_validate_frame_attrs`, dass `id` nicht leer ist und `zone` (Default: `"head"`) in `VALID_ZONES` liegt.
+   Trifft `DirectiveSpanScanner` außerhalb eines Fences auf einen einzeiligen Öffnungs-Tag (`^<!--\s*qb:frame(?=\s|-->)([^>]*)-->$`), parst `parse_kv_attrs(..., mode="quoted")` (auch re-exportiert als `parse_tag_attrs`) strikt Leerzeichen-getrennte `key="val"`- oder `key='val'`-Paare. Ungequotete Werte (z. B. `order=10`) oder syntaktisch defekte Tokens werfen sofort `ValueError("STATE-GUARD: Malformed or unquoted attribute ...")` statt still ignoriert zu werden. Anschließend prüft `_validate_frame_attrs`, dass `id` nicht leer ist, `zone` (Default: `"head"`) in `VALID_ZONES` liegt und bei `zone == "foot"` ein vorhandenes `mode`-Attribut `validate_foot_mode()` besteht.
 3. **Erkennung unvollständiger & ungeschlossener Rahmen (`unclosed`):**
    Ein unvollständiger Öffnungs-Tag (`<!-- qb:frame ...` ohne `-->` auf derselben Zeile), ein neu geöffneter `qb:frame`-Tag vor einem schließenden `<!-- /qb:frame -->` oder ein offener Tag am Dateiende tragen die 1-basierte Startzeile direkt in `unclosed: list[int]` ein.
 
@@ -252,18 +253,18 @@ Damit `DocFrame.update()` Banner-Pfade, Alt-Texte, Provenance-Felder und Navigat
 
 ### 4.1 `FramePattern` als reiner Zonen-Renderer & die drei Standard-Presets
 
-`FramePattern(id, head=(), foot=(), router=())` definiert die Block-Komposition für die drei Zonen `"head"`, `"router"` und `"foot"` ohne jegliche Fremd-Protokoll-Adapter oder Dummy-Methoden:
-* Im `__post_init__` prüft `_validate_block_sequence`, dass `id` nicht leer ist und jede Zone ausschließlich `FrameBlockProtocol`-Instanzen enthält (`STATE-GUARD`).
-* `render_zone(zone, ctx)` validiert den Zonennamen über `validate_zone`, rendert alle Blöcke der Zone und verbindet nicht-leere Ergebnisse mit `"\n\n"`.
+`FramePattern(id, head=(), foot=(), router=(), optional_foot=False)` definiert die Block-Komposition für die drei Zonen `"head"`, `"router"` und `"foot"` ohne jegliche Fremd-Protokoll-Adapter oder Dummy-Methoden:
+* Im `__post_init__` prüft `_validate_block_sequence`, dass `id` nicht leer ist, `optional_foot` ein `bool` ist und jede Zone ausschließlich `FrameBlockProtocol`-Instanzen enthält (`STATE-GUARD`).
+* `render_zone(zone, ctx)` validiert den Zonennamen über `validate_zone`, prüft bei `zone == "foot"` über `should_preserve_foot_span(self, ctx.span)`, ob ein manueller/kuratierter Footer unverändert erhalten bleibt (und verbietet `mode="manual"` bei `optional_foot=False` über `validate_foot_span_mode`), rendert andernfalls alle Blöcke der Zone und verbindet nicht-leere Ergebnisse mit `"\n\n"`.
 * Die früheren Dummy-Methoden `name` und `scan()` für `DocPatternProtocol` wurden im Zuge des Service-Core-Umbaus ersatzlos entfernt, da `DocFrame.check()` nun nativ über `FileCheckRunner` läuft.
 
 In `presets.py` (und re-exportiert über `doc_frame.py`) sind daraus drei Standard-Presets (`DEFAULT_FRAME_PATTERNS`) vordefiniert:
 
-| Preset | `head`-Komposition | `router`-Komposition | `foot`-Komposition |
+| Preset | `head`-Komposition | `router`-Komposition | `foot`-Komposition (`optional_foot`) |
 | :--- | :--- | :--- | :--- |
-| **`CUBIE_DOC_FRAME_1`** | `STD_HEAD_BLOCKS`: `CenterWrap(tag="div", blocks=(HeaderContentSlot(), Divider(), DisclaimerSlot(), Divider(), EPISTEMIC_NOTICE, Divider(), HEADER_QUICK_NAV))` | `()` | `STD_FOOTER_BLOCKS`: `Divider(), Divider(), CenterWrap(tag="div", blocks=(AssetImage(...), GUIDE_ROUTER, SERVICE_ROUTER, CONTEXT_ROUTER))` |
-| **`CUBIE_DOC_FRAME_2`** | `(TitleSlot(optional=True), ProvenanceBlock(required_keys=("Plattform / Umgebung", "Modell", "Reasoning-Effort")), Divider(), PromptSlot(optional=True))` | `()` | `STD_FOOTER_BLOCKS` |
-| **`CUBIE_DOC_FRAME_3`** | `STD_HEAD_BLOCKS` | `(AUTO_INDEX_ROUTER,)` (`CatalogRouter(default_mode="table", exclude=("README.md",), extract_summary=True)`) | `STD_FOOTER_BLOCKS` |
+| **`CUBIE_DOC_FRAME_1`** | `STD_HEAD_BLOCKS`: `CenterWrap(tag="div", blocks=(HeaderContentSlot(), Divider(), DisclaimerSlot(), Divider(), EPISTEMIC_NOTICE, Divider(), HEADER_QUICK_NAV))` | `()` | `STD_FOOTER_BLOCKS`: `Divider(), Divider(), CenterWrap(tag="div", blocks=(AssetImage(...), GUIDE_ROUTER, SERVICE_ROUTER, CONTEXT_ROUTER))` (`optional_foot=False`) |
+| **`CUBIE_DOC_FRAME_2`** | `(TitleSlot(optional=True), ProvenanceBlock(required_keys=("Plattform / Umgebung", "Modell", "Reasoning-Effort")), Divider(), PromptSlot(optional=True))` | `()` | `STD_FOOTER_BLOCKS` (`optional_foot=True`) |
+| **`CUBIE_DOC_FRAME_3`** | `STD_HEAD_BLOCKS` | `(AUTO_INDEX_ROUTER,)` (`CatalogRouter(default_mode="table", exclude=("README.md",), extract_summary=True)`) | `STD_FOOTER_BLOCKS` (`optional_foot=True`) |
 
 ### 4.2 Rückwärts-Slicing, Zeilenumbruch-Invariante & Idempotenz (`_render_file_frames`)
 
@@ -271,8 +272,8 @@ Wenn `DocFrame.run()` in Pass 2 eine Datei aktualisiert, müssen `head`-, `route
 
 * **In-Place-Ersetzung in umgekehrter Reihenfolge (`service_core.markdown.apply_span_replacements`):**
   Da eine neu gerenderte `head`- oder `router`-Zone länger oder kürzer sein kann als der bisherige `inner_content`, würden sich bei einer Ersetzung von oben nach unten die Zeichen-Offsets (`start_idx`, `end_idx`) aller nachfolgenden Spans verschieben. `_render_file_frames` sammelt alle `(span.start_idx, span.end_idx, rendered)`-Tupel und delegiert das Rückwärts-Slicing inklusive Grenzen- und Überlappungs-`STATE-GUARD`s an `service_core.markdown.apply_span_replacements(content, replacements)`.
-* **Zeilenumbruch-Invariante & Idempotenz (`_render_single_span`):**
-  `_render_single_span` setzt vor den Zonen-Inhalt `lead_nl = "\n\n" if span.zone == "foot" else "\n"`, schließt mit `\n{span.close_tag}` ab und erhält einen etwaigen Zeilenumbruch hinter dem schließenden Tag (`trail_nl`). Da `parse_frame_spans` beim nächsten Lauf exakt diesen `inner_content` wieder ausliest und `inner_content.strip()` identisch gerendert wird, ist `DocFrame.update()` streng **idempotent**: Ein zweiter Lauf über ein bereits synchronisiertes Repository erzeugt `updated_files == ()` und führt keinen einzigen Schreibzugriff aus.
+* **Zeilenumbruch-Invariante, kuratierte Footer & Idempotenz (`_render_single_span`):**
+  `_render_single_span` prüft zunächst über `should_preserve_foot_span(pattern, span)`, ob eine `foot`-Zone bewahrt werden muss (bei `optional_foot=True`: `mode="manual"` oder nicht-leerer Inhalt ohne `has_auto_footer_signature()` mit `cubie-small.png` im `<div align="center">`/`<center>`-Container) und gibt in diesem Fall exakt `full_text[span.start_idx : span.end_idx]` unverändert zurück. Für regulär zu rendernde Spans (inklusive explizitem `mode="auto"`) setzt `_render_single_span` vor den Zonen-Inhalt `lead_nl = "\n\n" if span.zone == "foot" else "\n"`, schließt mit `\n{span.close_tag}` ab und erhält einen etwaigen Zeilenumbruch hinter dem schließenden Tag (`trail_nl`). Da `parse_frame_spans` beim nächsten Lauf exakt diesen `inner_content` wieder ausliest und `inner_content.strip()` identisch gerendert wird, ist `DocFrame.update()` streng **idempotent**: Ein zweiter Lauf über ein bereits synchronisiertes Repository erzeugt `updated_files == ()` und führt keinen einzigen Schreibzugriff aus.
 
 Das folgende Beispiel zeigt in drei zusammengehörigen Schritten (`session=docframe_presets`), wie sich die Router-Bausteine, der gemeinsame Footer und die drei Presets in Python zusammensetzen und abfragen lassen:
 
@@ -382,20 +383,20 @@ Presets: CUBIE_DOC_FRAME_1, CUBIE_DOC_FRAME_2, CUBIE_DOC_FRAME_3
 
 ---
 
-## 5. Diagnose-Regeln (`CUBIE_DOCFRAME_RULES`) & `WorkspaceCheckRuleProtocol`-Integration (`doc_frame_rules.py`)
+## 5. Diagnose-Regeln (`CUBIE_DOCFRAME_RULES` & `CUBIE_DOCFRAME_RULE_SET`) & `WorkspaceCheckRuleProtocol`-Integration (`doc_frame_rules.py` & `rule_profiles.py`)
 
-Damit veraltete oder unvollständige Rahmen im CI-Lauf zuverlässig und vollständig entkoppelt von `DocEnsurance` auffallen, stellt `doc_frame_rules.py` vier I/O-freie Dokument-Prüfregeln bereit (`CUBIE_DOCFRAME_RULES: Final[tuple[WorkspaceCheckRuleProtocol, ...]]`).
+Damit veraltete oder unvollständige Rahmen im CI-Lauf zuverlässig und vollständig entkoppelt von `DocEnsurance` auffallen, stellt `doc_frame_rules.py` fünf I/O-freie Dokument-Prüfregeln bereit (`CUBIE_DOCFRAME_RULES: Final[tuple[WorkspaceCheckRuleProtocol, ...]]` sowie `DocFrameFootLinks`), die über `rule_profiles.py` (`FrameRuleProfile`, `DocFrameRuleSet`, `CUBIE_DOCFRAME_RULE_SET`) pro `FramePattern` gebündelt werden.
 
-### 5.1 Die vier Rahmen-Prüfregeln, `FileContextCache` & kaskadenfreie Abschirmung
+### 5.1 Die fünf Rahmen-Prüfregeln, `FileContextCache`, Profil-Entspannung & kaskadenfreie Abschirmung
 
-Jede Regel in `CUBIE_DOCFRAME_RULES` erbt von `_DocFrameRuleBase`, implementiert das domänenneutrale **`WorkspaceCheckRuleProtocol`** (`context_key = "doc_frame"`, `depends_on`, `prepare_workspace`, `check_file(source, workspace_ctx, file_cache)`) ohne Dummy-`check()`-Methoden und emittiert ausschließlich Core-`Diagnostic`-Records aus `qb_cubie.core.protocols` (null Cross-Imports zu `doc_ensurance`, null direkte Filesystem-Aufrufe):
-* **Einmaliges Parsing pro Datei (`FileContextCache`):** `_DocFrameRuleBase.check_file` speichert `_parse_and_validate_spans(source.path, source.content, patterns)` unter `"doc_frame:parsed_spans"` im per-Datei-`FileContextCache`. Alle vier Regeln teilen sich somit genau **einen** `parse_frame_spans`-Aufruf je Datei (inkl. `_validate_known_patterns`-`STATE-GUARD`).
+Jede Regel in `doc_frame_rules.py` erbt von `_DocFrameRuleBase`, implementiert das domänenneutrale **`WorkspaceCheckRuleProtocol`** (`context_key = "doc_frame"`, `depends_on`, `prepare_workspace`, `check_file(source, workspace_ctx, file_cache)`) ohne Dummy-`check()`-Methoden und emittiert ausschließlich Core-`Diagnostic`-Records aus `qb_cubie.core.protocols` (null Cross-Imports zu `doc_ensurance`, null direkte Filesystem-Aufrufe):
+* **Einmaliges Parsing pro Datei (`FileContextCache`):** `_DocFrameRuleBase.check_file` speichert `_parse_and_validate_spans(source.path, source.content, patterns)` unter `"doc_frame:parsed_spans"` im per-Datei-`FileContextCache`. Alle Regeln teilen sich somit genau **einen** `parse_frame_spans`-Aufruf je Datei (inkl. `_validate_known_patterns`-`STATE-GUARD`, der zusätzlich `validate_foot_span_mode()` gegen `mode="manual"` auf strikten Presets auswertet).
 * **Span-Level-Caching:** `_cached_incomplete_provenance` und `_cached_broken_route` cachen Span-Befunde ebenfalls im `FileContextCache`, damit `DocFrameOutdated` bereits geprüfte Spans ohne Doppelarbeit wiederverwendet.
 
-1. **`DocFrameMissing` (`DOCFRAME-MISSING`, Default: `"error"`, Alias: `DocFrameMissingRule`):**
-   Prüft über `_has_missing_zones(spans, unclosed, patterns)` drei strukturelle Grundbedingungen:
+1. **`DocFrameMissing(severity="error", require_foot=None)` (`DOCFRAME-MISSING`, Alias: `DocFrameMissingRule`):**
+   Prüft über `_has_missing_zones(spans, unclosed, patterns, require_foot=self.require_foot)` drei strukturelle Grundbedingungen:
    * Enthält `unclosed` Einträge (ungeschlossener `<!-- qb:frame ... -->`-Tag), feuert `DOCFRAME-MISSING` exakt auf der Startzeile `unclosed[0]`.
-   * Fehlt in den geschlossenen Spans `"head"` oder `"foot"` (was auch auf komplett leere 0-Byte-Dateien zutrifft), feuert `DOCFRAME-MISSING` auf Zeile `1`.
+   * Fehlt in den geschlossenen Spans `"head"` oder — sofern `_requires_foot_zone()` `True` liefert (`require_foot=True` oder mindestens ein Span nutzt ein Preset mit `optional_foot=False` wie `CUBIE_DOC_FRAME_1`) — `"foot"` (was auch auf komplett leere 0-Byte-Dateien zutrifft), feuert `DOCFRAME-MISSING` auf Zeile `1`.
    * Referenziert ein Span ein `FramePattern` mit nicht-leerer `pat.router`-Sequenz (wie `CUBIE_DOC_FRAME_3`), ohne dass im Dokument ein Span mit `zone="router"` existiert, feuert `DOCFRAME-MISSING` auf `span.start_line`.
 
 2. **`DocFrameProvenanceIncomplete` (`DOCFRAME-PROVENANCE-INCOMPLETE`, Default: `"error"`, Alias: `DocFrameProvenanceRule`):**
@@ -406,9 +407,12 @@ Jede Regel in `CUBIE_DOCFRAME_RULES` erbt von `_DocFrameRuleBase`, implementiert
    * Besitzt der Span ein `banner="..."`-Attribut, muss `resolve_banner_rel_path(banner, catalog.root, catalog.workspace)` im `WorkspaceView` vorhanden sein.
    * Für jeden im `span.inner_content` gefundenen Markdown-Link oder Bild-Verweis (`_LINK_TARGET_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")`) werden Anker (`#...`) und Query-Parameter (`?...`) abgetrennt; externe URLs (`http://`, `https://`, `mailto:`) werden übersprungen. Fehlt `(file_path.resolve().parent / clean).resolve()` im `WorkspaceView`, meldet die Regel `DOCFRAME-BROKEN-ROUTE` auf `span.start_line`.
 
-4. **`DocFrameOutdated` (`DOCFRAME-OUTDATED`, Default: `"error"`, Alias: `DocFrameOutdatedRule`):**
+4. **`DocFrameOutdated(severity="error", allow_empty_foot=False)` (`DOCFRAME-OUTDATED`, Alias: `DocFrameOutdatedRule`):**
    Deklariert `depends_on = ("DOCFRAME-MISSING",)` und berechnet im Dry-Run über `pat.render_zone(span.zone, ctx)` den Soll-Zustand jeder Zone (`span.inner_content.strip() != expected.strip()`).
-   * **Kaskadenfreie Abschirmung:** Auf Dateiebene überspringt `FileCheckRunner` `DocFrameOutdated` automatisch bei `DOCFRAME-MISSING`-Fehlern (zusätzlich abgesichert durch `_has_missing_zones` bei isoliertem Aufruf); auf Span-Ebene überspringt `_check_spans_sync` jeden Span mit gecachtem Provenance- oder Broken-Route-Befund.
+   * **Kaskadenfreie Abschirmung & `optional_foot`:** Auf Dateiebene überspringt `FileCheckRunner` `DocFrameOutdated` automatisch bei `DOCFRAME-MISSING`-Fehlern (zusätzlich abgesichert durch `_has_missing_zones` bei isoliertem Aufruf); auf Span-Ebene überspringt `_should_skip_span` jeden Span mit gecachtem Provenance- oder Broken-Route-Befund sowie linkfreie `foot`-Zonen, sobald `self.allow_empty_foot or pat.optional_foot` gilt (sofern kein `mode="auto"` gesetzt ist). Kuratierte `foot`-Zonen auf `optional_foot=True`-Presets liefert `pat.render_zone()` unverändert zurück, sodass sie ebenfalls keinen `DOCFRAME-OUTDATED`-Fehler auslösen.
+
+5. **`DocFrameFootLinks` (`DOCFRAME-FOOT-LINKS`, Default: `"error"`, Alias: `DocFrameFootLinksRule`) & `FrameRuleProfile`:**
+   Prüft, ob eine `zone="foot"` existiert und mindestens einen Standard-Markdown-Link (`_STANDARD_MD_LINK_RE`) enthält. In `rule_profiles.py` entspannt `_bind_profile_rule()` / `_run_scoped_rules()` für `DocFrameOutdated` automatisch `allow_empty_foot=True`, sobald das Profil `DocFrameFootLinks(severity="warning")` enthält (`CUBIE_DOC_FRAME_2` und `CUBIE_DOC_FRAME_3` in `CUBIE_DOCFRAME_RULE_SET`).
 
 ### 5.2 Native Ausführung über `DocFrame.check()` (`FileCheckRunner`) & Kompatibilitätsbrücke
 
