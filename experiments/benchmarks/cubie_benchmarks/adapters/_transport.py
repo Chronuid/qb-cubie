@@ -8,7 +8,12 @@ import threading
 import time
 
 from cubie_benchmarks.contracts import _validation as v
-from cubie_benchmarks.execution._process import ExecutionError, _environment, _kill
+from cubie_benchmarks.execution._process import (
+    ExecutionError,
+    _command,
+    _environment,
+    _kill,
+)
 
 MAX_LINE = 1024 * 1024
 
@@ -21,7 +26,8 @@ class JsonlProcess:
         self.deadline, self.directory = deadline, directory
         self.messages: queue.Queue = queue.Queue(maxsize=64)
         self.stopped = threading.Event()
-        self.process = subprocess.Popen(command, cwd=cwd, env=_environment(), stdin=subprocess.PIPE,
+        env = _environment()
+        self.process = subprocess.Popen(_command(command, env), cwd=cwd, env=env, stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                         start_new_session=os.name != "nt")
         self.readers = [threading.Thread(target=target, daemon=True) for target in (self._stdout, self._stderr)]

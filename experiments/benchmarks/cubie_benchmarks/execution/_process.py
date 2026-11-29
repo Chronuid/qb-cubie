@@ -1,6 +1,8 @@
 """Run trusted smoke tools with bounded time and isolated environment variables."""
 
+import ntpath
 import os
+import posixpath
 import signal
 import subprocess
 import sys
@@ -37,12 +39,14 @@ def invoke(context, command, directory, record):
 def _execute(command, directory, timeout):
     """Capture a bounded subprocess observation in an isolated environment."""
     started = time.time()
-    with subprocess.Popen(command, cwd=directory, env=_environment(), text=True,
+    env = _environment()
+    resolved = _command(command, env)
+    with subprocess.Popen(resolved, cwd=directory, env=env, text=True,
                           encoding="utf-8", errors="replace",
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           start_new_session=os.name != "nt") as process:
         stdout, stderr, timed_out = _communicate(process, timeout)
-        return {"command": command, "returncode": process.returncode, "stdout": stdout,
+        return {"command": resolved, "returncode": process.returncode, "stdout": stdout,
                 "stderr": stderr, "timed_out": timed_out, "started_at": started, "finished_at": time.time()}
 
 
@@ -66,6 +70,44 @@ def _kill(process):
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+
+
+def _command(command, env=None):
+    """Resolve bare executable names against the active runtime before OS app-dir search."""
+    if not command:
+        return list(command)
+    head = command[0]
+    path_mod = ntpath if os.name == "nt" else posixpath
+    dirname, basename = path_mod.split(head)
+    if dirname:
+        return list(command)
+    current_name = path_mod.basename(sys.executable)
+    current_stem = path_mod.splitext(current_name)[0]
+    if basename == current_name or (os.name == "nt" and basename.lower() in {current_name.lower(), current_stem.lower()}):
+        return [sys.executable, *command[1:]]
+    if env and "PATH" in env:
+        resolved = _which(basename, env["PATH"], path_mod)
+        if resolved is not None:
+            return [resolved, *command[1:]]
+    return list(command)
+
+
+def _which(name, path_value, path_mod):
+    """Search explicit PATH entries without implicitly checking cwd or caller dirs."""
+    extensions = [""]
+    separator = ";" if os.name == "nt" else os.pathsep
+    if os.name == "nt":
+        pathext = [ext for ext in (os.environ.get("PATHEXT") or ".EXE;.BAT;.CMD").split(";") if ext]
+        if not any(name.lower().endswith(ext.lower()) for ext in pathext):
+            extensions = pathext
+    for entry in path_value.split(separator):
+        if not entry:
+            continue
+        for ext in extensions:
+            candidate = path_mod.join(entry, f"{name}{ext}")
+            if Path(candidate).is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)):
+                return candidate
+    return None
 
 
 def _environment():

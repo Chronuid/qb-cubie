@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import os
+import ntpath
 import shutil
 import subprocess
 import sys
@@ -181,10 +181,11 @@ def test_bare_windows_python_names_resolve_to_active_venv(
         "process.py",
     ]
     assert benchmark_process._command(["./agent.py", "--flag"], env) == ["./agent.py", "--flag"]
+    assert benchmark_process._command([r".\agent.py", "--flag"], env) == [r".\agent.py", "--flag"]
     assert benchmark_process._command(["missing-agent-executable"], env) == ["missing-agent-executable"]
 
     # Must not pick up an executable from cwd instead of PATH.
     (tmp_path / "tool-exe").write_text("", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     assert benchmark_process._command(["tool-exe"], env) == ["tool-exe"]
-    assert os.path.basename(fake_venv_python) == "python.exe"
+    assert ntpath.basename(fake_venv_python) == "python.exe"
