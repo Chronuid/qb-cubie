@@ -16,7 +16,7 @@ def observe(context, directory, tests, record):
         result = _container_observation(context, command, directory, tests, record, junit)
     else:
         result = invoke(context, command, directory, record)
-    result["cases"] = _cases(junit)
+    result["cases"] = _cases(junit, result)
     expected = context["reference"].get("expected_red_exception") if record.parent.name == "red" else None
     result["test_outcome"] = _outcome(result, expected)
     return result
@@ -65,14 +65,26 @@ def _container_report(report, junit, result):
     shutil.copy2(report, junit)
 
 
-def _cases(path):
+def _cases(path, result=None):
     """Read per-test outcomes from a JUnit report."""
     try:
         return [{"name": case.attrib["name"], "failures": [_failure(child) for child in case
                  if child.tag in {"failure", "error", "skipped"}]}
                 for case in ET.parse(path).iter("testcase")]
     except (OSError, ET.ParseError, KeyError) as error:
-        raise ExecutionError("infrastructure_error", f"Missing or invalid pytest JUnit report: {error}") from error
+        details = _diagnostic(result or {})
+        message = f"Missing or invalid pytest JUnit report: {error} ({details})"
+        raise ExecutionError("infrastructure_error", message) from error
+
+
+def _diagnostic(result):
+    """Format bounded subprocess details for missing or invalid JUnit reports."""
+    stderr = (result.get("stderr") or "")[-1000:].strip()
+    stdout = (result.get("stdout") or "")[-1000:].strip()
+    return (
+        f"returncode={result.get('returncode')}, command={result.get('command')!r}, "
+        f"stderr={stderr!r}, stdout={stdout!r}"
+    )
 
 
 def _failure(element):

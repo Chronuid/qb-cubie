@@ -41,13 +41,22 @@ def observe(root, archive, timeout):
             for child in case if child.tag in {'failure', 'error', 'skipped'}]}
                  for case in ET.parse(junit).iter('testcase')]
     except (OSError, ET.ParseError, KeyError) as error:
-        raise AdapterError('infrastructure_error', f'Missing or invalid pytest JUnit report: {error}') from error
+        details = _diagnostic(command, result)
+        message = f'Missing or invalid pytest JUnit report: {error} ({details})'
+        raise AdapterError('infrastructure_error', message) from error
     failures = [failure for case in cases for failure in case['failures']]
     outcome = ('passed' if result['exit_code'] == 0 and cases else
                'import_error' if result['exit_code'] == 2 else
                'assertion_failure' if result['exit_code'] == 1 and failures and all(_business(f) for f in failures)
                else 'test_error')
     return {**result, 'test_outcome': outcome, 'cases': cases}
+
+
+def _diagnostic(command, result):
+    """Format bounded subprocess details for missing or invalid JUnit reports."""
+    stderr = (result.get('stderr') or '')[-1000:].strip()
+    stdout = (result.get('stdout') or '')[-1000:].strip()
+    return f"exit_code={result.get('exit_code')}, command={command!r}, stderr={stderr!r}, stdout={stdout!r}"
 
 
 def _business(failure):
