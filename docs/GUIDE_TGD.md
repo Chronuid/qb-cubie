@@ -148,10 +148,10 @@ Nach dem Test-Freeze folgen die Implementierung und die abschließende Dokumenta
 > Denn dann weißt du, dass alles richtig gemacht wird und kannst flexibel eingreifen.  
 
 > [!TIP]
-> **Der gesamte TGD-Fluss durch voll-autonom agierende Agenten könnte funktionieren.**
+> **Der gesamte TGD-Fluss durch voll-autonom agierende Agenten könnte funktionieren ...**
 
 > [!TIP]
-> **Der Gesamt-Durchlauf durch orchestrierende Agenten sollte noch als experimentell verstanden werden.**
+> **Der gesamte TGD-Fluss durch orchestrierende Agenten könnte funktionieren ...**
 
 ---
 

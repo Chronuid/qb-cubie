@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert.
 
-## [Unreleased]
+## [0.1.4] - 2026-11-29
 
 ### Added
 - **Optionale & kuratierte `foot`-Zonen in `DocFrame` (`BUG-008`):**
@@ -18,12 +18,20 @@ Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert
   - `DocEnsurance(..., rules: DocEnsuranceRulesArg | None = None)` ([`doc_ensurance.py`](./src/qb_cubie/core/services/doc_ensurance/doc_ensurance.py)) normalisiert über `_normalize_custom_rules()` und `_is_single_rule_candidate()` einzelne `DocRuleSet`-, Regel- und Linter-Instanzen direkt, während `rules=()` weiterhin `DOC-OUT-MISSING` abwählt.
 - **Automatische `allow_empty_foot`-Entspannung in `FrameRuleProfile` ([`rule_profiles.py`](./src/qb_cubie/core/services/doc_frame/rule_profiles.py)):**
   - `_bind_profile_rule()` / `_run_scoped_rules()` entspannt `DocFrameOutdated.allow_empty_foot` automatisch auf `True`, wenn das Profil `DocFrameFootLinks(severity="warning")` enthält; `CUBIE_DOCFRAME_RULE_SET` nutzt für `CUBIE_DOC_FRAME_2` und `CUBIE_DOC_FRAME_3` wieder `DocFrameOutdated(severity="error")` ohne manuelles `allow_empty_foot=True`.
-- **Zweistufiges CI-Routing in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (`BUG-009`):**
+- **Zweistufiges CI-Routing & Reaktivierung von `windows-2022` in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (`BUG-009`):**
   - Vorgeschalteter Job `changes` (`Classify Changes`, `fetch-depth: 0`) routet reine Dokumentations-Änderungen (`docs/**`, Root-`*.md`, `tests/README.md`) exklusiv auf den schlanken Job `docs` (`Documentation Gates` auf `ubuntu-24.04` mit Python `3.13`: `pytest -q tests/test_doc_frame.py tests/test_doc_ensurance.py`) und fällt bei Code-/Test-/Konfig-Diffs, leerem/unklarem Diff oder `workflow_dispatch` sicher auf `wheel` und `tests` zurück.
+  - `windows-2022` ist für beide Matrix-Jobs (`wheel` und `tests`, Python `3.13` & `3.14`) reaktiviert und in der CI-Test-Matrix grün ([`CI_PLATFORM_STATUS.md`](./CI_PLATFORM_STATUS.md); sowohl `macos-15` als auch `windows-2022` stehen dort unter Vorbehalt, da kein lokaler macOS-/Windows-Test durch den Projektverantwortlichen vorliegt).
 
 ### Fixed
 - **`[BUG-008]` behoben:** Kuratierte eigene Markdown-Footer und ausgelassene `foot`-Zonen bei `CUBIE_DOC_FRAME_2` und `CUBIE_DOC_FRAME_3` werden von `DocFrame.update()` nicht mehr still überschrieben (sofern kein `mode="auto"` gesetzt ist) und lösen kein `DOCFRAME-OUTDATED` oder `DOCFRAME-MISSING` mehr aus; `mode="manual"` auf strikten Presets (`CUBIE_DOC_FRAME_1`) wird per `STATE-GUARD` abgewiesen. `DocFrame.check(rules=...)` und `DocEnsurance(rules=...)` akzeptieren `DocFrameRuleSet` bzw. `DocRuleSet` direkt als Einzelinstanz.
 - **`[BUG-009]` behoben:** Reine Dokumentations-Commits und -PRs lösen in GitHub Actions nicht mehr die gesamte Multi-OS-Matrix (`wheel` + `tests`), sondern gezielt das `Documentation Gates`-Job-Set aus.
+- **`windows-2022`-Portabilität & Wheel-Ausführung (`RUN-2` bis `RUN-8`):**
+  - [`hydration.py`](./src/qb_cubie/core/arenas/hydration.py) bewahrt unescapte Backslash-Pfade in Fehlermeldungen; [`_relocation.py`](./src/qb_cubie/core/arenas/_relocation.py) entfernt Win32-Extended-Length-Präfixe (`\\?\`) in `_relocate_link()`; [`workspace.py`](./src/qb_cubie/core/service_core/workspace.py) behandelt laufwerklose verankerte Windows-Pfade in `InMemoryWorkspaceView`.
+  - [`cubie_benchmarks/execution/_process.py`](./experiments/benchmarks/cubie_benchmarks/execution/_process.py) und [`cubie_benchmarks/adapters/_transport.py`](./experiments/benchmarks/cubie_benchmarks/adapters/_transport.py) lösen bare Interpreter-Namen in gefrorenen Adaptern gegen das aktive Venv (`sys.executable` bzw. `_environment()`) auf; [`tests/wheel/ollama_agents_installed.py`](./tests/wheel/ollama_agents_installed.py) verbessert die Subprozess- und JUnit-XML-Diagnose.
+  - Regressionstests in [`tests/tests_core/tests_arenas/`](./tests/tests_core/tests_arenas/) und [`tests/tests_meta/test_frozen_adapter_interpreter.py`](./tests/tests_meta/test_frozen_adapter_interpreter.py) ergänzt.
+
+### Documentation
+- [`DEV-GUIDE_Run-Documents.md`](./docs/dev/DEV-GUIDE_Run-Documents.md), [`CI_PLATFORM_STATUS.md`](./CI_PLATFORM_STATUS.md) und [`KNOWN_ISSUES.md`](./KNOWN_ISSUES.md) (`BUG-010`) aktualisiert bzw. ergänzt; aktive Versions- und Wheel-Referenzen auf `0.1.4` angehoben.
 
 ## [0.1.3] - 2026-11-28
 
