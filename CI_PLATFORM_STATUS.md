@@ -46,10 +46,10 @@ Die GitHub-Actions-Checks für **Windows (`windows-2022`)** schlagen weiterhin f
 - In [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ist `windows-2022` aus der aktiven Matrix beider Jobs (`wheel` und `tests`) entfernt (`os: [ubuntu-24.04, macos-15]`).
 - **Offene Befunde `Wheel / windows-2022` (Python 3.13 & 3.14 — 1 Fehler, 3 bestanden):**
   - `tests/ollama_agents_installed.py::test_installed_two_plus_five_study_preserves_all_attempts_and_external_evidence`: mindestens ein archivierter Study-Run endet nicht mit `status == "completed"`.
-- **Offene Befunde `Repository / windows-2022` (Python 3.13 — 55 Fehler, 1632 bestanden, 23 übersprungen):**
-  - Backslash-Escaping in Fehlertext-Assertions (`str(path)` gegen `repr`-escapte Windows-Pfade in `test_ebt_fs_collisions.py`, `test_ebt_hydration_boundaries.py`, `test_settings_bundle.py`).
-  - OS-/Case-abhängige Datei- und Diagnose-Sortierung (`test_docframe_cli.py`, `test_docframe_rules_and_guards.py`, `test_doc_ensurance.py`).
-  - Windows-spezifische Einzelbefunde in `test_arena_requirements.py` (`failed to locate pyvenv.cfg` statt `missing pyvenv.cfg`), `test_ci_platform_stage1.py` (extensionloses `#!`-Skript `tool` abgelehnt) und `test_ci_platform_stage2.py` (lokales Callable `invoke_cowsay` unter `spawn` nicht pickelbar).
+- **Offene & lokal adressierte Befunde `Repository / windows-2022` (historisch 55 Fehler, 1632 bestanden, 23 übersprungen auf Python 3.13; `windows-2022` bleibt bis zur GitHub-Actions-Verifikation eingefroren):**
+  - ✅ **Cluster A (46 historische Fehler — lokal behoben in `6d150480`, GitHub-Actions-Verifikation auf `windows-2022` ausstehend):** Backslash-Escaping in Fehlertext-Assertions (`_filesystem_mapping()` und `_Hydrator._invalid()` in [`hydration.py`](src/qb_cubie/core/arenas/hydration.py) formatieren Pfad-/`PathLike`-Werte nun mit `'...'` statt `!r`, verifiziert auf Linux durch Backslash-Regressionstests in `test_ebt_fs_collisions.py`, `test_ebt_hydration_boundaries.py` und `test_settings_bundle.py`).
+  - ⏸️ **Noch offen:** OS-/Case-abhängige Datei- und Diagnose-Sortierung (`test_docframe_cli.py`, `test_docframe_rules_and_guards.py`, `test_doc_ensurance.py`).
+  - ⏸️ **Noch offen:** Windows-spezifische Einzelbefunde in `test_arena_requirements.py` (`failed to locate pyvenv.cfg` statt `missing pyvenv.cfg`), `test_ci_platform_stage1.py` (extensionloses `#!`-Skript `tool` abgelehnt) und `test_ci_platform_stage2.py` (lokales Callable `invoke_cowsay` unter `spawn` nicht pickelbar).
 - Die bisherigen Arbeiten aus den Stufen 1–3 bleiben im Repository und in den folgenden Abschnitten als Ausgangsbasis für eine spätere Wiederaufnahme dokumentiert.
 
 ---
