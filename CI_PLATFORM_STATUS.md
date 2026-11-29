@@ -30,7 +30,7 @@ Dieses Dokument erfasst den aktuellen Plattformsupport in der Continuous Integra
 | :--- | :---: | :---: | :--- | :--- |
 | **Linux** (`ubuntu-24.04`) | ✅ Besteht | ✅ Besteht | **Tier 1 (Aktiv)** | `Wheel` + vollständige `Repository`-Testsuite (`not slow` + `slow` inkl. `/proc`-Watchdog & `SIGKILL`-Crash-Check) + provisionierte Test-Arenen |
 | **macOS** (`macos-15`) | ✅ Besteht | ✅ Besteht | **Tier 1 (Aktiv)** | `Wheel` + vollständige `Repository`-Testsuite (`not slow` + `slow`; `/proc`-Watchdog Linux-only, POSIX-Prozessgruppen über `test_process_limits.py` & `test_ci_platform_stage1.py` geprüft) |
-| **Windows** (`windows-2022`) | ⏳ Ausstehend | ⏳ Ausstehend | **Aktiv in `ci.yml` (Tier-1-Verifikation ausstehend)** | `Wheel` & `Repository` in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) reaktiviert; `CI-Data-2`-Befunde (Cluster 1–3) lokal behoben, Cluster 4 diagnostisch gehärtet — vollständige GitHub-Actions-Bestätigung (`not slow`, `slow` & `Wheel`) steht aus |
+| **Windows** (`windows-2022`) | ⏳ Ausstehend (`Wheel`) | ⏳ Ausstehend (`Wheel`) | **Aktiv in `ci.yml` (`Repository` grün, `Wheel` ausstehend)** | `Repository` (`not slow` & `slow`) auf Python `3.13` & `3.14` grün; `Wheel` in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) nach `RUN-4`-Diagnosehärtung (`2a59c86e`) noch auf abschließende GitHub-Actions-Bestätigung wartend |
 
 > [!NOTE]
 > **Docs-Only-Routing in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):** Der vorgeschaltete Job `changes` ([`scripts/classify_ci_changes.py`](scripts/classify_ci_changes.py)) prüft geänderte Pfade via `git diff -z --name-only`: Betreffen alle Änderungen ausschließlich Dokumentation (`docs/**`, Root-`*.md`, `tests/README.md`), läuft ausschließlich der schlanke Job `docs` (`Documentation Gates` auf `ubuntu-24.04` / Python `3.13` mit `tests/test_doc_frame.py` und `tests/test_doc_ensurance.py`) statt der vollständigen `Wheel`- und `Repository`-Matrix; bei unklarem/leerem Diff oder `workflow_dispatch` fällt das Routing sicher auf die vollständige Matrix zurück.
@@ -39,25 +39,25 @@ Dieses Dokument erfasst den aktuellen Plattformsupport in der Continuous Integra
 
 ## 2. Reaktivierung & offene GitHub-Actions-Verifikation (`windows-2022`)
 
-**Linux (`ubuntu-24.04`)** und **macOS (`macos-15`)** sind über Python 3.13 und Python 3.14 in beiden CI-Jobs (`Wheel` und `Repository`) als **Tier 1** aktiv.
+**Linux (`ubuntu-24.04`)** und **macOS (`macos-15`)** sind über Python 3.13 und Python 3.14 in beiden CI-Jobs (`Wheel` und `Repository`) als **Tier 1** aktiv (alle 4 `Wheel`-Jobs und 4 `Repository`-Jobs sind grün).
 
 In [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ist **`windows-2022`** für beide Jobs (`wheel` und `tests`) wieder aktiv (`os: [ubuntu-24.04, macos-15, windows-2022]`), und das `M12`-CI-Matrix-Gate in [`tests/tests_meta/test_ci_workflow_docs_gate.py`](tests/tests_meta/test_ci_workflow_docs_gate.py) (`61e4c05b`) ist auf diese 3-OS-Matrix ausgerichtet.
 
-Die Befunde aus `CI-Data-2` (`windows-2022`, Python 3.13 & 3.14) wurden in `RUN-3a`–`RUN-3e` wie folgt adressiert:
+Nach `RUN-3` und `RUN-4` stellt sich der GitHub-Actions-Stand auf `experimental` wie folgt dar:
 
-- **Lokal behoben & verifiziert (`Repository / windows-2022`):**
-  - ✅ **Cluster 1 (`InMemoryWorkspaceView._normalize_query()` in [`workspace.py`](src/qb_cubie/core/service_core/workspace.py), `f3aced5e`):** Laufwerkslose verankerte Windows-Pfade (z. B. `Path("/virtual_repo/docs/.assets/cubie-small.png")` mit `is_absolute() == False` und `anchor == "\\"`) werden nun über `_strip_root()` normalisiert (`candidate.is_absolute() or bool(candidate.anchor)`). Lokal auf Linux inklusive `PureWindowsPath`-Falsifikation (`4e5171ce` / `f3aced5e`) und `mypy --platform win32` verifiziert.
-  - ✅ **Cluster 2 ([`test_ci_platform_stage1.py`](tests/tests_core/tests_arenas/test_ci_platform_stage1.py), `3da114ab`):** Win32-`\\?\`-Extended-Length-Portabilität bei `os.readlink()` in `test_relocate_link_handles_symlinked_base_prefix` (Nutzung von `_relocation._readlink_target(script_link)`) und `test_relocate_link_strips_win32_extended_length_prefix` (kein doppeltes `\\?\`-Präfix im Monkeypatch) behoben und lokal verifiziert.
-  - ✅ **Cluster 3 ([`test_ebt_hydration_boundaries.py`](tests/tests_core/tests_arenas/test_ebt_hydration_boundaries.py), `34438d44`):** `test_hydration_error_preserves_backslash_destination_without_escaping` (`nested-parent`) nutzt nun 3 Elternsprünge (`r"nested\sub/../../../outside"`), sodass der Pfad sowohl unter Windows (2 Verzeichnisebenen + 3 `..`) als auch unter POSIX (1 Verzeichnisebene + 3 `..`) deterministisch aus dem Workspace ausbricht.
-- **Diagnostisch gehärtet, Laufzeitursache noch unbestätigt (`Wheel / windows-2022`):**
-  - ⏳ **Cluster 4 (`developer_agent` `infrastructure_error` mit `error=None`, `640e4674`):** `_assert_stage_completed()` in [`tests/wheel/ollama_agents_installed.py`](tests/wheel/ollama_agents_installed.py) wurde gehärtet (`b02cb44d` / `640e4674`), um neben `error` auch `reason`, `process_reason`, fehlgeschlagene `phases` sowie Auszüge aus `episodes/*/transport/stderr.log` auszugeben. Die eigentliche Windows-Laufzeitursache des `developer_agent`-Abbruchs bleibt bis zum nächsten `windows-2022`-Lauf auf GitHub Actions unbestätigt.
+- **Bestätigt grün auf GitHub Actions (`Repository` & `Wheel` für Linux/macOS):**
+  - ✅ **Alle 6 `Repository`-Jobs** (`ubuntu-24.04`, `macos-15`, `windows-2022` × Python `3.13` & `3.14`, jeweils `not slow` & `slow`) sind grün — inklusive der `RUN-3`-Fixes für Cluster 1 ([`workspace.py`](src/qb_cubie/core/service_core/workspace.py), `f3aced5e`), Cluster 2 ([`test_ci_platform_stage1.py`](tests/tests_core/tests_arenas/test_ci_platform_stage1.py), `3da114ab`) und Cluster 3 ([`test_ebt_hydration_boundaries.py`](tests/tests_core/tests_arenas/test_ebt_hydration_boundaries.py), `34438d44`).
+  - ✅ **`Wheel / ubuntu-24.04`** und **`Wheel / macos-15`** (jeweils Python `3.13` & `3.14`) sind grün.
+- **Diagnostisch gehärtet in `RUN-4`, abschließende Bestätigung ausstehend (`Wheel / windows-2022`, Python `3.13` & `3.14`):**
+  - ⏳ **`RUN-4`-Befund (`developer_agent` `infrastructure_error`):** In [`tests/wheel/ollama_agents_installed.py`](tests/wheel/ollama_agents_installed.py) (`test_installed_two_plus_five_study_preserves_all_attempts_and_external_evidence`) besteht `reviewer-calibration`, während `developer-calibration` unter `windows-2022` mit `status='infrastructure_error'` und `reason="Missing or invalid pytest JUnit report: ... pytest.xml"` abbricht (`error=None`, `process_reason=None`).
+  - 🛠️ **Subprozess-Diagnosehärtung (`2a59c86e`):**
+    - [`experiments/ollama-agents/ollama_agents/developer/tools.py`](experiments/ollama-agents/ollama_agents/developer/tools.py) (`observe()` / `_diagnostic()`) gibt bei fehlender oder ungültiger `pytest.xml` nun `exit_code`, `command` sowie gekürzte `stderr`- und `stdout`-Tails (jeweils letzte 1000 Zeichen) in `AdapterError('infrastructure_error', ...)` aus.
+    - [`experiments/benchmarks/cubie_benchmarks/execution/_pytest.py`](experiments/benchmarks/cubie_benchmarks/execution/_pytest.py) (`_cases()` / `_diagnostic()`) gibt analog `returncode`, `command` sowie gekürzte `stderr`- und `stdout`-Tails (jeweils letzte 1000 Zeichen) in `ExecutionError('infrastructure_error', ...)` aus.
+  - 🧭 **Ehrlichkeits-Schranke eingehalten:** Da die eigentliche `windows-2022`-Laufzeitursache für das Fehlen von `pytest.xml` unter Linux nicht zweifelsfrei reproduzierbar war, erfolgte kein spekulativer Umbau von `_adapters.py` und keine Änderung an [`scripts/check_wheel.py`](scripts/check_wheel.py) (dessen `pip`-Hinweis `"qb-cubie is already installed with the same version as the provided wheel. Use --force-reinstall to force an installation of the wheel."` ist eine harmlose Meldung der inkrementellen Extra-Auflösung).
 
 > [!IMPORTANT]
-> **Vorbehalt — ausstehende GitHub-Actions-Verifikation (`windows-2022`):**
-> `windows-2022` kann noch **nicht** als vollständig verifiziertes Tier 1 geführt werden, solange der nächste GitHub-Actions-Lauf auf `windows-2022` (Python 3.13 & 3.14) nicht grün bestätigt ist für:
-> 1. `pytest -m "not slow" -q`,
-> 2. `pytest -m slow -q` (lief in `CI-Data-2` wegen Exit-Code `1` im vorherigen Schritt noch nicht), und
-> 3. `Wheel` (`scripts/check_wheel.py dist` inkl. `developer_agent`-Kalibrierung).
+> **Vorbehalt — ausstehende GitHub-Actions-Verifikation (`Wheel / windows-2022`):**
+> Obwohl alle 6 `Repository`-Jobs (`ubuntu-24.04`, `macos-15`, `windows-2022` × Python `3.13` & `3.14`) sowie `Wheel / ubuntu-24.04` und `Wheel / macos-15` grün sind, kann `windows-2022` noch **nicht** als vollständig verifiziertes Tier 1 geführt werden: Die abschließende GitHub-Actions-Bestätigung für **`Wheel / windows-2022`** (Python `3.13` & `3.14`, `scripts/check_wheel.py dist` inkl. `developer_agent`-Kalibrierung bzw. Auswertung der neuen Subprozess-Diagnosen) steht noch aus.
 
 ---
 
