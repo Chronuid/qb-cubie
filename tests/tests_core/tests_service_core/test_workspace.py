@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import importlib
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 import libcst as cst
 import pytest
 
-from qb_cubie import CstLinter, CstRule, EBT, ExceptionExpectation, TempFS, WorldState
+from qb_cubie import EBT, CstLinter, CstRule, ExceptionExpectation, TempFS, WorldState
 from qb_cubie.core.services import DocEnsurance, DocFrame
 
 pytestmark = pytest.mark.services
@@ -427,6 +427,42 @@ def test_ebt_workspace_view_implementations(mode: str) -> None:
         pre=WorldState(args=(mode,)),
         post=WorldState(returns=dict.fromkeys(keys, True)),
         custom_id=f"service_core_workspace_view_{mode}",
+    ).run()
+
+
+def test_ebt_in_memory_workspace_view_handles_windows_driveless_rooted_paths(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regression (RUN-3a): InMemoryWorkspaceView normalizes Windows driveless rooted paths via _strip_root()."""
+
+    def run_windows_driveless_root_scenario() -> dict[str, bool]:
+        ws = _workspace_module()
+        monkeypatch.setattr(ws, "Path", PureWindowsPath)
+        view = ws.InMemoryWorkspaceView(
+            root=PureWindowsPath("/virtual_repo"),
+            paths=("docs/GUIDE_Alpha.md", "docs/.assets/cubie-small.png"),
+        )
+        return {
+            "finds_rooted_asset_str": view.has_path("/virtual_repo/docs/.assets/cubie-small.png"),
+            "finds_rooted_doc_str": view.has_path("/virtual_repo/docs/GUIDE_Alpha.md"),
+            "finds_rooted_doc_path": view.has_path(PureWindowsPath("/virtual_repo/docs/GUIDE_Alpha.md")),
+            "finds_relative_doc": view.has_path("docs/GUIDE_Alpha.md"),
+            "rejects_missing_under_root": not view.has_path("/virtual_repo/docs/missing.md"),
+            "rejects_other_root": not view.has_path("/other_repo/docs/GUIDE_Alpha.md"),
+        }
+
+    expected = {
+        "finds_rooted_asset_str": True,
+        "finds_rooted_doc_str": True,
+        "finds_rooted_doc_path": True,
+        "finds_relative_doc": True,
+        "rejects_missing_under_root": True,
+        "rejects_other_root": True,
+    }
+    EBT(
+        target=run_windows_driveless_root_scenario,
+        post=WorldState(returns=expected),
+        custom_id="service_core_workspace_view_windows_driveless_rooted_paths",
     ).run()
 
 
