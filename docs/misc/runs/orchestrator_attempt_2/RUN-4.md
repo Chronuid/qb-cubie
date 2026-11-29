@@ -5,7 +5,7 @@
 - **Projekt-Profil:** [DEV-GUIDE_TGD-Workflow.md](../../../dev/DEV-GUIDE_TGD-Workflow.md)
 - **Run-Leitfaden:** [DEV-GUIDE_Run-Documents.md](../../../dev/DEV-GUIDE_Run-Documents.md)
 - **Run / Zyklus:** `orchestrator_attempt_2/RUN-4` *(Ablage: `docs/misc/runs/orchestrator_attempt_2/RUN-4.md`)*
-- **Ausgangs-Commit (`HEAD`):** `<aktuellen HEAD auf Branch experimental im Pre-Flight per git status --short && git log -n 1 --oneline verifizieren>`
+- **Ausgangs-Commit (`HEAD -> experimental`):** `7e872ff9` (Tried to prepare orchestrator_attempt_2/RUN-4.md)
 - **Herkunft:** `Mensch (:3) + Gemini-App (Gemini 4 Neon, medium)`
 
 ## 1. Ziel & Scope-Schranke
