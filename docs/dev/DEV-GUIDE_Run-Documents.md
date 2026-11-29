@@ -24,7 +24,7 @@ Praxisleitfaden für Menschen, Einzel-Agenten und Orchestratoren zum Schneiden, 
 </div>
 <!-- /qb:frame -->
 
-Dieses Dokument ist die kanonische **Single Source of Truth (SSOT)** für Aufbau, Zuschnitt und Kopiervorlagen von `RUN`-Dokumenten (`RUN-*.md`). Die universellen Knoten-Verträge stehen in [`docs/tgd/`](../tgd/README.md), das `qb-cubie`-spezifische Kommando-, Gate- und Lebenszyklus-Profil in [`DEV-GUIDE_TGD-Workflow.md`](./DEV-GUIDE_TGD-Workflow.md).
+Dieses Dokument ist eine **herzliche Empfehlung** für Aufbau, Zuschnitt und Kopiervorlagen von `RUN`-Dokumenten (`RUN-*.md`). Die universellen Knoten-Verträge stehen in [`docs/tgd/`](../tgd/README.md), das `qb-cubie`-spezifische Kommando-, Gate- und Lebenszyklus-Profil in [`DEV-GUIDE_TGD-Workflow.md`](./DEV-GUIDE_TGD-Workflow.md).
 
 ---
 
