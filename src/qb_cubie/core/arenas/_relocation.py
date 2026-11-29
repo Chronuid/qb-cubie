@@ -46,8 +46,18 @@ def _relative_to_base(target: Path, base: Path) -> Path | None:
     return None
 
 
+def _readlink_target(script: Path) -> Path:
+    """Return the symlink target with any Windows extended-length prefix removed."""
+    raw = os.readlink(script)
+    if raw[:8].upper() == "\\\\?\\UNC\\":
+        return Path("\\\\" + raw[8:])
+    if raw.startswith("\\\\?\\"):
+        return Path(raw[4:])
+    return Path(raw)
+
+
 def _relocate_link(script: Path, base: Path, clone: Path) -> None:
-    target = Path(os.readlink(script))
+    target = _readlink_target(script)
     if not target.is_absolute():
         target = script.parent / target
     if (rel := _relative_to_base(target, base)) is not None:
