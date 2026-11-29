@@ -171,6 +171,35 @@ def test_relocate_link_handles_symlinked_base_prefix(tmp_path):
         _relocation.relocate_scripts(alias_base, clone)
 
 
+def test_relocate_link_strips_win32_extended_length_prefix(tmp_path, monkeypatch):
+    base = tmp_path / "base_env"
+    (base / "bin").mkdir(parents=True)
+    body = base / "alias-body.py"
+    body.write_text(f"#!{base}/bin/python\nprint('ok')\n", encoding="utf-8")
+    body.chmod(0o755)
+
+    clone = tmp_path / "clone"
+    (clone / "bin").mkdir(parents=True)
+    clone_body = clone / "alias-body.py"
+    clone_body.write_bytes(body.read_bytes())
+    clone_body.chmod(0o755)
+    script_link = clone / "bin" / "tool"
+    try:
+        script_link.symlink_to(body)
+    except OSError as exc:
+        pytest.skip(f"Symlink creation unavailable on this host: {exc}")
+
+    original_readlink = os.readlink
+    monkeypatch.setattr(
+        _relocation.os,
+        "readlink",
+        lambda path: f"\\\\?\\{original_readlink(path)}" if Path(path) == script_link else original_readlink(path),
+    )
+
+    _relocation.relocate_scripts(base, clone)
+    assert Path(original_readlink(script_link)).resolve() == clone_body.resolve()
+
+
 def test_tempfs_teardown_cleans_readonly_subtree(tmp_path, monkeypatch):
     scratch = tmp_path / "scratch"
     scratch.mkdir()

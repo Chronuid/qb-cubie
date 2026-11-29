@@ -194,20 +194,36 @@ def test_setup_error_is_not_masked_by_teardown(tmp_path):
     assert any("Arena teardown also failed" in note for note in error.value.__notes__)
 
 
+_PYVENV_CFG_ERROR_PATTERN = r"(?:missing|failed to locate) pyvenv\.cfg"
+
+
 @pytest.mark.parametrize("codec", [None, PickleCodec()], ids=["msgspec", "pickle"])
 def test_setup_rejects_incomplete_venv_without_pyvenv_cfg(base_env, codec):
     (base_env / "pyvenv.cfg").unlink()
     arena = PyVenv(env_path=str(base_env), codec=codec)
-    with pytest.raises(RuntimeError, match="missing pyvenv\\.cfg"):
+    with pytest.raises(RuntimeError, match=_PYVENV_CFG_ERROR_PATTERN):
         arena.setup(WorldState())
     assert arena.workspace_path is None
 
 
 def test_probe_rejects_incomplete_venv_without_installing(base_env, installer_calls):
     (base_env / "pyvenv.cfg").unlink()
-    with pytest.raises(RuntimeError, match=r"Could not inspect arena requirements.*missing pyvenv\.cfg"):
+    with pytest.raises(RuntimeError, match=rf"Could not inspect arena requirements.*{_PYVENV_CFG_ERROR_PATTERN}"):
         ArenaBuilder(str(base_env)).with_packages(["demo"]).build()
     assert installer_calls == []
+
+
+def test_probe_accepts_win32_venvlauncher_pyvenv_cfg_error(base_env, monkeypatch):
+    def fail_venvlauncher(args, **kwargs):
+        raise subprocess.CalledProcessError(
+            106,
+            args,
+            stderr="failed to locate pyvenv.cfg: The system cannot find the file specified.\n",
+        )
+
+    monkeypatch.setattr(subprocess, "run", fail_venvlauncher)
+    with pytest.raises(RuntimeError, match=rf"Could not inspect arena requirements.*{_PYVENV_CFG_ERROR_PATTERN}"):
+        ArenaBuilder(str(base_env)).with_packages(["demo"]).build()
 
 
 def test_provision_script_clears_only_incomplete_venvs(tmp_path, base_env):

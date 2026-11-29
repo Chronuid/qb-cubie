@@ -4,6 +4,7 @@ import ctypes
 import importlib.util
 import io
 import os
+import pickle
 import shutil
 import subprocess
 import sys
@@ -235,22 +236,27 @@ def test_uv_resource_trampoline_accepts_safe_relative_and_rejects_unsafe(
             _relocation.relocate_scripts(base, clone)
 
 
+def _invoke_cowsay() -> dict[str, str]:
+    """Run the cloned cowsay console entry point and return execution metadata."""
+    exe = shutil.which("cowsay")
+    assert exe is not None
+    res = subprocess.run([exe, "-t", "cubie"], capture_output=True, text=True, encoding="utf-8", check=True)
+    return {"exe": exe, "stdout": res.stdout, "prefix": sys.prefix}
+
+
+def test_invoke_cowsay_is_picklable_for_pickle_codec(tmp_path):
+    payload_path = tmp_path / "cowsay_target.pkl"
+    PickleCodec.dump((_invoke_cowsay, (), {}, ()), str(payload_path))
+    decontams = PickleCodec.load(str(payload_path))
+    assert decontams == ()
+    assert pickle.loads(pickle.dumps(_invoke_cowsay)) is _invoke_cowsay
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Native Windows uv launcher execution")
 def test_windows_native_cowsay_launcher_runs_from_clone():
-    def invoke_cowsay() -> dict[str, str]:
-        import shutil
-        import subprocess
-        import sys
-        from pathlib import Path
-
-        exe = shutil.which("cowsay")
-        assert exe is not None
-        res = subprocess.run([exe, "-t", "cubie"], capture_output=True, text=True, encoding="utf-8", check=True)
-        return {"exe": exe, "stdout": res.stdout, "prefix": sys.prefix}
-
     trace = EBT(
         arena=PyVenv(str(COWSAY_BASE), codec=PickleCodec()),
-        target=invoke_cowsay,
+        target=_invoke_cowsay,
         pre=WorldState(),
         post=WorldState(
             returns=lambda obs: (
