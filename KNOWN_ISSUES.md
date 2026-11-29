@@ -27,6 +27,33 @@ Hinweise zum Eintragen und Pflegen neuer Bugs stehen im [DEV-GUIDE: Bugs dokumen
 
 ## Offene Bugs
 
+### [BUG-010] `DocFrameBrokenRoute` (`_LINK_TARGET_RE`) schneidet Markdown-Linkziele bei Dateinamen mit Klammern ab
+
+- **Status:** Offen
+- **Schweregrad:** Niedrig
+- **Bereich:** `src/qb_cubie/core/services/doc_frame/doc_frame_rules.py` (`_LINK_TARGET_RE`, `_find_broken_link_in_content`)
+- **Umgebung / Version:** `v0.1.3` / Commit `cd8893aa`, Python `3.13`, Linux (plattformunabhängig)
+
+**Ist-Verhalten:**  
+`_LINK_TARGET_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")` in `doc_frame_rules.py` beendet die Erfassung des Linkziels am ersten `)`-Zeichen. Enthält ein referenzierter Dateiname runde Klammern (z. B. `./deep-research-report(1).md`), wird das Ziel zu `./deep-research-report(1` abgeschnitten und fälschlich als `DOCFRAME-BROKEN-ROUTE` gemeldet.
+
+**Soll-Verhalten:**  
+Balancierte runde Klammern innerhalb von Markdown-Linkzielen (z. B. `file(1).md`) werden vollständig erfasst und gegen `WorkspaceView.has_path(...)` geprüft, ohne am inneren `)` abzubrechen.
+
+**Reproduktion:**  
+```bash
+.venv/bin/python -m qb_cubie docframe check docs/misc/lake/SOLVED_ISSUES.md --format text
+```
+$\to$ Meldet `[DOCFRAME-BROKEN-ROUTE] ...SOLVED_ISSUES.md:133: Broken route or asset reference in frame (foot): './deep-research-report(1' not found.`
+
+**Workaround:**  
+Betroffene Archiv-Ordner über `DOC_EXCLUDES` ausschließen oder Dateinamen ohne Klammern verwenden.
+
+**Hinweise / Ursache:**  
+Der einfache Zeichenklassen-Regex `([^)]+)` in `doc_frame_rules.py:20` unterstützt keine verschachtelten/balancierten Klammern in Linkzielen.
+
+---
+
 ### [BUG-004] `DocFrame.update()` aktualisiert keine verstreuten relativen Links außerhalb generierter Router-/Footer-Blöcke bei Doku-Umbauten
 
 - **Status:** Offen
