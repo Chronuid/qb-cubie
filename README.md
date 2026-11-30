@@ -188,7 +188,7 @@ Die Python-Beispiele und Dokumentrahmen dieser README und der Dokumentation werd
 
 Offene Bugs, dokumentierte Einschränkungen sowie plattformspezifische Hinweise (einschließlich des aktuellen Windows-CI-Status) werden zentral in [`KNOWN_ISSUES.md`](./KNOWN_ISSUES.md) gepflegt. Hinweise zum Erfassen neuer Bugs stehen im [DEV-GUIDE: Bugs dokumentieren](./docs/dev/DEV-GUIDE_Write-down-the-bugs.md).
 
-Für den historischen Prüfstand siehe außerdem das [Gutachten](./GUTACHTEN.md) sowie [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md).
+Für den historischen Prüfstand siehe außerdem [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md).
 
 <!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->
 

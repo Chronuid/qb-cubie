@@ -176,7 +176,7 @@ Folgende **aktiven** Referenzen werden bei einem Release auf `X.Y.Z` aktualisier
 | [`experiments/ollama-agents/README.md`](../../experiments/ollama-agents/README.md) | Wheel-Installationspfad (`qb_cubie-X.Y.Z-py3-none-any.whl[benchmarks]`) |
 | [`experiments/ollama-agents/swebench/Dockerfile`](../../experiments/ollama-agents/swebench/Dockerfile) | `ARG CUBIE_WHEEL=dist/qb_cubie-X.Y.Z-py3-none-any.whl` |
 
-**Nicht ändern:** Historische Verweise auf frühere Stände in älteren `CHANGELOG.md`-Abschnitten, in [`docs/dev/DEV-GUIDE_Next-Steps.md`](./DEV-GUIDE_Next-Steps.md), in [`GUTACHTEN.md`](../../GUTACHTEN.md), in eingefrorenen Studienartefakten (`experiments/testguided-study/`) sowie Versionspins fremder Pakete (z. B. `annotated-doc`).
+**Nicht ändern:** Historische Verweise auf frühere Stände in älteren `CHANGELOG.md`-Abschnitten, in eingefrorenen Studienartefakten (`experiments/testguided-study/`) sowie Versionspins fremder Pakete (z. B. `annotated-doc`).
 
 ### 3.3 `CHANGELOG.md` pflegen
 
