@@ -9,6 +9,12 @@
 - **Herkunft:** Mensch (Rawrrr :3) + ChatGPT-Web-Konversation (Kostenlose Version - Modell: unbekannt, Reasoning-Effort: Unbekannt)
 - **Ausführungsauftrag für:** Codex / GPT-6-Luna / High (tatsächliche Laufzeit-Metadaten im Ergebnis verifizieren)
 
+---
+
+Human Note: Hab den Auftrag nicht ganz durchgelesen, aber beim Überfliegen dachte ich mir, ich weise mal darauf hin, dass es sinnvoll wäre alle SUMMARIES zu lesen. Und generell alle Artefakte. Und wenn du irgendwas überprüfen willst, was sich GPT in der ChatGPT Web-App ausgedacht hast, müsstest du wahrscheinlich eine forensische Git-Analyse durchführen.
+
+---
+
 ## 1. Ziel und Scope
 
 Erstelle eine rein lesende, evidenzbasierte empirische Fallstudienanalyse der tatsächlichen TGD-Entwicklungsabläufe von `qb-cubie`.
