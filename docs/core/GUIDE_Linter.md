@@ -7,7 +7,7 @@
 
 Das Linter-Modul orchestriert die statische Code-Analyse innerhalb des Cubie-Ökosystems. Es abstrahiert die Komplexität externer CLI-Tools (wie Pylint) und nativer Python-Syntaxbäume (CST) hinter einer einheitlichen, protokollbasierten Schnittstelle, um Diagnosen verschiedener Werkzeuge einheitlich auszuwerten. Die Analyse bietet keine OS-Sicherheitsgrenze und keinen allgemeinen Korrektheitsnachweis. Bekannte Einschränkungen beschreibt die [Vertragssemantik](GUIDE_Contract-Semantics.md).
 
-Die Analysewerkzeuge sind optional: `python -m pip install 'qb-cubie[linters]'` installiert LibCST, MyPy und Pylint. Der optionale `Ruff`-Adapter ist bewusst **nicht** im Extra `qb-cubie[linters]` enthalten und wird bei Bedarf separat installiert (z. B. `uv add ruff` oder `uv pip install ruff`). Der Paketimport funktioniert auch ohne installierte Linter; beim Aufruf eines fehlenden Werkzeugs erscheint ein gezielter Installationshinweis. Eigene ausführbare Dateien lassen sich über `QB_CUBIE_MYPY_PATH`, `QB_CUBIE_PYLINT_PATH` und `QB_CUBIE_RUFF_PATH` angeben. Für die Repository-Entwicklung installiert `uv sync --locked --group dev` alle Werkzeuge (inklusive Ruff) aus der Lockdatei.
+Die Analysewerkzeuge sind optional: `python -m pip install 'qb-cubie[linters]'` installiert LibCST, MyPy und Pylint. Der optionale `Ruff`-Adapter ist bewusst **nicht** im Extra `qb-cubie[linters]` enthalten und wird bei Bedarf separat installiert (z. B. `uv add ruff` oder `uv pip install ruff`). `SourceLinter` und die vier Built-in Meta-Gate-Regeln arbeiten rein auf Basis der Python-Standardbibliothek (`tokenize`/`ast`) — ganz ohne `libcst` oder das Extra `qb-cubie[linters]`. Der Paketimport funktioniert auch ohne installierte Linter; beim Aufruf eines fehlenden Werkzeugs erscheint ein gezielter Installationshinweis. Eigene ausführbare Dateien lassen sich über `QB_CUBIE_MYPY_PATH`, `QB_CUBIE_PYLINT_PATH` und `QB_CUBIE_RUFF_PATH` angeben. Für die Repository-Entwicklung installiert `uv sync --locked --group dev` alle Werkzeuge (inklusive Ruff) aus der Lockdatei.
 
 ---
 
@@ -316,6 +316,95 @@ for d in diagnostics:
 
 ```text
 [CST002] Der Funktion 'helfer_funktion' fehlt die Return-Type-Annotation. (Zeile: 2)
+```
+</details>
+
+---
+
+## 4. Abhängigkeitsfreie Meta-Gate-Regeln mit `SourceLinter`
+
+Drittprojekte müssen Meta-Gates für Test-Hygiene (Inline-Suppressions, ungewollte Kreuzprodukte, einsame Negationen und Tag-Taxonomien) nicht mehr manuell per eigenem AST-Code nachbauen. Cubie stellt dafür das schlanke Protokoll **`SourceRule`**, den Worker **`SourceLinter`** und vier fertige Built-in Meta-Gate-Regeln direkt im Core bereit.
+
+* **Reine Standardbibliothek (kein `libcst` nötig):** `SourceLinter` und alle vier Regeln nutzen ausschließlich `tokenize` und `ast` aus der Python-Standardbibliothek. Sie funktionieren bereits mit dem minimalen Kernpaket `qb-cubie` — ohne `qb-cubie[linters]`.
+* **Einheitliches `Linter`-Protokoll:** `SourceLinter(rules, excludes=None, *, keep_default_excludes=True)` implementiert das `Linter`-Protokoll (`name == "Source-Linter"`), schützt standardmäßig `DEFAULT_EXCLUDES = [".venv", "__pycache__", ".git"]` und lässt sich direkt allein oder im Verbund über `AstLinter(SourceLinter([...]))` ausführen.
+* **Eigene `SourceRule`-Regeln:** Jede Klasse mit der Methode `analyze(self, source: str, path: Optional[Path] = None) -> List[LinterDiagnostic]` erfüllt das `@runtime_checkable`-Protokoll `SourceRule`.
+
+### 4.1 Die vier Built-in Meta-Gate-Regeln
+
+Alle vier Regeln sind direkt über `from qb_cubie import ...` (sowie `qb_cubie.core`, `qb_cubie.core.linters` und `qb_cubie.core.linters.rules`) importierbar; die Standard-Musterkonstante `DEFAULT_SUPPRESSION_PATTERNS` liegt unter `qb_cubie.core.linters.rules`:
+
+| Regel | Kanonische `rule_id`(s) | Zweck & zentrale Parameter (Defaults) |
+| :--- | :--- | :--- |
+| **`NoInlineSuppressionRule`** | `META-NO-INLINE-SUPPRESSION` | Prüft ausschließlich echte Kommentar-Tokens (`tokenize.COMMENT`, keine Strings/Docstrings) gegen `patterns=None` (`DEFAULT_SUPPRESSION_PATTERNS`: `noqa`, `type: ignore`, `pylint: disable`, `pyright: ignore`), `case_sensitive=False`, `severity="error"`. |
+| **`NoCrossProductRule`** | `META-EBT-CROSS-PRODUCT` | Erkennt statische $N \times M$-Kreuzprodukte ($N > 1$ `pre`-Zustände und $M > 1$ disjunktive positive `post`-Zustände; `"quantor": "all"` und negative `WorldState`-Einträge zählen nicht mit). Ausnahme per `tags={"meta:cross-product-reason": "Begründung"}` (`reason_tag_key`, `ebt_names`, `worldstate_names`). |
+| **`NoLonelyNegationRule`** | `META-EBT-LONELY-NEGATION` | Erkennt `EBT`-`post`-Verträge, die ausschließlich aus negativen `WorldState`-Zuständen (`expect=False` oder `None`) bestehen (`0pos/Kneg`). Ausnahme per `tags=["meta:negative-invariant"]` oder `tags={"meta:negative-invariant": True \| "Begründung"}` (`exempt_tag`). Mit `flag_ebt_expect_false=False` (Default) bleiben Red-Phase-Gegenproben (`EBT(..., expect=False)`) erlaubt; bei Opt-in `flag_ebt_expect_false=True` werden auch untaggte `EBT(..., expect=False)` gemeldet. |
+| **`TagContractRule`** | `META-TAG-MISSING`, `META-TAG-INVALID-TYPE`, `META-TAG-DYNAMIC`, `META-TAG-MISSING-KEY`, `META-TAG-INVALID-VALUE`, `META-TAG-ORIGIN-MISMATCH` | Erzwingt statische `dict`-Tags auf `targets=("EBT", "RBT")` über `required_keys`, `allowed_values` und/oder `path_to_origin` (mit `origin_key="origin"`, `severity="error"`). Mindestens eine der drei Vorgaben ist Pflicht (`STATE-GUARD`). |
+
+> [!NOTE]
+> **Fehlerbehandlung & `STATE-GUARD`s:** Syntax- oder Token-Fehler im analysierten Code erzeugen in allen vier Regeln eine fatale Fallback-Diagnose mit `rule_id="E999"` und `severity="fatal"`. Ungültige Konstruktorparameter (z. B. `severity` außerhalb von `("error", "warning")`, kaputte Regex-Muster in `NoInlineSuppressionRule`, fehlende Zielvorgaben in `TagContractRule`, Nicht-`bool` für Bool-Flags oder bare Strings statt String-Sequenzen) werden sofort mit `TypeError`/`ValueError("STATE-GUARD: ...")` abgewiesen.
+
+### 4.2 Deklarative Drittprojekt-Nutzung mit `AstLinter(SourceLinter([...]))`
+
+Das folgende Beispiel bündelt alle vier Built-in Meta-Gate-Regeln in einem `SourceLinter`, leitet das erwartete `origin`-Tag aus dem Dateipfad ab und prüft eine Beispiel-Testdatei über `AstLinter`:
+
+```python
+from pathlib import Path
+from qb_cubie import (
+    AstLinter, NoCrossProductRule, NoInlineSuppressionRule,
+    NoLonelyNegationRule, SourceLinter, TagContractRule,
+)
+
+target = Path("tests/unit/test_sample.py")
+target.parent.mkdir(parents=True, exist_ok=True)
+target.write_text(
+    "from qb_cubie import EBT, WorldState\n"
+    "x = 1  # noqa: E501\n"
+    "EBT(target=abs, pre=[WorldState(args=1), WorldState(args=2)],\n"
+    "    post=[WorldState(returns=1), WorldState(returns=2)], tags={'origin': 'integration'})\n"
+    "EBT(target=abs, pre=WorldState(args=1), post=WorldState(returns=-1, expect=False))\n",
+    encoding="utf-8",
+)
+rules = [
+    NoInlineSuppressionRule(), NoCrossProductRule(), NoLonelyNegationRule(),
+    TagContractRule(
+        required_keys=["origin"], allowed_values={"origin": ["unit", "integration"]},
+        path_to_origin=lambda p: "unit" if "unit" in p.parts else None,
+    ),
+]
+diags = AstLinter(SourceLinter(rules)).check(target)
+print([(d.rule_id, d.line) for d in diags])
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+[('META-NO-INLINE-SUPPRESSION', 2), ('META-EBT-CROSS-PRODUCT', 3), ('META-EBT-LONELY-NEGATION', 5), ('META-TAG-ORIGIN-MISMATCH', 3), ('META-TAG-MISSING', 5)]
+```
+</details>
+
+### 4.3 Mischbetrieb mit `CstLinter`
+
+Wenn im Projekt bereits `qb-cubie[linters]` (`libcst`) installiert ist, akzeptiert `CstLinter` neben `CstRule`-Instanzen direkt auch beliebige `SourceRule`-Regeln in derselben `rules`-Liste. Ohne `libcst` bleibt `CstLinter` bewusst gesperrt — für reine Meta-Gate-Prüfungen ohne Extra-Abhängigkeiten nutze daher immer `SourceLinter`:
+
+```python
+import libcst as cst
+from qb_cubie import CstLinter, CstRule, NoInlineSuppressionRule
+
+class NoPassRule(CstRule):
+    def visit_Pass(self, node: cst.Pass) -> None:
+        self.add_diagnostic(node, rule_id="CST-NO-PASS", message="Kein pass erlaubt.")
+
+mixed = CstLinter(rules=[NoPassRule(), NoInlineSuppressionRule()])
+diagnostics = mixed.check("def stub():\n    pass  # noqa\n")
+print([(d.rule_id, d.line) for d in diagnostics])
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+[('CST-NO-PASS', 2), ('META-NO-INLINE-SUPPRESSION', 2)]
 ```
 </details>
 
