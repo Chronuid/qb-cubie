@@ -30,11 +30,17 @@ from .core.protocols import (
 )
 from .core.reporter import JsonReporter, PytestReporter
 from .core._execution import RemoteException
-from .core.linter import Linter, LinterDiagnostic, AstLinter, CstRule, CstLinter
+from .core.linter import Linter, LinterDiagnostic, AstLinter, SourceRule, SourceLinter, CstRule, CstLinter
 from .core.ebt import EBT
 from .core.linters.mypy import MyPy
 from .core.linters.pylint import Pylint
 from .core.linters.ruff import Ruff
+from .core.linters.rules import (
+    NoCrossProductRule,
+    NoInlineSuppressionRule,
+    NoLonelyNegationRule,
+    TagContractRule,
+)
 
 __all__ = [
     "WorldState",
@@ -61,9 +67,15 @@ __all__ = [
     "Linter",
     "LinterDiagnostic",
     "AstLinter",
+    "SourceRule",
+    "SourceLinter",
     "CstRule",
     "CstLinter",
     "Pylint",
     "MyPy",
     "Ruff",
+    "NoInlineSuppressionRule",
+    "NoCrossProductRule",
+    "NoLonelyNegationRule",
+    "TagContractRule",
 ]

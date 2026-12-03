@@ -18,11 +18,17 @@ from .protocols import (
 )
 from .reporter import JsonReporter, PytestReporter
 from ._execution import RemoteException
-from .linter import Linter, LinterDiagnostic, AstLinter, CstRule, CstLinter
+from .linter import Linter, LinterDiagnostic, AstLinter, SourceRule, SourceLinter, CstRule, CstLinter
 from .ebt import EBT
 from .linters.mypy import MyPy
 from .linters.pylint import Pylint
 from .linters.ruff import Ruff
+from .linters.rules import (
+    NoCrossProductRule,
+    NoInlineSuppressionRule,
+    NoLonelyNegationRule,
+    TagContractRule,
+)
 
 if TYPE_CHECKING:
     from . import services as services
@@ -57,11 +63,17 @@ __all__ = [
     "Linter",
     "LinterDiagnostic",
     "AstLinter",
+    "SourceRule",
+    "SourceLinter",
     "CstRule",
     "CstLinter",
     "Pylint",
     "MyPy",
     "Ruff",
+    "NoInlineSuppressionRule",
+    "NoCrossProductRule",
+    "NoLonelyNegationRule",
+    "TagContractRule",
 ]
 
 

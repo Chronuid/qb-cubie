@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
-from typing import TYPE_CHECKING, Any, Final, List, Optional, Protocol, Union
+from typing import TYPE_CHECKING, Any, Final, List, Optional, Protocol, Union, runtime_checkable
 
 from .service_core.guards import validate_non_empty_str, validate_str_sequence
 from .service_core.workspace import crawl_files, normalize_excludes
@@ -75,6 +75,25 @@ def _validate_executable(value: Any) -> Optional[tuple[str, ...]]:
     return items
 
 
+def _validate_check_target(target: Any) -> Union[str, Path]:
+    """Validate that a linter check target is either a source string or a Path."""
+    if isinstance(target, (str, Path)):
+        return target
+    raise TypeError(f"STATE-GUARD: target must be a str or Path; received {type(target).__name__}.")
+
+
+def _validate_source_rules(rules: Any) -> List[SourceRule]:
+    """Validate that rules is a sequence of SourceRule protocol instances."""
+    if isinstance(rules, (str, bytes)) or not isinstance(rules, Sequence):
+        raise TypeError(f"STATE-GUARD: rules must be a sequence of SourceRule; received {type(rules).__name__}.")
+    validated: List[SourceRule] = []
+    for item in rules:
+        if not isinstance(item, SourceRule):
+            raise TypeError(f"STATE-GUARD: Each rule must implement SourceRule; received {type(item).__name__}.")
+        validated.append(item)
+    return validated
+
+
 def _collect_linters(linters: tuple[Union[Linter, List[Linter], type], ...]) -> List[Linter]:
     """Flatten linter instances, lists, and classes into an ordered backend list."""
     collected: List[Linter] = []
@@ -123,6 +142,75 @@ class Linter(Protocol):
 
 
 DEFAULT_EXCLUDES: Final = [".venv", "__pycache__", ".git"]
+
+
+# ========== SOURCE-RULE & SOURCE-LINTER ===============================================================================
+
+
+@runtime_checkable
+class SourceRule(Protocol):
+    """Defines a dependency-free Python source rule returning structured diagnostics."""
+
+    def analyze(self, source: str, path: Optional[Path] = None) -> List[LinterDiagnostic]:
+        """Analyze Python source text with optional file path and return diagnostics."""
+        ...
+
+
+class SourceLinter:
+    """Implements the Linter protocol for dependency-free SourceRule validation."""
+
+    def __init__(
+        self,
+        rules: Sequence[SourceRule],
+        excludes: Optional[Sequence[str]] = None,
+        *,
+        keep_default_excludes: bool = True,
+    ) -> None:
+        self.rules: List[SourceRule] = _validate_source_rules(rules)
+        keep_defaults = _validate_bool(keep_default_excludes, "keep_default_excludes")
+        base: Sequence[str] = DEFAULT_EXCLUDES if keep_defaults else ()
+        self._excludes = set(normalize_excludes(excludes, base=base))
+
+    @property
+    def name(self) -> str:
+        """Return the display name of the source linter."""
+        return "Source-Linter"
+
+    def register_excludes(self, excludes: Sequence[str]) -> None:
+        """Merge new exclusion patterns into the internal exclusion registry."""
+        self._excludes.update(validate_str_sequence(excludes, "excludes", allow_none=False))
+
+    def check(self, target: Union[str, Path]) -> List[LinterDiagnostic]:
+        """Execute source rules on a string, file, or recursively on a directory."""
+        validated = _validate_check_target(target)
+        if isinstance(validated, str):
+            return self._analyze_source(validated, None)
+        return self._check_path(validated)
+
+    def _check_path(self, target: Path) -> List[LinterDiagnostic]:
+        """Validate a Path target and run source rules on a file or directory."""
+        if not target.exists():
+            raise FileNotFoundError(f"STATE-GUARD: Target path does not exist: {target}")
+        if target.is_file():
+            return self._analyze_source(target.read_text(encoding="utf-8"), target)
+        if target.is_dir():
+            return self._check_directory(target)
+        raise ValueError(f"STATE-GUARD: Target path is neither a file nor a directory: {target}")
+
+    def _check_directory(self, root: Path) -> List[LinterDiagnostic]:
+        """Run source rules across all non-excluded Python files in a directory."""
+        diagnostics: List[LinterDiagnostic] = []
+        for file_path in crawl_files(root, pattern="*.py", excludes=self._excludes):
+            source = file_path.read_text(encoding="utf-8")
+            diagnostics.extend(self._analyze_source(source, file_path))
+        return diagnostics
+
+    def _analyze_source(self, source_code: str, path: Optional[Path]) -> List[LinterDiagnostic]:
+        """Run all registered source rules against source text and optional file path."""
+        diagnostics: List[LinterDiagnostic] = []
+        for rule in self.rules:
+            diagnostics.extend(rule.analyze(source_code, path))
+        return diagnostics
 
 
 # ========== ABSTRACT-SYNTAX-TREE ======================================================================================
@@ -239,7 +327,7 @@ class CstLinter:
 
     def __init__(
         self,
-        rules: List[CstRule],
+        rules: Sequence[Union[CstRule, SourceRule]],
         excludes: Optional[Sequence[str]] = None,
         *,
         keep_default_excludes: bool = True,
@@ -250,7 +338,7 @@ class CstLinter:
             )
         keep_defaults = _validate_bool(keep_default_excludes, "keep_default_excludes")
         base: Sequence[str] = DEFAULT_EXCLUDES if keep_defaults else ()
-        self.rules = rules
+        self.rules: List[Union[CstRule, SourceRule]] = list(rules)
         self._excludes = set(normalize_excludes(excludes, base=base))
 
     @property
@@ -273,7 +361,7 @@ class CstLinter:
         if not target.exists():
             raise FileNotFoundError(f"STATE-GUARD: Target path does not exist: {target}")
         if target.is_file():
-            return self._analyze_source(target.read_text(encoding="utf-8"), str(target))
+            return self._analyze_source(target.read_text(encoding="utf-8"), str(target), target)
         if target.is_dir():
             return self._check_directory(target)
         raise ValueError(f"STATE-GUARD: Target path is neither a file nor a directory: {target}")
@@ -283,26 +371,46 @@ class CstLinter:
         diagnostics: List[LinterDiagnostic] = []
         for file_path in self._crawl_directory(root):
             source = file_path.read_text(encoding="utf-8")
-            diagnostics.extend(self._analyze_source(source, str(file_path)))
+            diagnostics.extend(self._analyze_source(source, str(file_path), file_path))
         return diagnostics
 
     def _crawl_directory(self, root: Path) -> List[Path]:
         """Recursively yields Python files while respecting segment and subpath exclusions."""
         return crawl_files(root, pattern="*.py", excludes=self._excludes)
 
-    def _analyze_source(self, source_code: str, file_path: str) -> List["LinterDiagnostic"]:
+    def _analyze_source(
+        self,
+        source_code: str,
+        file_path: str,
+        path: Optional[Path] = None,
+    ) -> List["LinterDiagnostic"]:
         """Parses the source and runs all registered rules against the syntax tree."""
         try:
             tree = cst.parse_module(source_code)
             wrapper = cst.metadata.MetadataWrapper(tree)
         except cst.ParserSyntaxError as error:
             return [self._create_syntax_error(file_path, error)]
-        diagnostics = []
+        resolved_path = path if path is not None else (None if file_path == "IN_MEMORY" else Path(file_path))
+        diagnostics: List[LinterDiagnostic] = []
         for rule in self.rules:
-            rule.reset(file_path, tree)
-            wrapper.visit(rule)
-            diagnostics.extend(rule.diagnostics)
+            diagnostics.extend(self._run_rule(rule, source_code, file_path, resolved_path, tree, wrapper))
         return diagnostics
+
+    @staticmethod
+    def _run_rule(
+        rule: Union[CstRule, SourceRule],
+        source_code: str,
+        file_path: str,
+        path: Optional[Path],
+        tree: cst.Module,
+        wrapper: cst.metadata.MetadataWrapper,
+    ) -> List[LinterDiagnostic]:
+        """Execute a single CstRule or SourceRule against the parsed module."""
+        if isinstance(rule, SourceRule):
+            return list(rule.analyze(source_code, path))
+        rule.reset(file_path, tree)
+        wrapper.visit(rule)
+        return list(rule.diagnostics)
 
     def _create_syntax_error(self, file_path: str, error: cst.ParserSyntaxError) -> LinterDiagnostic:
         """Generates a fallback diagnostic if the CST parser crashes on invalid syntax."""
