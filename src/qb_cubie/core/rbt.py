@@ -6,7 +6,7 @@ from typing import Any, Optional, TYPE_CHECKING
 if TYPE_CHECKING:
     import tkinter as tk
 
-from .protocols import Reporter, ReviewData, Reviewer
+from .protocols import Reporter, ReviewData, Reviewer, TagMetadata, validate_tags
 from .reporter import PytestReporter
 
 _DEFAULT_REPORTER = PytestReporter()
@@ -34,14 +34,14 @@ class RBT:
         check: str,
         target: Optional[Any] = None,
         reviewer: Optional[Reviewer] = None,
-        tags: Optional[list[str]] = None,
+        tags: TagMetadata = None,
         reporter: Reporter[ReviewData] | None = _DEFAULT_REPORTER,
     ):
         self.check = check
         self.target = target
         self.reviewer = reviewer if reviewer is not None else HeadlessReviewer()
         self.reporter = reporter
-        self.tags = tags or []
+        self.tags: TagMetadata = validate_tags(tags, "RBT.tags")
         self._target_string: Optional[str] = None
         self._result: Optional[ReviewData] = None
 
@@ -58,6 +58,7 @@ class RBT:
 
     def _arrange(self) -> None:
         """Prepares the input data for the auditor."""
+        self.tags = validate_tags(self.tags, "RBT.tags")
         self._target_string = self._evaluate(self.target)
 
     def _review(self) -> None:
@@ -69,6 +70,10 @@ class RBT:
         __tracebackhide__ = True
         if self._result is None:
             raise RuntimeError("RBT Pipeline Error: The review phase yielded no result.")
+        if self._result.tags is not None:
+            self._result.tags = validate_tags(self._result.tags, "ReviewData.tags")
+        elif self.tags is not None:
+            self._result.tags = validate_tags(self.tags, "RBT.tags")
         if self.reporter is not None:
             self.reporter.report(self._result)
 

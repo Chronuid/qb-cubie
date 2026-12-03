@@ -5,6 +5,7 @@ import dataclasses
 import json
 import math
 import os
+from collections.abc import Mapping
 from pathlib import Path
 import posixpath
 import re
@@ -17,6 +18,7 @@ from .protocols import (
     ReviewData,
     RunTrace,
     ServiceReportProtocol,
+    TagMetadata,
     UNSPECIFIED,
     evaluate_step_logic,
 )
@@ -79,9 +81,21 @@ class PytestReporter:
     # ---------- UTILITIES ---------------------------------------------------------------------------------------------
 
     @staticmethod
+    def _format_tags(tags: TagMetadata) -> str | None:
+        """Formats non-empty tag metadata as a deterministic single-line summary."""
+        if not tags:
+            return None
+        if isinstance(tags, Mapping):
+            return ", ".join(f"{key}={value}" for key, value in tags.items())
+        return ", ".join(tags)
+
+    @staticmethod
     def _generate_review_report(result: ReviewData) -> str:
         """Formats review diagnostics for a failed run."""
         lines = ["\n--- Report ---"]
+        formatted_tags = PytestReporter._format_tags(result.tags)
+        if formatted_tags is not None:
+            lines.append(f"Tags: {formatted_tags}")
         lines.extend(f"- {key}: {value}" for key, value in result.report.items())
         return "\n".join(lines)
 

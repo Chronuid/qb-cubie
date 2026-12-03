@@ -1,10 +1,53 @@
 import re
 import typing
-from collections.abc import Sequence
-from typing import Any, Final, Optional, Protocol, runtime_checkable, Dict, List, Callable, Iterable, Literal
+from collections.abc import Mapping, Sequence
+from typing import Any, Final, Optional, Protocol, runtime_checkable, Dict, List, Callable, Iterable, Literal, TypeAlias
 from dataclasses import dataclass, field
 from pathlib import Path
 from enum import Enum
+
+# ========== TAG-METADATA ==============================================================================================
+
+TagMetadata: TypeAlias = Mapping[str, Any] | Sequence[str] | None
+
+_FORBIDDEN_TAG_SEQUENCES: Final[tuple[type[Any], ...]] = (str, bytes, bytearray, memoryview, range)
+
+
+def _validate_tag_mapping(value: Mapping[Any, Any], field: str) -> dict[str, Any]:
+    """Validate string keys on a tag mapping and return a shallow dict copy."""
+    for key in value:
+        if not isinstance(key, str):
+            raise TypeError(
+                f"STATE-GUARD: {field} keys must be str; received {type(key).__name__}."
+            )
+    return dict(value)
+
+
+def _validate_tag_sequence(value: Sequence[Any], field: str) -> list[str]:
+    """Validate string items on a tag sequence and return a shallow list copy."""
+    items: list[str] = []
+    for index, item in enumerate(value):
+        if not isinstance(item, str):
+            raise TypeError(
+                f"STATE-GUARD: {field}[{index}] must be str; received {type(item).__name__}."
+            )
+        items.append(item)
+    return items
+
+
+def validate_tags(value: Any, field: str) -> dict[str, Any] | list[str] | None:
+    """Validate and shallow-copy tag metadata as a dict, list of strings, or None."""
+    if value is None:
+        return None
+    if isinstance(value, Mapping):
+        return _validate_tag_mapping(value, field)
+    if isinstance(value, Sequence) and not isinstance(value, _FORBIDDEN_TAG_SEQUENCES):
+        return _validate_tag_sequence(value, field)
+    raise TypeError(
+        f"STATE-GUARD: {field} must be a Mapping[str, Any], Sequence[str], or None; "
+        f"received {type(value).__name__}."
+    )
+
 
 # ========== REVIEWER-PROTOCOL | REVIEW-BASED-TESTING ==================================================================
 
@@ -15,6 +58,10 @@ class ReviewData:
 
     passed: bool
     report: Dict[str, Any] = field(default_factory=dict)
+    tags: TagMetadata = None
+
+    def __post_init__(self) -> None:
+        self.tags = validate_tags(self.tags, "ReviewData.tags")
 
 
 class Reviewer(Protocol):

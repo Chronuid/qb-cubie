@@ -15,18 +15,9 @@ from .reporter import PytestReporter
 from ._execution import CaptureTarget, CapturedResult, RemoteException, exception_details, qualified_name
 from ._files import same_contents
 from .protocols import (
-    Arena,
-    WorldState,
-    EvaluationTrace,
-    RunTrace,
-    Reporter,
-    Multiprocessor,
-    UNSPECIFIED,
-    ExceptionExpectation,
-    Quantor,
-    StateInput,
-    evaluate_step_logic,
-    validate_bool_expect
+    Arena, EvaluationTrace, ExceptionExpectation, Multiprocessor, Quantor, Reporter,
+    RunTrace, StateInput, TagMetadata, UNSPECIFIED, WorldState,
+    evaluate_step_logic, validate_bool_expect, validate_tags,
 )
 
 
@@ -107,11 +98,11 @@ class EBT:
         reporter: Reporter[RunTrace] | None = PytestReporter(),
         multiprocessing: bool = False,
         multiprocessors: Optional[List[Multiprocessor]] = None,
-        tags=None, *, max_workers: int | None = None,
+        tags: TagMetadata = None, *, max_workers: int | None = None,
     ):
         _validate_max_workers(max_workers)
         self.max_workers = max_workers
-        self.tags = tags
+        self.tags: TagMetadata = validate_tags(tags, "EBT.tags")
         self._configure_states(target, arena, pre, post, expect)
         self._configure_reporting(reporter, custom_id)
         self._configure_processors(multiprocessing, multiprocessors)
@@ -207,6 +198,7 @@ class EBT:
         __tracebackhide__ = True
         _validate_max_workers(self.max_workers)
         validate_bool_expect(self.expect, "EBT.expect")
+        self.tags = validate_tags(self.tags, "EBT.tags")
         self._arrange_states()
         for state in (*self.pre, *self.post):
             state.validate_exception_contract()
