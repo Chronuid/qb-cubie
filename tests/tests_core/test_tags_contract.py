@@ -10,7 +10,7 @@ Covers mutants M1-M10 from HYPOTHESIS_RUN-1.md (E1-E6):
 - M7: Post-init mutation revalidation in _arrange() before target or reviewer execution.
 - M8: RBT._report() propagation, identity/report preservation, silent mode, and reviewer precedence.
 - M9: PytestReporter rendering of ReviewData.tags (including empty/None, collisions, python -O).
-- M10: RUN-3 scope boundary (RBT.run() returns None).
+- M10: RUN-3 scope boundary (superseded in RUN-3 by test_rbt_review_trace_and_json.py).
 """
 
 from __future__ import annotations
@@ -917,31 +917,3 @@ def test_m9_pytest_reporter_renders_rbt_tags_under_python_optimize(
     assert "AssertionError" in proc.stderr
     assert "--- Report ---" in proc.stderr
     assert expected_tags_line in proc.stderr
-
-
-# ========== M10: RUN-3 SCOPE BOUNDARY (RBT.run() RETURNS NONE) ========================================================
-
-
-@pytest.mark.parametrize(
-    "raw_tags, use_recording_reporter",
-    [
-        ({"origin": "core"}, True),
-        (["smoke"], False),
-        (None, True),
-    ],
-    ids=["dict-with-reporter", "list-silent", "none-with-reporter"],
-)
-def test_m10_rbt_run_returns_none_scope_boundary(
-    raw_tags: Any,
-    use_recording_reporter: bool,
-) -> None:
-    """M10: RUN-3 scope guard — RBT.run() continues to return None regardless of tags or reporter."""
-    reporter: Any = _RecordingReporter() if use_recording_reporter else None
-    rbt = RBT(
-        check="Boundary check",
-        reviewer=_StubReviewer(ReviewData(passed=True)),
-        tags=raw_tags,
-        reporter=reporter,
-    )
-    run_fn: Callable[[], Any] = rbt.run
-    assert run_fn() is None
