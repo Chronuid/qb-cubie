@@ -1,12 +1,22 @@
 from __future__ import annotations
 
 import importlib
+import time
+import uuid
 from typing import Any, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
     import tkinter as tk
 
-from .protocols import Reporter, ReviewData, Reviewer, TagMetadata, validate_tags
+from .protocols import (
+    Reporter,
+    ReviewData,
+    ReviewTrace,
+    ReviewTraceReporter,
+    Reviewer,
+    TagMetadata,
+    validate_tags,
+)
 from .reporter import PytestReporter
 
 _DEFAULT_REPORTER = PytestReporter()
@@ -35,26 +45,40 @@ class RBT:
         target: Optional[Any] = None,
         reviewer: Optional[Reviewer] = None,
         tags: TagMetadata = None,
-        reporter: Reporter[ReviewData] | None = _DEFAULT_REPORTER,
+        reporter: Reporter[ReviewData] | ReviewTraceReporter | None = _DEFAULT_REPORTER,
     ):
         self.check = check
         self.target = target
         self.reviewer = reviewer if reviewer is not None else HeadlessReviewer()
         self.reporter = reporter
         self.tags: TagMetadata = validate_tags(tags, "RBT.tags")
+        self.review_trace: Optional[ReviewTrace] = None
         self._target_string: Optional[str] = None
         self._result: Optional[ReviewData] = None
+        self._run_id: Optional[str] = None
+        self._duration: Optional[float] = None
 
     # ----- Services ---------------------------------------------------------------------------------------------------
 
-    def run(self) -> None:
-        """Executes the test pipeline."""
+    def run(self) -> ReviewTrace:
+        """Executes the review pipeline and returns the recorded ReviewTrace."""
         __tracebackhide__ = True
+        started = self._start_run()
         self._arrange()
         self._review()
-        self._report()
+        self._duration = time.perf_counter() - started
+        return self._report()
 
     # ----- Pipes ------------------------------------------------------------------------------------------------------
+
+    def _start_run(self) -> float:
+        """Reset transient run state and allocate a fresh run identifier."""
+        self._run_id = self._new_run_id()
+        self._target_string = None
+        self._result = None
+        self.review_trace = None
+        self._duration = None
+        return time.perf_counter()
 
     def _arrange(self) -> None:
         """Prepares the input data for the auditor."""
@@ -65,19 +89,64 @@ class RBT:
         """Delegates the check to the injected instance."""
         self._result = self.reviewer.review(target=self._target_string, check=self.check)
 
-    def _report(self) -> None:
-        """Delegates the review result to the reporter, if present."""
+    def _report(self) -> ReviewTrace:
+        """Builds the ReviewTrace, dispatches it to the reporter, and returns it."""
         __tracebackhide__ = True
         if self._result is None:
             raise RuntimeError("RBT Pipeline Error: The review phase yielded no result.")
-        if self._result.tags is not None:
-            self._result.tags = validate_tags(self._result.tags, "ReviewData.tags")
-        elif self.tags is not None:
-            self._result.tags = validate_tags(self.tags, "RBT.tags")
-        if self.reporter is not None:
-            self.reporter.report(self._result)
+        self._resolve_result_tags(self._result)
+        trace = self._build_trace(self._result)
+        self.review_trace = trace
+        self._dispatch_report(self._result, trace)
+        return trace
 
     # ----- Utilities --------------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _new_run_id() -> str:
+        """Generate a unique identifier for a single review run."""
+        return f"cubie_review_{uuid.uuid4().hex}"
+
+    def _resolve_result_tags(self, result: ReviewData) -> None:
+        """Apply reviewer-precedence tag validation onto the review result."""
+        if result.tags is not None:
+            result.tags = validate_tags(result.tags, "ReviewData.tags")
+        elif self.tags is not None:
+            result.tags = validate_tags(self.tags, "RBT.tags")
+
+    def _build_trace(self, result: ReviewData) -> ReviewTrace:
+        """Assemble a snapshot ReviewTrace from the completed review outcome."""
+        return ReviewTrace(
+            run_id=self._run_id or self._new_run_id(),
+            check=self.check,
+            target=self._target_string,
+            reviewer_name=type(self.reviewer).__name__,
+            passed=result.passed,
+            report=result.report,
+            tags=result.tags,
+            duration=self._duration,
+        )
+
+    def _dispatch_report(self, result: ReviewData, trace: ReviewTrace) -> None:
+        """Deliver either ReviewTrace or ReviewData according to the reporter opt-in contract."""
+        __tracebackhide__ = True
+        reporter = self.reporter
+        if reporter is None:
+            return
+        if isinstance(reporter, ReviewTraceReporter):
+            self._require_trace_opt_in(reporter)
+            reporter.report(trace)
+            return
+        reporter.report(result)
+
+    @staticmethod
+    def _require_trace_opt_in(reporter: ReviewTraceReporter) -> None:
+        """Verify that a ReviewTraceReporter explicitly sets accepts_review_trace to True."""
+        flag: Any = reporter.accepts_review_trace
+        if flag is not True:
+            raise TypeError(
+                f"STATE-GUARD: ReviewTraceReporter.accepts_review_trace must be True; received {flag!r}."
+            )
 
     @staticmethod
     def _evaluate(obj: Any) -> Optional[str]:

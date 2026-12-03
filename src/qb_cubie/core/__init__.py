@@ -7,7 +7,15 @@ from . import arenas, ebt, linter, linters, multiprocessors, protocols, rbt, rep
 from .arenas.tempfs import TempFS
 from .arenas.pyvenv import PyVenv
 from .arenas.codecs import CloudpickleCodec, MSGspecCodec, PickleCodec
-from .protocols import WorldState, DeviceResources, UNSPECIFIED, ExceptionExpectation, TagMetadata
+from .protocols import (
+    WorldState,
+    DeviceResources,
+    UNSPECIFIED,
+    ExceptionExpectation,
+    TagMetadata,
+    ReviewTrace,
+    ReviewTraceReporter,
+)
 from .reporter import JsonReporter, PytestReporter
 from ._execution import RemoteException
 from .linter import Linter, LinterDiagnostic, AstLinter, CstRule, CstLinter
@@ -34,6 +42,8 @@ __all__ = [
     "UNSPECIFIED",
     "ExceptionExpectation",
     "TagMetadata",
+    "ReviewTrace",
+    "ReviewTraceReporter",
     "JsonReporter",
     "PytestReporter",
     "RemoteException",

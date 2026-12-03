@@ -19,7 +19,15 @@ from .core import ebt, multiprocessors, protocols, rbt, reporter
 from .core.arenas.tempfs import TempFS
 from .core.arenas.pyvenv import PyVenv
 from .core.arenas.codecs import CloudpickleCodec, MSGspecCodec, PickleCodec
-from .core.protocols import WorldState, DeviceResources, UNSPECIFIED, ExceptionExpectation, TagMetadata
+from .core.protocols import (
+    WorldState,
+    DeviceResources,
+    UNSPECIFIED,
+    ExceptionExpectation,
+    TagMetadata,
+    ReviewTrace,
+    ReviewTraceReporter,
+)
 from .core.reporter import JsonReporter, PytestReporter
 from .core._execution import RemoteException
 from .core.linter import Linter, LinterDiagnostic, AstLinter, CstRule, CstLinter
@@ -33,6 +41,8 @@ __all__ = [
     "UNSPECIFIED",
     "ExceptionExpectation",
     "TagMetadata",
+    "ReviewTrace",
+    "ReviewTraceReporter",
     "JsonReporter",
     "PytestReporter",
     "RemoteException",

@@ -1,3 +1,4 @@
+import math
 import re
 import typing
 from collections.abc import Mapping, Sequence
@@ -52,6 +53,48 @@ def validate_tags(value: Any, field: str) -> dict[str, Any] | list[str] | None:
 # ========== REVIEWER-PROTOCOL | REVIEW-BASED-TESTING ==================================================================
 
 
+def validate_non_empty_str(value: Any, field: str) -> str:
+    """Validate that a required text field is a non-blank string."""
+    if not isinstance(value, str):
+        raise TypeError(f"STATE-GUARD: {field} must be a str; received {type(value).__name__}.")
+    if not value.strip():
+        raise ValueError(f"STATE-GUARD: {field} must be a non-empty string.")
+    return value
+
+
+def validate_str(value: Any, field: str) -> str:
+    """Validate that a text field is a string."""
+    if not isinstance(value, str):
+        raise TypeError(f"STATE-GUARD: {field} must be a str; received {type(value).__name__}.")
+    return value
+
+
+def validate_optional_str(value: Any, field: str) -> Optional[str]:
+    """Validate that an optional text field is a string or None."""
+    if value is not None and not isinstance(value, str):
+        raise TypeError(f"STATE-GUARD: {field} must be a str or None; received {type(value).__name__}.")
+    return value
+
+
+def validate_review_report(value: Any, field: str) -> Dict[str, Any]:
+    """Validate a review report mapping and return a shallow dict copy."""
+    if not isinstance(value, Mapping):
+        raise TypeError(f"STATE-GUARD: {field} must be a Mapping; received {type(value).__name__}.")
+    return dict(value)
+
+
+def validate_duration(value: Any, field: str) -> Optional[float]:
+    """Validate an optional non-negative finite duration in seconds."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(f"STATE-GUARD: {field} must be a float, int, or None; received {type(value).__name__}.")
+    numeric = float(value)
+    if not math.isfinite(numeric) or numeric < 0.0:
+        raise ValueError(f"STATE-GUARD: {field} must be finite and >= 0; received {value!r}.")
+    return numeric
+
+
 @dataclass
 class ReviewData:
     """Encapsulates the standardized result of an RBT test."""
@@ -62,6 +105,30 @@ class ReviewData:
 
     def __post_init__(self) -> None:
         self.tags = validate_tags(self.tags, "ReviewData.tags")
+
+
+@dataclass
+class ReviewTrace:
+    """Encapsulates the complete context and outcome of a single RBT run."""
+
+    run_id: str
+    check: str
+    target: Optional[str]
+    reviewer_name: str
+    passed: bool
+    report: Dict[str, Any] = field(default_factory=dict)
+    tags: TagMetadata = None
+    duration: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        self.run_id = validate_non_empty_str(self.run_id, "ReviewTrace.run_id")
+        self.check = validate_str(self.check, "ReviewTrace.check")
+        self.target = validate_optional_str(self.target, "ReviewTrace.target")
+        self.reviewer_name = validate_non_empty_str(self.reviewer_name, "ReviewTrace.reviewer_name")
+        self.passed = validate_bool_expect(self.passed, "ReviewTrace.passed")
+        self.report = validate_review_report(self.report, "ReviewTrace.report")
+        self.tags = validate_tags(self.tags, "ReviewTrace.tags")
+        self.duration = validate_duration(self.duration, "ReviewTrace.duration")
 
 
 class Reviewer(Protocol):
@@ -262,6 +329,16 @@ class Reporter[ResultT](Protocol):
     def report(self, trace: ResultT, /) -> None:
         """Processes and outputs the final test result."""
         ...
+
+
+@runtime_checkable
+class ReviewTraceReporter(Protocol):
+    """Defines the opt-in contract for reporters receiving full ReviewTrace records."""
+
+    @property
+    def accepts_review_trace(self) -> bool: ...
+
+    def report(self, trace: ReviewTrace, /) -> None: ...
 
 
 # ========== MULTIRPOCESSOR-PROTOCOLS ==================================================================================

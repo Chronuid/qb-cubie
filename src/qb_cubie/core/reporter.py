@@ -10,17 +10,25 @@ from pathlib import Path
 import posixpath
 import re
 import types
-from typing import Dict, List
+from typing import Any, ClassVar, Dict, List
 
 from .protocols import (
     EvaluationTrace,
     Quantor,
     ReviewData,
+    ReviewTrace,
     RunTrace,
     ServiceReportProtocol,
     TagMetadata,
     UNSPECIFIED,
     evaluate_step_logic,
+    validate_bool_expect,
+    validate_duration,
+    validate_non_empty_str,
+    validate_optional_str,
+    validate_review_report,
+    validate_str,
+    validate_tags,
 )
 from ._execution import exception_details, qualified_name
 from .service_core.reporting import format_diagnostic_line, report_to_dict
@@ -44,10 +52,10 @@ class PytestReporter:
 
     # ---------- SERVICES ----------------------------------------------------------------------------------------------
 
-    def report(self, trace: RunTrace | ReviewData | ServiceReportProtocol) -> None:
+    def report(self, trace: RunTrace | ReviewData | ReviewTrace | ServiceReportProtocol) -> None:
         """Evaluates the final run status and raises an assertion with formatted trace details on failure."""
         __tracebackhide__ = True
-        if isinstance(trace, ReviewData):
+        if isinstance(trace, (ReviewData, ReviewTrace)):
             self._fail_if(not trace.passed, self._generate_review_report(trace))
             return
         if not isinstance(trace, RunTrace):
@@ -90,7 +98,7 @@ class PytestReporter:
         return ", ".join(tags)
 
     @staticmethod
-    def _generate_review_report(result: ReviewData) -> str:
+    def _generate_review_report(result: ReviewData | ReviewTrace) -> str:
         """Formats review diagnostics for a failed run."""
         lines = ["\n--- Report ---"]
         formatted_tags = PytestReporter._format_tags(result.tags)
@@ -279,25 +287,67 @@ class PytestReporter:
 
 
 class JsonReporter:
-    """Persist one completed EBT run as versioned UTF-8 JSON, without asserting."""
+    """Persist one completed EBT, RBT, or service result as versioned UTF-8 JSON, without asserting."""
 
     # Paths and evidence are recorded from the trace; no workspace/reference files
     # are reopened. Patterns and opaque objects are descriptions, never executable
     # serialized payloads. Use distinct paths to retain multiple runs.
 
+    accepts_review_trace: ClassVar[bool] = True
+
     def __init__(self, path: str | os.PathLike):
         self.path = Path(path)
 
-    def report(self, trace: RunTrace | ServiceReportProtocol, /) -> None:
-        """Persist a RunTrace or ServiceReportProtocol atomically as versioned UTF-8 JSON."""
-        if isinstance(trace, RunTrace):
-            document = self._document(trace)
-        elif isinstance(trace, ServiceReportProtocol):
-            document = report_to_dict(trace)
-        else:
-            raise TypeError("JsonReporter requires a RunTrace or ServiceReportProtocol.")
+    def report(self, trace: RunTrace | ReviewTrace | ReviewData | ServiceReportProtocol, /) -> None:
+        """Persist a RunTrace, ReviewTrace, ReviewData, or ServiceReportProtocol atomically as UTF-8 JSON."""
+        document = self._build_document(trace)
         payload = json.dumps(document, ensure_ascii=True, allow_nan=False, indent=2) + "\n"
         self._write(payload)
+
+    def _build_document(self, trace: Any) -> dict:
+        """Dispatch a supported trace or report into its versioned JSON document."""
+        if isinstance(trace, RunTrace):
+            return self._document(trace)
+        if isinstance(trace, (ReviewTrace, ReviewData)):
+            return self._review_document(trace)
+        if isinstance(trace, ServiceReportProtocol):
+            return report_to_dict(trace)
+        raise TypeError("JsonReporter requires a RunTrace, ReviewTrace, ReviewData, or ServiceReportProtocol.")
+
+    def _review_document(self, trace: ReviewTrace | ReviewData) -> dict:
+        """Build a schema_version=1 review document after validating review fields."""
+        passed, report, tags = self._validated_review_fields(trace)
+        context = self._review_context(trace)
+        return {
+            "schema_version": 1,
+            "kind": "review",
+            **context,
+            "passed": passed,
+            "tags": self._data(tags),
+            "report": self._data(report),
+        }
+
+    @staticmethod
+    def _validated_review_fields(trace: Any) -> tuple[bool, dict[str, Any], TagMetadata]:
+        """Validate core review outcome fields before JSON serialization."""
+        label = type(trace).__name__
+        passed = validate_bool_expect(trace.passed, f"{label}.passed")
+        report = validate_review_report(trace.report, f"{label}.report")
+        tags = validate_tags(trace.tags, f"{label}.tags")
+        return passed, report, tags
+
+    @staticmethod
+    def _review_context(trace: Any) -> dict[str, Any]:
+        """Extract validated ReviewTrace context fields or null placeholders for ReviewData."""
+        if not isinstance(trace, ReviewTrace):
+            return {"run_id": None, "target": None, "check": None, "reviewer_name": None, "duration": None}
+        return {
+            "run_id": validate_non_empty_str(trace.run_id, "ReviewTrace.run_id"),
+            "target": validate_optional_str(trace.target, "ReviewTrace.target"),
+            "check": validate_str(trace.check, "ReviewTrace.check"),
+            "reviewer_name": validate_non_empty_str(trace.reviewer_name, "ReviewTrace.reviewer_name"),
+            "duration": validate_duration(trace.duration, "ReviewTrace.duration"),
+        }
 
     def _document(self, trace: RunTrace) -> dict:
         return {
