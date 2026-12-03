@@ -158,7 +158,94 @@ Tags: source=reviewer
 ```
 </details>
 
-`RBT.run()` liefert derzeit `None`, nicht das `ReviewData`-Objekt. Ein eigener Reporter kann das Paket samt normalisierten `tags` zur Weiterverarbeitung entgegennehmen. `tags` speichert Metadaten und erzeugt keine pytest-Marken. Das Report-Dictionary ist kein automatisch persistierter, revisionssicherer Bewertungsnachweis.
+`tags` speichert Metadaten und erzeugt keine pytest-Marken. Das Report-Dictionary ist für sich allein noch kein automatisch persistierter, revisionssicherer Bewertungsnachweis — für maschinenlesbare Audit-Artefakte steht `JsonReporter` bereit.
+
+## Rückgabewert (`ReviewTrace`), `JsonReporter` und `ReviewTraceReporter`
+
+### `RBT.run() -> ReviewTrace` und `rbt.review_trace`
+
+`RBT.run()` liefert nach regulärem Abschluss ein typisiertes `ReviewTrace` (öffentlich importierbar über `from qb_cubie import ReviewTrace`) und legt es zusätzlich im Attribut `rbt.review_trace` ab. Bestehende Aufrufer, die den Rückgabewert ignorieren, funktionieren unverändert weiter.
+
+`ReviewTrace` bündelt neben Ergebnis (`passed`, `report`, `tags`) auch den Laufkontext (`run_id` im Format `cubie_review_<hex>`, `check`, `target`, `reviewer_name` als `type(reviewer).__name__` sowie `duration` in Sekunden):
+
+- **Lebenszyklus-Reset:** Jeder `.run()`-Aufruf startet mit `_start_run()`, erzeugt eine neue `run_id` und setzt `rbt.review_trace` (samt internem Laufzustand) vor `_arrange()` und `_review()` auf `None` zurück. Scheitert der Lauf vor dem Reporting (z. B. durch einen `STATE-GUARD` oder eine Reviewer-Exception), bleibt `rbt.review_trace` auf `None` — veraltete Ergebnisse früherer Läufe werden nicht stehen gelassen. Schlägt erst der Reporter fehl (etwa `PytestReporter` mit `AssertionError` bei `passed=False`), ist `rbt.review_trace` bereits mit dem abgeschlossenen `ReviewTrace` befüllt.
+- **Kopie-Isolation:** `ReviewTrace.__post_init__()` validiert alle Felder per `STATE-GUARD` und legt flache Kopien von `report` (`dict`) und `tags` (`dict` bzw. `list`) an. Nachträgliche Mutationen an `rbt.tags`, `ReviewData.report`/`tags` oder an den Top-Level-Containern eines früheren `ReviewTrace` beeinflussen sich gegenseitig nicht; wiederholte Läufe liefern jeweils unabhängige `ReviewTrace`-Instanzen.
+
+### Persistente Berichte (`JsonReporter`) und verzögertes Reporting
+
+`JsonReporter(path)` (importierbar über `from qb_cubie import JsonReporter`) setzt `accepts_review_trace = True` und kann sowohl **direkt** als `RBT(..., reporter=JsonReporter(path))` als auch **verzögert** über `JsonReporter(path).report(trace)` (z. B. nach `reporter=None`) eingesetzt werden. Er schreibt atomar UTF-8-JSON mit `schema_version: 1` und `kind: "review"`, erhebt bei `passed=False` selbst keine `AssertionError` und lässt sich direkt mit verzögertem `PytestReporter().report(trace)` kombinieren:
+
+```python
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from qb_cubie import JsonReporter, PytestReporter, ReviewTrace
+from qb_cubie.core.rbt import HeadlessReviewer, RBT
+
+with TemporaryDirectory() as tmp_dir:
+    report_path = Path(tmp_dir) / "review.json"
+    case = RBT(
+        target="auth_module.py",
+        check="Keine Klartext-Passwörter im Log.",
+        reviewer=HeadlessReviewer(answer=False),
+        tags={"domain": "auth"},
+        reporter=JsonReporter(report_path),
+    )
+    trace = case.run()
+    assert isinstance(trace, ReviewTrace) and trace is case.review_trace
+    data = json.loads(report_path.read_text(encoding="utf-8"))
+    assert data["run_id"] == trace.run_id and trace.duration is not None
+    print(f"schema={data['schema_version']} kind={data['kind']} target={data['target']} passed={data['passed']}")
+    try:
+        PytestReporter().report(trace)
+    except AssertionError as err:
+        print(str(err).strip())
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+schema=1 kind=review target=auth_module.py passed=False
+--- Report ---
+Tags: domain=auth
+```
+</details>
+
+Auch ein alleinstehendes `ReviewData` akzeptiert `JsonReporter(path).report(review_data)` (`schema_version: 1`, `kind: "review"`); die fehlenden Laufkontext-Felder (`run_id`, `target`, `check`, `reviewer_name`, `duration`) werden darin als `null` serialisiert.
+
+### Eigene `ReviewTraceReporter` (explizites Opt-in)
+
+Klassische Reporter (`Reporter[ReviewData]`, einschließlich `PytestReporter` im direkten `RBT`-Lauf) erhalten aus Rückwärtskompatibilität weiterhin `ReviewData`. Möchte ein eigener Reporter direkt das vollständige `ReviewTrace` empfangen, implementiert er das `@runtime_checkable`-Protokoll `ReviewTraceReporter` (`from qb_cubie import ReviewTraceReporter`) mit explizitem Opt-in `accepts_review_trace = True` (strikt boolesches `True`, sonst weist `RBT` den Reporter per `TypeError("STATE-GUARD: ...")` ab):
+
+```python
+from qb_cubie import ReviewTrace, ReviewTraceReporter
+from qb_cubie.core.rbt import HeadlessReviewer, RBT
+
+
+class AuditCollector:
+    accepts_review_trace = True
+
+    def __init__(self) -> None:
+        self.traces: list[ReviewTrace] = []
+
+    def report(self, trace: ReviewTrace) -> None:
+        self.traces.append(trace)
+
+
+collector = AuditCollector()
+assert isinstance(collector, ReviewTraceReporter)
+trace = RBT(check="Audit-Check", target="billing.py", reviewer=HeadlessReviewer(answer=True), reporter=collector).run()
+print(f"collected={len(collector.traces)} reviewer={collector.traces[0].reviewer_name} same={collector.traces[0] is trace}")
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+collected=1 reviewer=HeadlessReviewer same=True
+```
+</details>
 
 <!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->
 

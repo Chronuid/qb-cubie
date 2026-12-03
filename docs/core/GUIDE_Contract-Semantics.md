@@ -50,10 +50,10 @@ Diese Referenz beschreibt die vorhandene Implementierung von Cubie 0.1.4, abgegl
 | Exceptions | Ohne `post.raises` propagieren Target-Fehler weiterhin; `expect=False` fängt sie nicht ab. Mit Ausnahmevertrag werden normale Rückgabe, Typ und Meldung verglichen. Infrastrukturfehler bleiben Ausführungsabbrüche. |
 | `stdout` / `stderr` | Keine `WorldState`-Felder und keine EBT-Rückgabemuster. `returns` bezeichnet ausschließlich den Python-Rückgabewert. |
 | Reporter | Standardmäßig wertet `PytestReporter` das Ergebnis per Assertion aus. `reporter=None` unterdrückt diese Assertion; Target-, Aufbau- und Vergleichsfehler können weiterhin Exceptions auslösen. |
-| `JsonReporter(path)` | Schreibt einen abgeschlossenen EBT-Lauf (`RunTrace`) oder ein `ServiceReportProtocol` atomar als versioniertes JSON (`schema_version: 1`), auch bei `evaluation=False`/`passed=False`; erhebt selbst keine fachliche Assertion. Schreibfehler propagieren. |
-| Traces | Unabhängige Momentaufnahmen für Vergleiche (`EvaluationTrace`) und Gesamtergebnis (`RunTrace`). Die Dataclasses bleiben durch den Empfänger veränderbar. Workspace-Pfade können nach dem Aufräumen nicht mehr existieren. |
-| `tags` / `TagMetadata` | Einheitlicher Metadaten-Typ `TagMetadata = Mapping[str, Any] \| Sequence[str] \| None` (öffentlich exportiert als `qb_cubie.TagMetadata`, Standard `None`) für `EBT`, `RBT` und `ReviewData`. `validate_tags()` normalisiert flach auf `None`, `dict[str, Any]` oder `list[str]` und weist ungültige Typen (`str`, `bytes`, `bytearray`, `memoryview`, `range`, `set`, etc.) sowie Nicht-String-Schlüssel/-Elemente per `TypeError("STATE-GUARD: ...")` ab. Erzeugt keine pytest-Marken. |
-| RBT | Synchrone Übergabe von Zielbezeichnung und Prüfregel an `reviewer.review(...)`; keine automatische Target-Ausführung, Quellenbeschaffung oder Beweisführung. In `_report()` werden `RBT.tags` nur übernommen, wenn `ReviewData.tags is None` (Reviewer-Vorrang); `PytestReporter` formatiert nichtleere Tags im Fehlerbericht. |
+| `JsonReporter(path)` | Schreibt einen abgeschlossenen EBT-Lauf (`RunTrace`), ein RBT-Ergebnis (`ReviewTrace` oder alleinstehendes `ReviewData` mit `kind: "review"`) oder ein `ServiceReportProtocol` atomar als versioniertes UTF-8-JSON (`schema_version: 1`), auch bei `evaluation=False`/`passed=False`; erhebt selbst keine fachliche Assertion. Deklariert `accepts_review_trace = True` (`ReviewTraceReporter`). Validierungs- und Schreibfehler propagieren vor dem Überschreiben. |
+| Traces | Unabhängige Momentaufnahmen für Vergleiche (`EvaluationTrace`), EBT-Gesamtergebnisse (`RunTrace`) und RBT-Läufe (`ReviewTrace`). Die Dataclasses bleiben durch den Empfänger veränderbar. Workspace-Pfade können nach dem Aufräumen nicht mehr existieren. |
+| `tags` / `TagMetadata` | Einheitlicher Metadaten-Typ `TagMetadata = Mapping[str, Any] \| Sequence[str] \| None` (öffentlich exportiert als `qb_cubie.TagMetadata`, Standard `None`) für `EBT`, `RBT`, `ReviewData` und `ReviewTrace`. `validate_tags()` normalisiert flach auf `None`, `dict[str, Any]` oder `list[str]` und weist ungültige Typen (`str`, `bytes`, `bytearray`, `memoryview`, `range`, `set`, etc.) sowie Nicht-String-Schlüssel/-Elemente per `TypeError("STATE-GUARD: ...")` ab. Erzeugt keine pytest-Marken. |
+| RBT | Synchrone Übergabe von Zielbezeichnung und Prüfregel an `reviewer.review(...)`; keine automatische Target-Ausführung, Quellenbeschaffung oder Beweisführung. `RBT.run()` liefert ein typisiertes `ReviewTrace` und speichert es vor dem Reporter-Dispatch in `rbt.review_trace`. In `_report()` gilt Reviewer-Vorrang für `tags`; `ReviewTraceReporter` mit `accepts_review_trace is True` erhalten `ReviewTrace`, Standard-`Reporter[ReviewData]` weiterhin `ReviewData`. `PytestReporter` akzeptiert sowohl `ReviewData` als auch `ReviewTrace` und formatiert nichtleere Tags im Fehlerbericht. |
 
 ## Endliche Auswertungsregel
 
@@ -222,9 +222,9 @@ vorher ausdrücklich provisioniert werden.
 
 ## Tag-Metadaten (`TagMetadata`)
 
-`EBT.tags`, `RBT.tags` und `ReviewData.tags` teilen den zentralen Typ-Alias `TagMetadata = Mapping[str, Any] | Sequence[str] | None` aus `qb_cubie.core.protocols` (öffentlich re-exportiert als `qb_cubie.TagMetadata` und `qb_cubie.core.TagMetadata`, Standardwert überall `None`).
+`EBT.tags`, `RBT.tags`, `ReviewData.tags` und `ReviewTrace.tags` teilen den zentralen Typ-Alias `TagMetadata = Mapping[str, Any] | Sequence[str] | None` aus `qb_cubie.core.protocols` (öffentlich re-exportiert als `qb_cubie.TagMetadata` und `qb_cubie.core.TagMetadata`, Standardwert überall `None`).
 
-Die gemeinsame Funktion `validate_tags(value, field)` erzwingt an allen drei Stellen symmetrisch denselben `STATE-GUARD` und dieselbe flache Kopie-Normalisierung:
+Die gemeinsame Funktion `validate_tags(value, field)` erzwingt an allen vier Stellen symmetrisch denselben `STATE-GUARD` und dieselbe flache Kopie-Normalisierung:
 
 | Eingabe | Normalisiertes Ergebnis | Regel / Fehlerfall |
 | --- | --- | --- |
@@ -233,9 +233,9 @@ Die gemeinsame Funktion `validate_tags(value, field)` erzwingt an allen drei Ste
 | `Sequence[str]` (z. B. `list[str]`, `tuple[str, ...]`) | Flache Kopie `list[str]` | Alle Elemente müssen `str` sein (`isinstance(item, str)`). Nicht-String-Elemente lösen `TypeError("STATE-GUARD: ...")` aus. |
 | Ausgeschlossene Sequenzen & sonstige Typen | — | `str`, `bytes`, `bytearray`, `memoryview`, `range` sowie nicht-sequentielle/sonstige Typen wie `set`, `frozenset`, `int` oder `bool` werden mit `TypeError("STATE-GUARD: ...")` abgewiesen. |
 
-Durch die flache Kopie isolieren `EBT`, `RBT` und `ReviewData` den gespeicherten Tag-Container gegen spätere äußere Mutationen am ursprünglich übergebenen `dict` oder `list`. `EBT` und `RBT` validieren `tags` sowohl in `__init__()` als auch erneut in `_arrange()` vor jedem Lauf, sodass auch nachträgliche Attribut- oder In-Place-Mutationen (`case.tags = ...`, `case.tags.append(...)`) vor der Ausführung abgefangen werden; `ReviewData` validiert `tags` in `__post_init__()`.
+Durch die flache Kopie isolieren `EBT`, `RBT`, `ReviewData` und `ReviewTrace` den gespeicherten Tag-Container gegen spätere äußere Mutationen am ursprünglich übergebenen `dict` oder `list`. `EBT` und `RBT` validieren `tags` sowohl in `__init__()` als auch erneut in `_arrange()` vor jedem Lauf, sodass auch nachträgliche Attribut- oder In-Place-Mutationen (`case.tags = ...`, `case.tags.append(...)`) vor der Ausführung abgefangen werden; `ReviewData` und `ReviewTrace` validieren `tags` in `__post_init__()`.
 
-In `RBT._report()` gilt bei der Tag-Weitergabe **Reviewer-Vorrang**: Liefert der Reviewer ein `ReviewData` mit `tags is not None` (einschließlich ausdrücklich leerer `{}` oder `[]`), bleiben dessen Tags erhalten und werden erneut über `validate_tags(..., "ReviewData.tags")` geprüft. Nur bei `ReviewData.tags is None` und gesetzten `RBT.tags` übernimmt `_report()` eine flache Kopie von `RBT.tags`. `PytestReporter` gibt nichtleere `ReviewData.tags` im Fehlerbericht als `Tags: k1=v1, k2=v2` (für Mappings) beziehungsweise `Tags: a, b` (für Sequenzen) aus; bei `None`, `{}` oder `[]` entfällt die `Tags:`-Zeile. `tags` erzeugen weder in `EBT` noch in `RBT` automatisch pytest-Marken.
+In `RBT._report()` gilt bei der Tag-Weitergabe **Reviewer-Vorrang**: Liefert der Reviewer ein `ReviewData` mit `tags is not None` (einschließlich ausdrücklich leerer `{}` oder `[]`), bleiben dessen Tags erhalten und werden erneut über `validate_tags(..., "ReviewData.tags")` geprüft. Nur bei `ReviewData.tags is None` und gesetzten `RBT.tags` übernimmt `_report()` eine flache Kopie von `RBT.tags`, bevor das `ReviewTrace` erzeugt wird. `PytestReporter` gibt nichtleere Tags aus `ReviewData` oder `ReviewTrace` im Fehlerbericht als `Tags: k1=v1, k2=v2` (für Mappings) beziehungsweise `Tags: a, b` (für Sequenzen) aus; bei `None`, `{}` oder `[]` entfällt die `Tags:`-Zeile. `tags` erzeugen weder in `EBT` noch in `RBT` automatisch pytest-Marken.
 
 ## Wiederholte Läufe und historische Ergebnisse
 
@@ -260,18 +260,19 @@ Proxies eines `multiprocessing.Manager`, etwa Events oder Barrieren in Argumente
 
 Target und Arena werden weiterhin als übergebene Instanzen ausgeführt. Ihre eigenen Seiteneffekte, externe Ressourcen und bereits mutierte Target-Argumente werden zwischen Läufen nicht zurückgesetzt. Gleichzeitige `.run()`-Aufrufe auf derselben Instanz werden nicht unterstützt.
 
-## Persistente EBT-Berichte
+Für `RBT.run()` gilt analoge Lauf-Isolation: `_start_run()` vergibt vor jedem Lauf eine neue Lauf-ID (`cubie_review_<hex>`) und setzt `rbt.review_trace` (samt internem Laufzustand) auf `None` zurück. Scheitert `_arrange()`, `_review()` oder die `ReviewTrace`-Konstruktion, bleibt `rbt.review_trace` auf `None`; scheitert erst der Reporter (etwa `PytestReporter` bei `passed=False`), ist `rbt.review_trace` bereits befüllt. Bei regulärem Abschluss liefert `RBT.run()` das `ReviewTrace` zurück. `ReviewTrace.__post_init__()` validiert alle acht Felder (`run_id`, `check`, `target`, `reviewer_name`, `passed`, `report`, `tags`, `duration`) per `STATE-GUARD` und legt flache Kopien von `report` und `tags` an, sodass Top-Level-Mutationen zwischen `RBT`, `ReviewData` und früheren `ReviewTrace`-Instanzen isoliert bleiben. Ein `ReviewTraceReporter` muss `accepts_review_trace` strikt als boolesches `True` deklarieren (`is True`), sonst weist `RBT` den Reporter per `TypeError("STATE-GUARD: ...")` ab.
 
-`JsonReporter(path)` speichert einen abgeschlossenen `RunTrace` atomar (`atomic_write_text`) als UTF-8-JSON mit
-`schema_version: 1`, Lauf-ID, Target, Laufzeit, `expect`, `pre_quantor`, `post_quantor`, Gesamtbewertung und allen
-Vergleichsspuren einschließlich positiver und negativer Post-Zustände.
-Übergibt ein Service ein `ServiceReportProtocol` (z. B. `ServiceReport`, `DocReport`, `DocFrameReport`), serialisiert `JsonReporter` es analog über `qb_cubie.core.service_core.reporting.report_to_dict` im `schema_version: 1`-Service-Schema (siehe [Service-Core-Handbuch](../services/GUIDE_Service-Core.md)).
-`pre`, `post`, `outcome` und aufgezeichnete Diffs bleiben nach Teardown auswertbar.
-Die Ausgabe liest weder Workspace noch Referenzdateien erneut. Dateien selbst
-werden nicht archiviert. Ausführungsabbrüche ohne abgeschlossenen `RunTrace`
-erzeugen keinen Bericht.
+## Persistente Berichte (`JsonReporter`)
 
-Rückgaben verwenden typisierte Knoten: `kind: "unspecified"` bezeichnet den
+`JsonReporter(path)` unterstützt neben abgeschlossenen EBT-Läufen (`RunTrace`) auch RBT-Ergebnisse (`ReviewTrace` und alleinstehende `ReviewData`) sowie beliebige `ServiceReportProtocol`-Berichte; alle anderen Objekttypen werden mit `TypeError` abgewiesen. Alle drei Schemata verwenden `schema_version: 1` und werden atomar über `atomic_write_text` als UTF-8-JSON (`ensure_ascii=True`, `allow_nan=False`, `indent=2`, abschließendes `\n`) geschrieben.
+
+Für **EBT (`RunTrace`)** speichert `JsonReporter(path)` Lauf-ID, Target, Laufzeit, `expect`, `pre_quantor`, `post_quantor`, Gesamtbewertung und alle Vergleichsspuren einschließlich positiver und negativer Post-Zustände. `pre`, `post`, `outcome` und aufgezeichnete Diffs bleiben nach Teardown auswertbar. Die Ausgabe liest weder Workspace noch Referenzdateien erneut. Dateien selbst werden nicht archiviert. Ausführungsabbrüche ohne abgeschlossenen `RunTrace` erzeugen keinen Bericht.
+
+Für **RBT (`ReviewTrace` und alleinstehendes `ReviewData`)** deklariert `JsonReporter` `accepts_review_trace = True` (direkter Einsatz in `RBT(..., reporter=JsonReporter(path))` ebenso wie verzögertes `JsonReporter(path).report(trace)`). Das erzeugte Dokument besitzt `schema_version: 1`, `kind: "review"`, die Kontextfelder `run_id`, `target`, `check`, `reviewer_name`, `duration` sowie `passed`, `tags` und `report`. Bei alleinstehendem `ReviewData` werden die fünf Kontextfelder als `null` geschrieben. Vor jeder Serialisierung und Dateimutierung prüft `JsonReporter` alle Felder erneut über die `STATE-GUARD`-Validatoren (`validate_bool_expect`, `validate_review_report`, `validate_tags` sowie bei `ReviewTrace` zusätzlich `validate_non_empty_str`, `validate_optional_str`, `validate_str` und `validate_duration`): Nachträglich ungültig mutierte Objekte schlagen mit `TypeError` oder `ValueError` fehl, bevor eine Zieldatei geschrieben oder ersetzt wird. Die Felder `tags` und `report` werden über `_data()` JSON-sicher serialisiert — JSON-Primitive (`None`, `bool`, `int`, endliche `float`, `str`), Dictionaries mit Stringschlüsseln sowie Listen/Tupel bleiben direkt lesbar, während nicht-JSON-fähige Blattwerte (wie `Path`, `Exception`, nicht endliche Floats, Mengen oder benutzerdefinierte Objekte) über `_value()` sicher beschrieben und zyklische Referenzen als `{"kind": "cycle", "type": ...}` markiert werden.
+
+Für **Services (`ServiceReportProtocol`, z. B. `ServiceReport`, `DocReport`, `DocFrameReport`)** serialisiert `JsonReporter` den Bericht über `qb_cubie.core.service_core.reporting.report_to_dict` im `schema_version: 1`-Service-Schema (siehe [Service-Core-Handbuch](../services/GUIDE_Service-Core.md)).
+
+Rückgaben im EBT-Schema verwenden typisierte Knoten: `kind: "unspecified"` bezeichnet den
 Sentinel; `kind: "value"` enthält `type` und `value`. Dadurch bleiben `None`,
 `False`, `0` und leere Container unterscheidbar. Container enthalten rekursiv
 typisierte Werte. Dictionaries mit Stringschlüsseln behalten ihre Schlüssel;
@@ -287,11 +288,11 @@ Diff-Kategorien und relative Pfade bleiben direkt lesbar; nicht JSON-kompatible
 Diff-Werte werden ebenfalls beschrieben. Erwartete Exceptions enthalten `type`
 und `match`; beobachtete Exceptions `type` und `message`.
 
-Der Reporter erhebt keine Assertion für ein fachliches Mismatch. CI-Verbraucher
-müssen `evaluation` auswerten oder anschließend `PytestReporter().report(result)`
-aufrufen. Die Ausgabe ersetzt die Zieldatei erst nach vollständigem Schreiben;
-Schreibfehler propagieren und eine vorhandene Datei bleibt bei fehlgeschlagener
-Ersetzung erhalten. Das Elternverzeichnis muss existieren. Derselbe Pfad wird
+Der Reporter erhebt keine Assertion für ein fachliches Mismatch (`evaluation=False` oder `passed=False`). CI-Verbraucher
+müssen `evaluation` beziehungsweise `passed` auswerten oder anschließend `PytestReporter().report(result)`
+aufrufen (unterstützt für `RunTrace`, `ReviewTrace`, `ReviewData` und `ServiceReportProtocol`). Die Ausgabe ersetzt die Zieldatei erst nach abgeschlossener Validierung und vollständigem Schreiben;
+Validierungs- und Schreibfehler propagieren und eine vorhandene Datei bleibt bei fehlgeschlagener
+Validierung oder Ersetzung erhalten. Das Elternverzeichnis muss existieren. Derselbe Pfad wird
 überschrieben; für historische Läufe sind getrennte Pfade zu verwenden.
 
 ## Backend-Fallback und Wiederholungen
