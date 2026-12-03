@@ -157,7 +157,111 @@ Bei komplexen Umbauten – insbesondere mit KI-Agenten – können dem Zyklus zw
 
 ---
 
-## 4. Methodische Ehrlichkeit: Beobachtung, Abdeckung und Beweis
+## 4. Empfohlene Projekt-Struktur für größere Test-Suiten (2D-Suite-Layering)
+
+Wächst ein Projekt über einige Dutzend Tests hinaus, reicht ein flacher `tests/`-Ordner nicht mehr aus: Einsteiger suchen lange nach dem passenden Ablageort, und KI-Agenten vermischen leicht Stil-Prüfungen für Produktionscode, Meta-Regeln für Tests, fachliche Verträge und menschliche Reviews.
+
+In der Praxis bewährt sich ein **zweidimensionales Suite-Layering (2D-Suite-Layering)**:
+
+* **Horizontale Qualitäts- & Meta-Achse (strikt getrennt):** Selbstprüfung der Test-Suite (`tests/tests_tests/`) einerseits und statische Analyse des Produktionscodes (`tests/test_quality_linters.py`) andererseits.
+* **Vertikale Fach-Layer:** Pro Architektur-Schicht des Projekts (z. B. `tests_core/`, `tests_cli/`) eine einheitliche Dreiteilung nach Prüf-Autorität in `tests_protocols/`, `tests_elements/` und `tests_user/`.
+
+### 4.1 Verzeichnisbaum und Rollen-Matrix
+
+```text
+tests/
+├── tests_tests/                  # Meta-Gates auf der Test-Suite (SourceLinter, ohne libcst)
+│   └── test_meta_hygiene.py      #   NoInlineSuppression, NoCrossProduct, NoLonelyNegation, TagContract
+├── test_quality_linters.py       # Produktionscode-Linter auf src/ (AstLinter: Ruff, MyPy, Pylint)
+├── tests_core/                   # Vertikaler Fach-Layer 1 (z. B. Kernlogik)
+│   ├── tests_protocols/          #   Schnittstellen-, Typ-, Dataclass- & STATE-GUARD-Grenzen
+│   ├── tests_elements/           #   Funktionale EBT-Verträge (Q_Soll, Arenen, Exceptions)
+│   └── tests_user/               #   RBT-Reviews (@pytest.mark.user_review / @pytest.mark.agent_review)
+└── tests_cli/                    # Vertikaler Fach-Layer 2 (z. B. CLI / Schnittstellen)
+    ├── tests_protocols/
+    ├── tests_elements/
+    └── tests_user/
+```
+
+| Ebene / Datei | Zuständigkeit & Autoritätsgrenze | Typische `qb-cubie`-Bausteine |
+| :--- | :--- | :--- |
+| **`tests/tests_tests/`** | **Meta-Gates auf `tests/` selbst:** Schützt die Qualität der Test-Verträge (keine stillen Inline-Suppressions, keine unbegründeten Kreuzprodukte, keine einsamen Negationen, verbindliche Tag-Taxonomie). | `AstLinter(SourceLinter([NoInlineSuppressionRule(), NoCrossProductRule(), NoLonelyNegationRule(), TagContractRule(...)]))` — reine Python-Standardbibliothek ohne `libcst`, deklarativ in ~10–15 Zeilen. |
+| **`tests/test_quality_linters.py`** | **Produktionscode-Linter auf `src/`** *(strikt getrennt von `tests_tests/`)*: Erzwingt Stil-, Typ- und Dead-Code-Hygiene im Anwendungscode (und bei Bedarf in einem separaten Gate für `tests/`). | `AstLinter(Ruff(...), MyPy(warn_unreachable=True, check_untyped_defs=True), Pylint(...), keep_default_excludes=True)` — schützt `.venv`, `__pycache__` und `.git` auch bei vorhandener `pyproject.toml`. |
+| **`<layer>/tests_protocols/`** | **Vertrags- & Typgrenzen:** Prüft Protokolle, Dataclasses, `STATE-GUARD`-Validierungen und Serialisierungs-Schemata eines Fach-Layers. | `EBT` mit `WorldState(raises=ExceptionExpectation(...))`, Typ- und Schema-Prüfungen. |
+| **`<layer>/tests_elements/`** | **Funktionale Soll-Spezifikationen ($Q_{\text{Soll}}$):** Prüft das beobachtbare Fachverhalten inklusive Isolation und Fehlerpfaden. | `EBT`, `WorldState`, `TempFS` / `PyVenv`, `JsonReporter`. |
+| **`<layer>/tests_user/`** | **Semantische Abnahme-Reviews:** Bewertet qualitative, fachliche oder sprachliche Kriterien, die sich nicht rein syntaktisch prüfen lassen. | `RBT` aus `qb_cubie.core.rbt` mit `HumanReviewer`, `HeadlessReviewer` oder eigenen `Reviewer`-Implementierungen. |
+
+👉 **Details zu `AstLinter`, `SourceLinter`, `Ruff`, `MyPy`, `Pylint` und allen vier Built-in Meta-Gate-Regeln:** [Linter-Handbuch](core/GUIDE_Linter.md)
+
+### 4.2 Verbindliche `TagMetadata`-Taxonomie & Autoritätsklarheit
+
+Sowohl `EBT(..., tags=...)` als auch `RBT(..., tags=...)`, `ReviewData` und `ReviewTrace` teilen denselben Metadaten-Vertrag `TagMetadata = Mapping[str, Any] | Sequence[str] | None` (importierbar über `from qb_cubie import TagMetadata`, mit `STATE-GUARD` gegen ungültige Typen wie einzelne Strings oder Nicht-String-Schlüssel).
+
+Für größere Suiten empfiehlt sich eine **einheitliche `dict[str, Any]`-Taxonomie über `EBT` und `RBT` hinweg**, damit Menschen und KI-Agenten an jedem Vertrag sofort Herkunft, Test-Art und Autorität ablesen können:
+
+* **`origin`:** Vertikaler Fach-Layer (z. B. `"core"`, `"cli"`, `"meta"`), automatisch gegen den Dateipfad verifiziert.
+* **`kind`:** Prüf-Ebene (z. B. `"protocol"`, `"element"`, `"review"`).
+* **`authority`:** Wer den Vertrag trägt bzw. abnimmt (z. B. `"spec"` für automatisierte Soll-Verträge, `"human"` für menschliche Abnahme, `"agent"` für strukturierte Agenten-Reviews).
+* **`subject`:** Geprüfte Komponente oder Fachregel (z. B. `"parser"`, `"cli-help"`).
+
+Durchgesetzt wird diese Taxonomie statisch in `tests/tests_tests/` über **`TagContractRule(required_keys=..., allowed_values=..., path_to_origin=...)`**, die standardmäßig sowohl `EBT`- als auch `RBT`-Aufrufe prüft (`targets=("EBT", "RBT")`). Beachte dabei: `tags` speichern strukturierte Metadaten für Reports und Audit-Pipelines — sie erzeugen keine `pytest`-Marker (Details in der [Vertragssemantik](core/GUIDE_Contract-Semantics.md)).
+
+### 4.3 `user_review`- / `agent_review`-Marker-Muster & einheitliche Audit-Pipeline
+
+In `tests_user/` trennst du interaktive menschliche Abnahmen und automatisierte Reviews sauber über zwei in `pyproject.toml` registrierte `pytest`-Marker:
+
+1. **`@pytest.mark.user_review` (Menschliche Abnahme):** Nutzt `HumanReviewer` (Tkinter-GUI) oder interaktives `HeadlessReviewer()` (`pytest -s`), jeweils aus `qb_cubie.core.rbt`. In unbeaufsichtigter CI werden diese Tests gezielt ausgeklammert (`pytest -m "not user_review"`).
+2. **`@pytest.mark.agent_review` (Automatisierte / KI-gestützte Reviews):** Nutzt eine projektspezifische Implementierung des `Reviewer`-Protokolls (`qb_cubie.core.protocols.Reviewer` mit `review(target: str | None, check: str) -> ReviewData`) oder `HeadlessReviewer(answer=...)` für deterministische Integrations- und CI-Pfade. `qb-cubie` liefert bewusst keine eigene LLM-/Agenten-Reviewer-Klasse mit — Modellaufruf, Prompt-Struktur und Bewertungsnachweise bleiben sauber im jeweiligen Projekt gekapselt.
+
+Beide Pfade münden in **dieselbe Audit-Pipeline**: `RBT.run()` liefert ein typisiertes **`ReviewTrace`** (`from qb_cubie import ReviewTrace`, zusätzlich unter `rbt.review_trace` verfügbar), und **`JsonReporter`** (`from qb_cubie import JsonReporter`, setzt `accepts_review_trace = True`) persistiert es atomar als versioniertes UTF-8-JSON (`schema_version: 1`, `kind: "review"`, inkl. `tags`, `reviewer_name`, `target`, `check`, `passed`, `report` und `duration`) — analog zu `EBT`-`RunTrace`s und `ServiceReportProtocol`-Berichten.
+
+👉 **Vollständige Beispiele zu `RBT`, eigenen `Reviewer`-Klassen, `ReviewTrace` und `JsonReporter`:** [RBT-Nutzungsmuster](core/GUIDE_RBT-Usage-Pattern.md)
+
+### 4.4 Praxis-Beispiel: Deklaratives `tests_tests/`-Meta-Gate mit `SourceLinter`
+
+Das folgende ausführbare Beispiel zeigt, wie ein vollständiges `tests/tests_tests/`-Meta-Gate mit `AstLinter(SourceLinter([...]))` und `TagContractRule` auf einem Mini-Suite-Baum arbeitet — ohne `libcst`, in wenigen Zeilen Deklaration:
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from qb_cubie import (
+    AstLinter, NoCrossProductRule, NoInlineSuppressionRule,
+    NoLonelyNegationRule, SourceLinter, TagContractRule,
+)
+
+def origin_from_path(path: Path) -> str | None:
+    return next((p[6:] for p in path.parts if p in ("tests_core", "tests_cli")), None)
+
+meta_gate = AstLinter(SourceLinter([
+    NoInlineSuppressionRule(), NoCrossProductRule(), NoLonelyNegationRule(),
+    TagContractRule(
+        required_keys=("origin", "kind", "authority", "subject"),
+        allowed_values={"origin": ("core", "cli"), "kind": ("protocol", "element", "review")},
+        path_to_origin=origin_from_path,
+    ),
+]))
+
+with TemporaryDirectory() as tmp:
+    ok = Path(tmp) / "tests_core/tests_elements/test_calc.py"
+    bad = Path(tmp) / "tests_cli/tests_user/test_help.py"
+    ok.parent.mkdir(parents=True)
+    bad.parent.mkdir(parents=True)
+    ok.write_text("EBT(target=abs, pre=WorldState(args=-3), post=WorldState(returns=3), tags={'origin': 'core', 'kind': 'element', 'authority': 'spec', 'subject': 'abs'})\n", encoding="utf-8")
+    bad.write_text("RBT(check='Hilfetext klar?', tags={'origin': 'core', 'kind': 'review', 'authority': 'human', 'subject': 'cli'})\n", encoding="utf-8")
+    print([(Path(d.file_path).name, d.rule_id) for d in meta_gate.check(Path(tmp))])
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+[('test_help.py', 'META-TAG-ORIGIN-MISMATCH')]
+```
+</details>
+
+---
+
+## 5. Methodische Ehrlichkeit: Beobachtung, Abdeckung und Beweis
 
 Gute Ingenieurskunst zeichnet sich dadurch aus, dass sie die Leistungsfähigkeit ihrer Werkzeuge kennt – aber ihre Aussagen niemals überdehnt. Auch eine zu 100 % grüne Test-Suite unterliegt klaren erkenntnistheoretischen Grenzen:
 
@@ -169,7 +273,7 @@ Gute Ingenieurskunst zeichnet sich dadurch aus, dass sie die Leistungsfähigkeit
 
 ---
 
-## 5. Herzliche Empfehlungen für den QA-Alltag
+## 6. Herzliche Empfehlungen für den QA-Alltag
 
 Zum Abschluss einige persönliche Leitlinien, die sich in der täglichen Arbeit mit Cubie immer wieder auszahlen:
 
