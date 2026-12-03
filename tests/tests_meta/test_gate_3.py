@@ -159,7 +159,7 @@ class EbtLonelyNegationRule(CstRule):
             message=(
                 f"Einsame Negation ({count}x expect=False in post ohne positives Ziel): "
                 f"Ergänze ein positives WorldState(...) oder dokumentiere die Ausnahme über "
-                f"tags={{'{EXEMPT_TAG}'}}."
+                f"tags={{'{EXEMPT_TAG}': True}}."
             ),
             node_name=f"0pos/{count}neg",
         )
