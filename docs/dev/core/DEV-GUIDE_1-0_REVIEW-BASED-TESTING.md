@@ -28,15 +28,15 @@ RBT orchestriert Beurteilungen anhand einer Prüfregel. Es ist für manuelle Abn
 
 ## Ablauf
 
-1. `_arrange()` wandelt `target` in eine Bezeichnung um. Strings und `None` bleiben erhalten; andere Objekte werden über `__name__` oder `str()` bezeichnet.
+1. `_arrange()` validiert und normalisiert `RBT.tags` (`TagMetadata`) erneut per `STATE-GUARD` und wandelt `target` in eine Bezeichnung um. Strings und `None` bleiben erhalten; andere Objekte werden über `__name__` oder `str()` bezeichnet.
 2. `_review()` ruft `reviewer.review(target=..., check=...)` synchron auf. Der Reviewer beschafft selbst Quellen und Kontext und liefert `ReviewData`.
-3. `_report()` übergibt das Ergebnis an den Reporter, sofern dieser nicht `None` ist. `PytestReporter` übernimmt Formatierung und Assertion.
+3. `_report()` prüft bzw. übernimmt `tags` (Reviewer-Vorrang: `ReviewData.tags` bleibt bei `is not None` erhalten und wird erneut validiert; nur bei `None` wird eine flache Kopie von `RBT.tags` eingesetzt) und übergibt das Ergebnis an den Reporter, sofern dieser nicht `None` ist. `PytestReporter` übernimmt Formatierung (inkl. `Tags: k1=v1, k2=v2` bzw. `Tags: a, b` für nichtleere Tags im Fehlerbericht) und Assertion.
 
 Ohne Target wird `None` übergeben. Der Reviewer kann dies nach einer eigenen Konvention als Projektauftrag interpretieren; RBT untersucht nicht automatisch das Repository. Auch ein Pfad als Target wird nicht automatisch gelesen.
 
 ## Verträge
 
-`ReviewData` ist eine veränderliche Dataclass mit `passed: bool` und `report: dict`, standardmäßig leer. Das offene Dictionary kann Kriterien, Begründungen und Metadaten enthalten. Seine Struktur und dauerhafte Speicherung müssen Integrationen selbst festlegen.
+`ReviewData` ist eine veränderliche Dataclass mit `passed: bool`, `report: dict` (standardmäßig leer) und `tags: TagMetadata = None` (`Mapping[str, Any] | Sequence[str] | None`). `__post_init__()` validiert und normalisiert `tags` als flache Kopie (`None`, `dict[str, Any]` oder `list[str]`) per `STATE-GUARD` (`TypeError` bei ungültigen Typen wie `str`, `bytes`, `range`, `set` oder Nicht-String-Schlüsseln/-Elementen). Das offene `report`-Dictionary kann Kriterien, Begründungen und Metadaten enthalten. Seine Struktur und dauerhafte Speicherung müssen Integrationen selbst festlegen.
 
 Das `Reviewer`-Protokoll aus `qb_cubie.core.protocols` verlangt `review(target: str | None, check: str) -> ReviewData`. Es beschreibt eine Schnittstelle, keinen fertigen LLM-Adapter und keine Validierung der fachlichen Qualität einer Entscheidung.
 

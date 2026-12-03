@@ -116,9 +116,49 @@ Ein LLM-Reviewer wäre ebenfalls eine eigene Implementierung dieses Protokolls. 
 
 ## Reporting und Metadaten
 
-`ReviewData` enthält `passed: bool` und ein offenes `report`-Dictionary. Der Standardreporter formatiert den Bericht und löst bei `passed=False` eine Assertion aus. Ein anderer Reporter kann injiziert werden; `reporter=None` unterdrückt die Ausgabe und Assertion, aber nicht den Review-Aufruf oder dessen Exceptions.
+`ReviewData` enthält `passed: bool`, ein offenes `report`-Dictionary und `tags: TagMetadata = None`. Der Standardreporter `PytestReporter` formatiert den Bericht und löst bei `passed=False` eine `AssertionError` aus. Ein anderer Reporter kann injiziert werden; `reporter=None` unterdrückt die Ausgabe und Assertion, aber nicht den Review-Aufruf oder dessen Exceptions.
 
-`RBT.run()` liefert derzeit `None`, nicht das `ReviewData`-Objekt. Ein eigener Reporter kann das Paket zur Weiterverarbeitung entgegennehmen. `tags` speichert Metadaten und erzeugt keine pytest-Marken. Das Report-Dictionary ist kein automatisch persistierter, revisionssicherer Bewertungsnachweis.
+`RBT(..., tags=...)` verwendet denselben Metadaten-Vertrag `TagMetadata = Mapping[str, Any] | Sequence[str] | None` wie `EBT` (öffentlich importierbar über `from qb_cubie import TagMetadata`, Standard `None`). Strukturierte Dictionaries (`dict[str, Any]` mit String-Schlüsseln) und String-Sequenzen (z. B. `list[str]` oder `tuple[str, ...]`) werden beim Aufbau und vor jedem Lauf als flache Kopie normalisiert (`dict` bzw. `list`); ungültige Typen wie einzelne Strings (`"security"`), `bytes`, `range`, `set` oder Nicht-String-Schlüssel/-Elemente werden per `TypeError("STATE-GUARD: ...")` abgewiesen.
+
+In `RBT._report()` gilt für `ReviewData.tags` **Reviewer-Vorrang**: Liefert der Reviewer eigene `tags` (`result.tags is not None`, auch ausdrücklich `{}` oder `[]`), bleiben diese erhalten. Nur wenn `result.tags is None` ist, übernimmt RBT eine flache Kopie von `RBT.tags`. `PytestReporter` rendert nichtleere Tags im Fehlerbericht direkt nach der Kopfzeile als `Tags: k1=v1, k2=v2` (Mappings) beziehungsweise `Tags: a, b` (Sequenzen); bei `None`, `{}` oder `[]` entfällt die `Tags:`-Zeile:
+
+```python
+from qb_cubie.core.protocols import ReviewData
+from qb_cubie.core.rbt import HeadlessReviewer, RBT
+
+
+class TaggedFailReviewer:
+    def review(self, target: str | None, check: str) -> ReviewData:
+        return ReviewData(passed=False, report={"reason": "Befund"}, tags={"source": "reviewer"})
+
+
+cases = [
+    RBT(check="Auth-Check", reviewer=HeadlessReviewer(answer=False), tags={"domain": "auth", "tier": 1}),
+    RBT(check="Checkliste", reviewer=HeadlessReviewer(answer=False), tags=("security", "manual")),
+    RBT(check="Reviewer-Vorrang", reviewer=TaggedFailReviewer(), tags={"source": "rbt"}),
+]
+for case in cases:
+    try:
+        case.run()
+    except AssertionError as err:
+        print(str(err).strip())
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+--- Report ---
+Tags: domain=auth, tier=1
+--- Report ---
+Tags: security, manual
+--- Report ---
+Tags: source=reviewer
+- reason: Befund
+```
+</details>
+
+`RBT.run()` liefert derzeit `None`, nicht das `ReviewData`-Objekt. Ein eigener Reporter kann das Paket samt normalisierten `tags` zur Weiterverarbeitung entgegennehmen. `tags` speichert Metadaten und erzeugt keine pytest-Marken. Das Report-Dictionary ist kein automatisch persistierter, revisionssicherer Bewertungsnachweis.
 
 <!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->
 

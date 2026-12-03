@@ -28,13 +28,13 @@ Die [RBT-Übersicht](DEV-GUIDE_1-0_REVIEW-BASED-TESTING.md) beschreibt Ablauf un
 
 `RBT(check, target=None, reviewer=None, tags=None, reporter=...)` speichert den Prüfauftrag. `reviewer=None` wählt `HeadlessReviewer()`. Der Standardreporter ist `PytestReporter`; ein explizites `reporter=None` deaktiviert ihn.
 
-`run()` ruft `_arrange()`, `_review()` und `_report()` auf. `_evaluate()` bildet nur die Zielbezeichnung und ruft das Objekt nicht auf. Es gibt keine automatische Datei- oder Quellenbeschaffung. `_target_string` und `_result` halten den internen Zustand. `run()` hat keinen Ergebnisrückgabewert; eigene Reporter können `ReviewData` empfangen.
+`run()` ruft `_arrange()`, `_review()` und `_report()` auf. `_arrange()` validiert und normalisiert `self.tags` erneut über `validate_tags(..., "RBT.tags")` und bildet über `_evaluate()` die Zielbezeichnung, ohne das Objekt aufzurufen. Es gibt keine automatische Datei- oder Quellenbeschaffung. `_target_string` und `_result` halten den internen Zustand. `run()` hat keinen Ergebnisrückgabewert; eigene Reporter können `ReviewData` empfangen.
 
-`tags` ist eine Liste von Metadaten. Die Klasse setzt damit keine pytest-Marken. Die Bewertung wird über den Reporter an pytest vermittelt; eine feste Assertion oder JSON-Formatierung ist nicht Teil der RBT-Engine selbst.
+`tags` nutzt den zentralen Typ-Alias `TagMetadata = Mapping[str, Any] | Sequence[str] | None` (Standard `None`, öffentlich re-exportiert als `qb_cubie.TagMetadata`). Sowohl `__init__()` als auch `_arrange()` prüfen `tags` per `STATE-GUARD` (`validate_tags`) und normalisieren flach auf `None`, `dict[str, Any]` oder `list[str]`; ausgeschlossene Sequenzen (`str`, `bytes`, `bytearray`, `memoryview`, `range`), `set` oder Nicht-String-Schlüssel/-Elemente lösen `TypeError("STATE-GUARD: ...")` aus. In `_report()` gilt Reviewer-Vorrang: Hat der Reviewer `ReviewData.tags` ungleich `None` geliefert, werden diese erneut per `validate_tags(..., "ReviewData.tags")` validiert; nur bei `ReviewData.tags is None` und gesetztem `self.tags` wird eine flache Kopie von `RBT.tags` nach `self._result.tags` propagiert. Die Klasse setzt damit keine pytest-Marken. Die Bewertung wird über den Reporter an pytest vermittelt; eine feste Assertion oder JSON-Formatierung ist nicht Teil der RBT-Engine selbst.
 
 ## ReviewData und Reviewer
 
-`ReviewData(passed, report={...})` enthält eine boolesche Entscheidung und ein offenes Dictionary. Es ist eine veränderliche Dataclass, kein Beweisobjekt. `Reviewer.review(target: str | None, check: str) -> ReviewData` ist der gemeinsame Vertrag.
+`ReviewData(passed, report={...}, tags=None)` enthält eine boolesche Entscheidung, ein offenes Dictionary und optionale `tags: TagMetadata = None`. In `__post_init__()` validiert und normalisiert `ReviewData` das Feld `tags` per `validate_tags(self.tags, "ReviewData.tags")` (`STATE-GUARD` mit `TypeError` bei ungültigen Typen, Schlüsseln oder Elementen). Es ist eine veränderliche Dataclass, kein Beweisobjekt. `Reviewer.review(target: str | None, check: str) -> ReviewData` ist der gemeinsame Vertrag.
 
 Eigene Reviewer können Quellen laden, APIs aufrufen und Metadaten erfassen. Diese Aufgaben werden nicht durch das Protokoll implementiert. Insbesondere existiert kein integrierter `AgentReviewer` mit LLM-Aufruf und Modellversionierung.
 

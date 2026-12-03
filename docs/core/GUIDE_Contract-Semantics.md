@@ -52,7 +52,8 @@ Diese Referenz beschreibt die vorhandene Implementierung von Cubie 0.1.4, abgegl
 | Reporter | Standardmäßig wertet `PytestReporter` das Ergebnis per Assertion aus. `reporter=None` unterdrückt diese Assertion; Target-, Aufbau- und Vergleichsfehler können weiterhin Exceptions auslösen. |
 | `JsonReporter(path)` | Schreibt einen abgeschlossenen EBT-Lauf (`RunTrace`) oder ein `ServiceReportProtocol` atomar als versioniertes JSON (`schema_version: 1`), auch bei `evaluation=False`/`passed=False`; erhebt selbst keine fachliche Assertion. Schreibfehler propagieren. |
 | Traces | Unabhängige Momentaufnahmen für Vergleiche (`EvaluationTrace`) und Gesamtergebnis (`RunTrace`). Die Dataclasses bleiben durch den Empfänger veränderbar. Workspace-Pfade können nach dem Aufräumen nicht mehr existieren. |
-| RBT | Synchrone Übergabe von Zielbezeichnung und Prüfregel an `reviewer.review(...)`; keine automatische Target-Ausführung, Quellenbeschaffung oder Beweisführung. |
+| `tags` / `TagMetadata` | Einheitlicher Metadaten-Typ `TagMetadata = Mapping[str, Any] \| Sequence[str] \| None` (öffentlich exportiert als `qb_cubie.TagMetadata`, Standard `None`) für `EBT`, `RBT` und `ReviewData`. `validate_tags()` normalisiert flach auf `None`, `dict[str, Any]` oder `list[str]` und weist ungültige Typen (`str`, `bytes`, `bytearray`, `memoryview`, `range`, `set`, etc.) sowie Nicht-String-Schlüssel/-Elemente per `TypeError("STATE-GUARD: ...")` ab. Erzeugt keine pytest-Marken. |
+| RBT | Synchrone Übergabe von Zielbezeichnung und Prüfregel an `reviewer.review(...)`; keine automatische Target-Ausführung, Quellenbeschaffung oder Beweisführung. In `_report()` werden `RBT.tags` nur übernommen, wenn `ReviewData.tags is None` (Reviewer-Vorrang); `PytestReporter` formatiert nichtleere Tags im Fehlerbericht. |
 
 ## Endliche Auswertungsregel
 
@@ -219,11 +220,28 @@ Workspace und IPC-Dateien auf. Details und Plattformgrenzen stehen im
 `PyVenv.setup()` prüft Codec-Pakete ausschließlich lesend; fehlende Pakete müssen
 vorher ausdrücklich provisioniert werden.
 
+## Tag-Metadaten (`TagMetadata`)
+
+`EBT.tags`, `RBT.tags` und `ReviewData.tags` teilen den zentralen Typ-Alias `TagMetadata = Mapping[str, Any] | Sequence[str] | None` aus `qb_cubie.core.protocols` (öffentlich re-exportiert als `qb_cubie.TagMetadata` und `qb_cubie.core.TagMetadata`, Standardwert überall `None`).
+
+Die gemeinsame Funktion `validate_tags(value, field)` erzwingt an allen drei Stellen symmetrisch denselben `STATE-GUARD` und dieselbe flache Kopie-Normalisierung:
+
+| Eingabe | Normalisiertes Ergebnis | Regel / Fehlerfall |
+| --- | --- | --- |
+| `None` | `None` | Standardwert; keine Tag-Metadaten gesetzt. |
+| `Mapping[str, Any]` (z. B. `dict`, `MappingProxyType`) | Flache Kopie `dict[str, Any]` | Alle Schlüssel müssen `str` sein (`isinstance(key, str)`), Werte dürfen beliebig (`Any`) sein. Nicht-String-Schlüssel lösen `TypeError("STATE-GUARD: ...")` aus. |
+| `Sequence[str]` (z. B. `list[str]`, `tuple[str, ...]`) | Flache Kopie `list[str]` | Alle Elemente müssen `str` sein (`isinstance(item, str)`). Nicht-String-Elemente lösen `TypeError("STATE-GUARD: ...")` aus. |
+| Ausgeschlossene Sequenzen & sonstige Typen | — | `str`, `bytes`, `bytearray`, `memoryview`, `range` sowie nicht-sequentielle/sonstige Typen wie `set`, `frozenset`, `int` oder `bool` werden mit `TypeError("STATE-GUARD: ...")` abgewiesen. |
+
+Durch die flache Kopie isolieren `EBT`, `RBT` und `ReviewData` den gespeicherten Tag-Container gegen spätere äußere Mutationen am ursprünglich übergebenen `dict` oder `list`. `EBT` und `RBT` validieren `tags` sowohl in `__init__()` als auch erneut in `_arrange()` vor jedem Lauf, sodass auch nachträgliche Attribut- oder In-Place-Mutationen (`case.tags = ...`, `case.tags.append(...)`) vor der Ausführung abgefangen werden; `ReviewData` validiert `tags` in `__post_init__()`.
+
+In `RBT._report()` gilt bei der Tag-Weitergabe **Reviewer-Vorrang**: Liefert der Reviewer ein `ReviewData` mit `tags is not None` (einschließlich ausdrücklich leerer `{}` oder `[]`), bleiben dessen Tags erhalten und werden erneut über `validate_tags(..., "ReviewData.tags")` geprüft. Nur bei `ReviewData.tags is None` und gesetzten `RBT.tags` übernimmt `_report()` eine flache Kopie von `RBT.tags`. `PytestReporter` gibt nichtleere `ReviewData.tags` im Fehlerbericht als `Tags: k1=v1, k2=v2` (für Mappings) beziehungsweise `Tags: a, b` (für Sequenzen) aus; bei `None`, `{}` oder `[]` entfällt die `Tags:`-Zeile. `tags` erzeugen weder in `EBT` noch in `RBT` automatisch pytest-Marken.
+
 ## Wiederholte Läufe und historische Ergebnisse
 
 Jeder `.run()`-Aufruf beginnt mit einer neuen Lauf-ID, leeren Traces und Outcomes sowie zurückgesetzter Bewertung und Laufzeit. Eine Instanz kann nacheinander wiederverwendet werden. Nach einem Ausführungsabbruch bleibt `run_trace` leer; nach einer Reporter-Assertion ist das abgeschlossene, fehlgeschlagene Ergebnis verfügbar.
 
-Zustandslisten, Quantor-Wrapper und `expect`-Flags (`bool`-Typ sowie das Verbot von `expect=False` in `pre` und unter `post_quantor="exists"`) werden beim Aufbau der EBT-Instanz und vor jedem Lauf in `_arrange()` geprüft. FS-Kurzformen werden vor jedem Lauf auf Namenskollisionen geprüft. Damit werden auch nachträgliche In-Place-Mutationen (etwa `case.post[0].expect = False` oder `case.post.append(...)`) vor der Ausführung validiert. Bei wiederholten `.run()`-Aufrufen ohne Neuzuweisung von `case.pre` bzw. `case.post` (sowie bei In-Place-Listenmutationen) bleiben explizit deklarierte Quantoren (`pre_quantor`, `post_quantor`) erhalten; wird `case.pre` oder `case.post` hingegen ohne Quantor-Dictionary neu zugewiesen (Einzel-`WorldState`, Liste oder `None`), setzt `_arrange()` den jeweiligen Quantor auf seinen Standardwert (`pre_quantor="all"`, `post_quantor="exists"`) zurück. Konfigurationsfehler propagieren unabhängig von `expect=False` und `reporter=None`.
+Zustandslisten, Quantor-Wrapper, `tags` (`TagMetadata`) und `expect`-Flags (`bool`-Typ sowie das Verbot von `expect=False` in `pre` und unter `post_quantor="exists"`) werden beim Aufbau der EBT-Instanz und vor jedem Lauf in `_arrange()` geprüft. FS-Kurzformen werden vor jedem Lauf auf Namenskollisionen geprüft. Damit werden auch nachträgliche In-Place-Mutationen (etwa `case.post[0].expect = False`, `case.post.append(...)` oder ungültige Einträge in `case.tags`) vor der Ausführung validiert. Bei wiederholten `.run()`-Aufrufen ohne Neuzuweisung von `case.pre` bzw. `case.post` (sowie bei In-Place-Listenmutationen) bleiben explizit deklarierte Quantoren (`pre_quantor`, `post_quantor`) erhalten; wird `case.pre` oder `case.post` hingegen ohne Quantor-Dictionary neu zugewiesen (Einzel-`WorldState`, Liste oder `None`), setzt `_arrange()` den jeweiligen Quantor auf seinen Standardwert (`pre_quantor="all"`, `post_quantor="exists"`) zurück. Konfigurationsfehler propagieren unabhängig von `expect=False` und `reporter=None`.
 
 Die Vorzustände werden vor der Target-Ausführung erfasst. Aufgezeichnete Zustände, verschachtelte Rückgabewerte, Diffs und die Arena-Metadaten werden mittels `deepcopy` von den gelieferten Objekten getrennt. Diese Objekte müssen tief kopierbar sein; Kopierfehler werden weitergegeben. Spätere Läufe und Änderungen an den ursprünglichen Daten verändern zurückgegebene Ergebnisse nicht. Die Ergebnis-Dataclasses sind weiterhin durch den Empfänger veränderbar. Workspace-Pfade sind keine archivierten Dateiinhalte.
 
