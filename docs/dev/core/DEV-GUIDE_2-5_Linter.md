@@ -51,16 +51,38 @@ Das `typing.Protocol` definiert den strikten Ausführungsvertrag (Dependency Inv
 Die AST-Ebene befasst sich mit klassischen Linter-Tools, die als eigenständige Subprozesse (`subprocess`) auf dem Betriebssystem ausgeführt werden.
 
 ### 2.1 `AstLinter` (Der Orchestrator)
-Die `AstLinter`-Klasse agiert nicht als eigentlicher Linter, sondern als "Stateful Orchestrator". Sie nimmt über ihren Konstruktor (`*linters`) beliebig viele `Linter`-konforme Backends (als Klassen oder Instanzen) entgegen und steuert deren Lebenszyklus.
-* **Auto-Discovery:** Wird der `check()`-Methode kein spezifisches Target übergeben, fällt der AstLinter automatisch auf das aktuelle Arbeitsverzeichnis (`Path.cwd()`) zurück.
-* **Konfigurationsprüfung und Grenze:** Der Orchestrator behandelt bereits eine beliebige `pyproject.toml` als native Konfiguration. Deshalb können `DEFAULT_EXCLUDES` auch ohne passende Backend-Einstellungen entfallen. Beim CST-Backend ist das Ausschlussset anfangs leer. Das ist ein offener Implementierungsbefund; Ausschlussmuster sind keine Sicherheitsgrenze.
+Die `AstLinter`-Klasse agiert nicht als eigentlicher Linter, sondern als "Stateful Orchestrator". Sie nimmt über ihren Konstruktor `AstLinter(*linters, excludes=None, keep_default_excludes=True)` beliebig viele `Linter`-konforme Backends (als Klassen, Listen oder Instanzen) entgegen und steuert deren Lebenszyklus.
+* **Auto-Discovery:** Wird der `check()`-Methode kein spezifisches Target übergeben, fällt der `AstLinter` automatisch auf das aktuelle Arbeitsverzeichnis (`Path.cwd()`) zurück.
+* **Deterministischer Default-Exclude-Schutz (`keep_default_excludes`):** Die frühere Heuristik `AstLinter._has_native_config` wurde vollständig entfernt. Stattdessen prüft `_propagate_excludes()` ausschließlich `self._keep_default_excludes`: Ist `keep_default_excludes=True` (Standard), injiziert der Orchestrator `DEFAULT_EXCLUDES` (`[".venv", "__pycache__", ".git"]`) unabhängig von einer vorhandenen `pyproject.toml` in alle registrierten Backends. Über `keep_default_excludes=False` lässt sich diese Injektion explizit abschalten; zusätzlich übergebene `excludes` (Konstruktor oder `register_excludes(...)`) wirken additiv.
+* **`STATE-GUARD`s:** `keep_default_excludes` wird über `_validate_bool()` strikt auf `type(value) is bool` geprüft; `excludes` wird über `service_core.guards.validate_str_sequence()` validiert (bare `str`, `bytes` oder Nicht-String-Elemente lösen `TypeError("STATE-GUARD: ...")` aus). Ausschlussmuster bleiben reine Umfangsfilter und keine OS-Sicherheitsgrenze.
 * **Aggregation:** Iteriert über alle Backends, sammelt deren Ergebnisse und führt sie zu einer einzigen, flachen Liste von `LinterDiagnostic`-Objekten zusammen.
 
 ### 2.2 `Pylint` (Das Backend)
-Implementiert das `Linter`-Protokoll und startet das Pylint-CLI-Tool als Subprozess mit den Rechten des Aufrufers.
+Implementiert das `Linter`-Protokoll und startet das Pylint-CLI-Tool als Subprozess mit den Rechten des Aufrufers (`QB_CUBIE_PYLINT_PATH`, enthalten im Extra `qb-cubie[linters]`).
 * **Regex-gestützte Excludes:** Registrierte Ausschlüsse werden in `--ignore-paths` übersetzt. Sie filtern den Analyseumfang, entziehen dem Linter-Prozess aber keine OS-Rechte.
 * **Rule-Management:** Über den `disable`-Parameter im Konstruktor können spezifische Regeln (wie `C0114`) gezielt abgeschaltet werden.
 * **Silent Failure Prevention:** Ein State-Guard überwacht den Subprozess. Stürzt Pylint ohne standardisierte Ausgabe ab, wirft der Worker eine sprechende `RuntimeError`-Exception, anstatt den Fehler zu schlucken.
+
+### 2.3 `MyPy` (Das Typprüfungs-Backend)
+Implementiert das `Linter`-Protokoll in `src/qb_cubie/core/linters/mypy.py` (`QB_CUBIE_MYPY_PATH`, enthalten im Extra `qb-cubie[linters]`) mit dem Konstruktor `MyPy(executable=None, excludes=None, *, strict=False, warn_unreachable=False, check_untyped_defs=False, config_file=None, extra_args=None)`.
+* **`STATE-GUARD`-Validierung:** `executable` (`_validate_executable`), `excludes` (`validate_str_sequence`), die Bool-Flags `strict`, `warn_unreachable` und `check_untyped_defs` (`_validate_bool`, strikt `bool`), `config_file` (`_validate_config_file`: `Path`, nichtleerer `str` oder `None`) sowie `extra_args` (`_validate_non_empty_str_sequence`: Sequenz nichtleerer Strings oder `None`) werden bereits im Konstruktor validiert.
+* **Kanonische CLI-Flag-Komposition (`_build_command` & `_option_flags`):** Der Aufruf wird deterministisch zusammengesetzt:
+  1. `[*executable, "--show-error-codes", "--no-error-summary"]`
+  2. Konfigurierte Flags in fester Reihenfolge: `--strict`, `--warn-unreachable`, `--check-untyped-defs`, `--config-file <pfad>`
+  3. Bei `Path`-Zielen sortierte Ausschlüsse als `--exclude (?i)<muster>`
+  4. `extra_args` am Ende (vor dem Target `-c <code_str>` bzw. `<pfad>`), damit Nutzer-Overrides Vorrang erhalten.
+* **Status- und Parser-Vertrag:** Akzeptiert ausschließlich Exitcode `0` oder `1`, erzwingt für jede nichtleere Ausgabezeile einen Match gegen `_MYPY_REGEX` und verlangt bei Exitcode `1` mindestens eine Diagnose mit `severity == "error"`.
+
+### 2.4 `Ruff` (Der optionale JSON-Adapter)
+Implementiert das `Linter`-Protokoll in `src/qb_cubie/core/linters/ruff.py` als optionales, schnelles CLI-Backend für Stil-, Import- und Hygiene-Regeln mit dem Konstruktor `Ruff(executable=None, excludes=None, *, select=None, ignore=None, isolated=False, extra_args=None)`.
+* **Paketierungs-Isolation & Re-Exporte:** `_resolve_executable()` ruft `_ensure_installed("ruff", "QB_CUBIE_RUFF_PATH", in_linters_extra=False)` auf. `Ruff` ist bewusst **nicht** im Extra `qb-cubie[linters]` verankert (keine neue Pflicht-Abhängigkeit); der Installationshinweis nennt stattdessen `uv add ruff` / `uv pip install ruff` sowie `QB_CUBIE_RUFF_PATH`. Die Klasse wird konsistent über `qb_cubie.core.linters`, `qb_cubie.core` und `qb_cubie` (`__all__`) re-exportiert.
+* **`STATE-GUARD`-Validierung:** `executable` (`_validate_executable`), `excludes` (`validate_str_sequence`), `isolated` (`_validate_bool`, strikt `bool`) sowie `select`, `ignore` und `extra_args` (`_validate_non_empty_str_sequence`) werden im Konstruktor bzw. in `register_excludes()` geprüft.
+* **Kanonische CLI-Flag-Komposition (`_build_command` & `_option_flags`):**
+  1. `[*executable, "check", "--output-format=json", "--no-cache"]`
+  2. Konfigurierte Flags in fester Reihenfolge: `--isolated`, `--select=<liste>`, `--ignore=<liste>`
+  3. Bei `Path`-Zielen sortierte Ausschlüsse als `--extend-exclude <muster>`
+  4. `extra_args` gefolgt von `"-"` (via `stdin` für In-Memory-Strings) oder `<pfad>`.
+* **Exit-Code-Guard & JSON-Integrität (`_guard_process_success`, `_read_analysis`, `_parse_json`):** Akzeptiert ausschließlich Exitcode `0` (sauber) und `1` (Diagnosen); Exitcode `2` (Aufruf-/Konfigurationsfehler) sowie Signalabbrüche lösen sofort `RuntimeError` aus. Der Parser verlangt eine JSON-Liste von Objekten mit String-`filename` und -`message`, strikt ganzzahligen (nicht-`bool`) `location.row`/`location.column`, mindestens einem nichtleeren `code` oder `name` (`rule_id = code or name`, `node_name = name or ""`), optionaler `severity` (Fallback `"error"`) und optionaler `fix.message` (`suggestions`). Bei Exitcode `1` ohne erkannte Diagnosen löst `_read_analysis()` ebenfalls `RuntimeError` aus.
 
 ---
 
@@ -69,7 +91,8 @@ Implementiert das `Linter`-Protokoll und startet das Pylint-CLI-Tool als Subproz
 Im Gegensatz zur AST-Ebene analysiert die CST-Ebene (Concrete Syntax Tree) den Python-Code nicht über Subprozesse, sondern zerlegt ihn direkt im Arbeitsspeicher in verlustfreie Syntaxbäume (`libcst`). Dies ermöglicht chirurgische Prüfungen unter Beibehaltung von Kommentaren und Formatierungen.
 
 ### 3.1 `CstLinter` (Der Crawler und Parser)
-Diese Klasse implementiert ebenfalls das `Linter`-Protokoll, operiert aber nativ im Python-Speicher.
+Diese Klasse implementiert ebenfalls das `Linter`-Protokoll, operiert aber nativ im Python-Speicher (`CstLinter(rules, excludes=None, *, keep_default_excludes=True)`).
+* **Symmetrischer Default-Exclude-Schutz (`service_core.workspace.normalize_excludes`):** `CstLinter` validiert `keep_default_excludes` strikt über `_validate_bool()` und initialisiert `self._excludes` über `normalize_excludes(excludes, base=DEFAULT_EXCLUDES if keep_defaults else ())`. Damit sind `.venv`, `__pycache__` und `.git` auch im Standalone-Betrieb geschützt und lassen sich über `keep_default_excludes=False` deterministisch abwählen; bare Strings in `excludes` oder `register_excludes()` werden per `STATE-GUARD` (`TypeError`) abgewiesen.
 * **Integrierter Directory Crawler (`service_core.workspace.crawl_files`):** Da Syntaxbäume nur auf Dateiebene funktionieren, delegiert `CstLinter._crawl_directory` an das zentrale `crawl_files(root, pattern="*.py", excludes=self._excludes)` aus `qb_cubie.core.service_core.workspace`. Dadurch werden Ordner-Targets deterministisch sortiert in einzelne Python-Dateien aufgelöst und sowohl Segment- als auch relative Teilpfad-Excludes (z. B. `"docs/drafts"`) einheitlich ausgewertet.
 * **SyntaxError-Grace-Fallback:** Enthält unstrukturierter In-Memory-String-Code (z. B. von LLM-Agenten) fatale Syntaxfehler, stürzt der Linter nicht ab. Er fängt den `cst.ParserSyntaxError` ab und konvertiert ihn on-the-fly in ein valides `LinterDiagnostic`-Objekt der Regel `E999`.
 
@@ -88,7 +111,7 @@ Das Linter-Modul folgt strikt den architektonischen Richtlinien des Cubie-Projek
 3. **Narrative Programming:** Die Hauptmethoden (`check`) fungieren als reine Inhaltsverzeichnisse (Top-Down-Lesbarkeit) und delegieren die technische Komplexität an kleine, gut benannte Hilfsmethoden (`_resolve_target`, `_propagate_excludes`).
 ## Aussagegrenzen
 
-Diagnosen gelten für den konfigurierten Analyseumfang und die Fähigkeiten des jeweiligen Backends. Eine leere Liste beweist keine Fehlerfreiheit. MyPy akzeptiert nur Status 0 oder 1 und lehnt unbekannte Ausgabezeilen sowie einen Fehlerstatus ohne erkannte Fehlerdiagnose ab. Absolute Windows-Pfade bleiben in Diagnosen erhalten. Die früheren Prozessstatus- und Parserlücken sind durch Regressionstests abgesichert. Weder ein Linter-Prozess noch seine Ausschlussmuster sind eine OS-Sicherheitsgrenze.
+Diagnosen gelten für den konfigurierten Analyseumfang und die Fähigkeiten des jeweiligen Backends. Eine leere Liste beweist keine Fehlerfreiheit. `MyPy` und `Ruff` akzeptieren nur Exitcode `0` oder `1` und lehnen unbekannte bzw. korrupte Ausgaben sowie einen Fehlerstatus ohne erkannte Diagnosen ab; `Pylint` prüft JSON-Schema und Diagnosebits analog. Absolute Windows-Pfade bleiben in Diagnosen erhalten. `DEFAULT_EXCLUDES` schützen den Analyseumfang standardmäßig (`keep_default_excludes=True`), bilden aber ebenso wenig wie ein Linter-Subprozess eine OS-Sicherheitsgrenze.
 
 <!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->
 

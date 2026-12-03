@@ -319,7 +319,7 @@ eigene Mapper und die Anforderungen an den Exception-Transport stehen im
 ## Bekannte Abweichungen und praktische Folgen
 
 - Zusätzliche Arena-Prozesse und pytest-xdist können die Last mehrerer Pools vervielfachen; `max_workers` begrenzt nur den jeweiligen EBT-Pool.
-- Eine leere Linter-Diagnoseliste beweist keine allgemeine Fehlerfreiheit. Die Adapter prüfen Prozessstatus und Ausgabe gemäß dem [Linter-Handbuch](GUIDE_Linter.md). `AstLinter` wertet bereits eine beliebige `pyproject.toml` als native Konfiguration und kann dadurch Standardausschlüsse auslassen.
+- Eine leere Linter-Diagnoseliste beweist keine allgemeine Fehlerfreiheit. Die Adapter (`MyPy`, `Pylint`, `Ruff`) prüfen Prozessstatus und Ausgabe gemäß dem [Linter-Handbuch](GUIDE_Linter.md). `AstLinter` und `CstLinter` halten `DEFAULT_EXCLUDES` (`.venv`, `__pycache__`, `.git`) per `keep_default_excludes=True` standardmäßig auch bei vorhandener `pyproject.toml` aktiv (Opt-out über `keep_default_excludes=False`); Ausschlussmuster bleiben jedoch reine Umfangsfilter und keine OS-Sicherheitsgrenze.
 
 Diese Einschränkungen sind offene Implementierungsbefunde. Die beschriebene Handhabung begrenzt einzelne Fehlanwendungen, macht Cubie aber nicht zu einer allgemein verlässlichen Qualitätsinstanz.
 
