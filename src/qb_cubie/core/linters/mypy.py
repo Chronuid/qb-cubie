@@ -1,8 +1,30 @@
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
 import re
 import subprocess
-from pathlib import Path
-from typing import Union, List, Optional
-from ..linter import LinterDiagnostic, _ensure_installed
+from typing import Any, List, Optional, Union
+
+from ..linter import (
+    LinterDiagnostic,
+    _ensure_installed,
+    _validate_bool,
+    _validate_executable,
+    _validate_non_empty_str_sequence,
+)
+from ..service_core.guards import validate_non_empty_str, validate_str_sequence
+
+
+def _validate_config_file(value: Any) -> Optional[str]:
+    """Validate an optional Mypy config file path string or Path."""
+    if value is None:
+        return None
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, str):
+        return validate_non_empty_str(value, "config_file")
+    raise TypeError(f"STATE-GUARD: config_file must be a str, Path, or None; received {type(value).__name__}.")
 
 
 class MyPy:
@@ -16,19 +38,35 @@ class MyPy:
     )
 
     def __init__(
-        self, executable: Optional[Union[str, List[str]]] = None, excludes: Optional[List[str]] = None
+        self,
+        executable: Optional[Union[str, Sequence[str]]] = None,
+        excludes: Optional[Sequence[str]] = None,
+        *,
+        strict: bool = False,
+        warn_unreachable: bool = False,
+        check_untyped_defs: bool = False,
+        config_file: Optional[Union[str, Path]] = None,
+        extra_args: Optional[Sequence[str]] = None,
     ) -> None:
-        self._executable = executable
-        self._excludes = set(excludes) if excludes else set()
+        self._executable = _validate_executable(executable)
+        self._excludes = set(validate_str_sequence(excludes, "excludes", allow_none=True))
+        self._strict = _validate_bool(strict, "strict")
+        self._warn_unreachable = _validate_bool(warn_unreachable, "warn_unreachable")
+        self._check_untyped_defs = _validate_bool(check_untyped_defs, "check_untyped_defs")
+        self._config_file = _validate_config_file(config_file)
+        self._extra_args = _validate_non_empty_str_sequence(extra_args, "extra_args")
 
     @property
     def name(self) -> str:
+        """Return the display name of the Mypy linter adapter."""
         return "Mypy"
 
-    def register_excludes(self, excludes: List[str]) -> None:
-        self._excludes.update(excludes)
+    def register_excludes(self, excludes: Sequence[str]) -> None:
+        """Merge validated exclusion patterns into the internal registry."""
+        self._excludes.update(validate_str_sequence(excludes, "excludes", allow_none=False))
 
     def check(self, target: Union[str, Path]) -> List["LinterDiagnostic"]:
+        """Execute Mypy on a code string or filesystem path and return diagnostics."""
         cmd = self._build_command(target)
         process = self._execute_subprocess(cmd, target)
         self._guard_process_success(process, cmd)
@@ -41,14 +79,30 @@ class MyPy:
         return diagnostics
 
     def _build_command(self, target: Union[str, Path]) -> List[str]:
-        exe_cmd = self._resolve_executable()
-        cmd = exe_cmd + ["--show-error-codes", "--no-error-summary"]
+        """Construct the Mypy CLI command in canonical option order."""
+        cmd = [*self._resolve_executable(), "--show-error-codes", "--no-error-summary"]
+        cmd.extend(self._option_flags())
         if self._excludes and isinstance(target, Path):
-            for excl in self._excludes:
+            for excl in sorted(self._excludes):
                 cmd.extend(["--exclude", f"(?i){excl}"])
+        cmd.extend(self._extra_args)
         return cmd
 
+    def _option_flags(self) -> List[str]:
+        """Build configured Mypy CLI flags in deterministic order."""
+        flags: List[str] = []
+        if self._strict:
+            flags.append("--strict")
+        if self._warn_unreachable:
+            flags.append("--warn-unreachable")
+        if self._check_untyped_defs:
+            flags.append("--check-untyped-defs")
+        if self._config_file is not None:
+            flags.extend(["--config-file", self._config_file])
+        return flags
+
     def _parse_stdout(self, stdout: str) -> List[LinterDiagnostic]:
+        """Parse Mypy stdout lines into structured diagnostics."""
         diagnostics = []
         for line in stdout.splitlines():
             if not line.strip():
@@ -59,7 +113,8 @@ class MyPy:
             diagnostics.append(self._diagnostic(match.groupdict()))
         return diagnostics
 
-    def _diagnostic(self, groups: dict) -> LinterDiagnostic:
+    def _diagnostic(self, groups: dict[str, Any]) -> LinterDiagnostic:
+        """Convert parsed regex groups into a LinterDiagnostic."""
         return LinterDiagnostic(
             file_path=groups["path"], linter_name=self.name,
             rule_id=groups.get("code") or "type-error",
@@ -69,14 +124,14 @@ class MyPy:
         )
 
     def _resolve_executable(self) -> List[str]:
-        if isinstance(self._executable, list):
-            return self._executable
-        if isinstance(self._executable, str):
-            return [self._executable]
+        """Resolve the configured or environment Mypy executable command."""
+        if self._executable is not None:
+            return list(self._executable)
         return _ensure_installed("mypy", "QB_CUBIE_MYPY_PATH")
 
     @staticmethod
-    def _execute_subprocess(cmd: List[str], target: Union[str, Path]) -> subprocess.CompletedProcess:
+    def _execute_subprocess(cmd: List[str], target: Union[str, Path]) -> subprocess.CompletedProcess[str]:
+        """Execute the Mypy subprocess against an inline snippet or filesystem path."""
         if isinstance(target, str):
             cmd.extend(["-c", target])
             return subprocess.run(cmd, text=True, capture_output=True, encoding="utf-8", errors="replace")
@@ -84,13 +139,14 @@ class MyPy:
         return subprocess.run(cmd, text=True, capture_output=True, encoding="utf-8", errors="replace")
 
     @staticmethod
-    def _guard_process_success(process: subprocess.CompletedProcess, cmd: List[str]) -> None:
+    def _guard_process_success(process: subprocess.CompletedProcess[str], cmd: List[str]) -> None:
         """Accept only successful analysis (0) or reported diagnostics (1)."""
         if process.returncode not in (0, 1):
             raise MyPy._process_error(process, cmd, "Invalid process status")
 
     @staticmethod
-    def _process_error(process: subprocess.CompletedProcess, cmd: List[str], reason: str) -> RuntimeError:
+    def _process_error(process: subprocess.CompletedProcess[str], cmd: List[str], reason: str) -> RuntimeError:
+        """Build a diagnostic RuntimeError for Mypy process or output failures."""
         return RuntimeError(
             f"Linter 'Mypy' failed with exit code {process.returncode}: {reason}.\n"
             f"Command: {' '.join(cmd)}\nStdout: {process.stdout}\nStderr: {process.stderr}"

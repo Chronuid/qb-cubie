@@ -14,6 +14,7 @@ from .linter import Linter, LinterDiagnostic, AstLinter, CstRule, CstLinter
 from .ebt import EBT
 from .linters.mypy import MyPy
 from .linters.pylint import Pylint
+from .linters.ruff import Ruff
 
 if TYPE_CHECKING:
     from . import services as services
@@ -50,6 +51,7 @@ __all__ = [
     "CstLinter",
     "Pylint",
     "MyPy",
+    "Ruff",
 ]
 
 

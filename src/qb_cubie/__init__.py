@@ -9,7 +9,7 @@
 # `arenas` (`PyVenv`, `TempFS`):
 #     Provides temporary workspaces and child processes without an OS security boundary.
 #
-# `linters` (`AstLinter`, `CstLinter`, `Pylint`, `MyPy`):
+# `linters` (`AstLinter`, `CstLinter`, `Pylint`, `MyPy`, `Ruff`):
 #     Provides static code analysis, linting, and concrete syntax tree validation tools.
 #
 # `protocols` & `WorldState`:
@@ -26,6 +26,7 @@ from .core.linter import Linter, LinterDiagnostic, AstLinter, CstRule, CstLinter
 from .core.ebt import EBT
 from .core.linters.mypy import MyPy
 from .core.linters.pylint import Pylint
+from .core.linters.ruff import Ruff
 
 __all__ = [
     "WorldState",
@@ -54,4 +55,5 @@ __all__ = [
     "CstLinter",
     "Pylint",
     "MyPy",
+    "Ruff",
 ]

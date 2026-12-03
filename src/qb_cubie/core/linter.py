@@ -1,13 +1,15 @@
 from __future__ import annotations
+from collections.abc import Sequence
+import dataclasses
+import importlib.util
 import os
+from pathlib import Path
 import shutil
 import sys
-import importlib.util
-from pathlib import Path
-from typing import TYPE_CHECKING, Union, List, Optional, Protocol, Final
-import dataclasses
+from typing import TYPE_CHECKING, Any, Final, List, Optional, Protocol, Union
 
-from .service_core.workspace import crawl_files
+from .service_core.guards import validate_non_empty_str, validate_str_sequence
+from .service_core.workspace import crawl_files, normalize_excludes
 
 _CST_AVAILABLE = True
 try:
@@ -23,7 +25,7 @@ except ImportError:
         _CstVisitorBase = object
 
 
-def _ensure_installed(tool_name: str, env_var: str) -> list[str]:
+def _ensure_installed(tool_name: str, env_var: str, *, in_linters_extra: bool = True) -> list[str]:
     """Resolve the requested tool or explain how to install it."""
     env_path = os.getenv(env_var)
     if env_path:
@@ -33,16 +35,57 @@ def _ensure_installed(tool_name: str, env_var: str) -> list[str]:
         return [tool_path]
     if importlib.util.find_spec(tool_name):
         return [sys.executable, "-m", tool_name]
-    raise RuntimeError(_installation_hint(tool_name, env_var))
+    raise RuntimeError(_installation_hint(tool_name, env_var, in_linters_extra=in_linters_extra))
 
 
-def _installation_hint(tool_name: str, env_var: str) -> str:
-    return (
-        f"Linter check failed: '{tool_name}' was not found in the environment.\n"
-        f"-> Install the optional tools with: python -m pip install 'qb-cubie[linters]'\n"
-        f"-> Tip: Run 'uv add {tool_name}' (for the project) or 'uv pip install {tool_name}' (temporarily).\n"
-        f"-> Alternatively, you can set the path via the environment variable {env_var}."
-    )
+def _installation_hint(tool_name: str, env_var: str, *, in_linters_extra: bool = True) -> str:
+    """Build an actionable installation hint for a missing external linter."""
+    lines = [f"Linter check failed: '{tool_name}' was not found in the environment."]
+    if in_linters_extra:
+        lines.append("-> Install the optional tools with: python -m pip install 'qb-cubie[linters]'")
+    lines.append(f"-> Tip: Run 'uv add {tool_name}' (for the project) or 'uv pip install {tool_name}' (temporarily).")
+    lines.append(f"-> Alternatively, you can set the path via the environment variable {env_var}.")
+    return "\n".join(lines)
+
+
+def _validate_bool(value: Any, field: str) -> bool:
+    """Validate that value is strictly a bool and reject ints or other types."""
+    if type(value) is not bool:
+        raise TypeError(f"STATE-GUARD: {field} must be a bool; received {type(value).__name__}.")
+    return value
+
+
+def _validate_non_empty_str_sequence(value: Any, field: str) -> tuple[str, ...]:
+    """Validate an optional sequence of non-blank strings."""
+    items = validate_str_sequence(value, field, allow_none=True)
+    if any(not item.strip() for item in items):
+        raise ValueError(f"STATE-GUARD: Entries in {field} must not be empty or blank.")
+    return items
+
+
+def _validate_executable(value: Any) -> Optional[tuple[str, ...]]:
+    """Validate an optional executable string or non-empty sequence of non-blank tokens."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return (validate_non_empty_str(value, "executable"),)
+    items = _validate_non_empty_str_sequence(value, "executable")
+    if not items:
+        raise ValueError("STATE-GUARD: executable must not be empty.")
+    return items
+
+
+def _collect_linters(linters: tuple[Union[Linter, List[Linter], type], ...]) -> List[Linter]:
+    """Flatten linter instances, lists, and classes into an ordered backend list."""
+    collected: List[Linter] = []
+    for item in linters:
+        if isinstance(item, type):
+            collected.append(item())
+        elif isinstance(item, list):
+            collected.extend(item)
+        else:
+            collected.append(item)
+    return collected
 
 
 # ========== LINTER ====================================================================================================
@@ -88,15 +131,17 @@ DEFAULT_EXCLUDES: Final = [".venv", "__pycache__", ".git"]
 class AstLinter:
     """Orchestrates multiple linter backends and aggregates their diagnostic results."""
 
-    def __init__(self, *linters: Union[Linter, List[Linter], type]):
-        self.linters: List[Linter] = []
-        for item in linters:
-            if isinstance(item, type):
-                self.linters.append(item())
-            elif isinstance(item, list):
-                self.linters.extend(item)
-            else:
-                self.linters.append(item)
+    def __init__(
+        self,
+        *linters: Union[Linter, List[Linter], type],
+        excludes: Optional[Sequence[str]] = None,
+        keep_default_excludes: bool = True,
+    ) -> None:
+        self.linters: List[Linter] = _collect_linters(linters)
+        self._keep_default_excludes = _validate_bool(keep_default_excludes, "keep_default_excludes")
+        validated = list(validate_str_sequence(excludes, "excludes", allow_none=True))
+        if validated:
+            self.register_excludes(validated)
 
     @property
     def name(self) -> str:
@@ -104,25 +149,26 @@ class AstLinter:
         names = "+".join(linter.name for linter in self.linters)
         return f"AST-Linter({names})" if names else "AST-Linter"
 
-    def register_excludes(self, excludes: List[str]) -> None:
+    def register_excludes(self, excludes: Sequence[str]) -> None:
         """Propagates exclusion patterns to all orchestrated linters."""
+        validated = list(validate_str_sequence(excludes, "excludes", allow_none=False))
         for linter in self.linters:
-            linter.register_excludes(excludes)
+            linter.register_excludes(validated)
 
     def check(self, target: Optional[Union[str, Path]] = None) -> List[LinterDiagnostic]:
         """Runs all registered linters against the resolved target and merges diagnostics."""
         resolved_target = self._resolve_target(target)
-        self._propagate_excludes(resolved_target)
-        all_diagnostics = []
+        self._propagate_excludes()
+        all_diagnostics: List[LinterDiagnostic] = []
         for linter in self.linters:
             all_diagnostics.extend(linter.check(resolved_target))
         return all_diagnostics
 
-    def _propagate_excludes(self, target: Union[str, Path]) -> None:
-        """Injects default exclusions into all linters if no native configuration exists."""
-        if not self._has_native_config(target):
+    def _propagate_excludes(self) -> None:
+        """Injects default exclusions into all linters when keep_default_excludes is enabled."""
+        if self._keep_default_excludes:
             for linter in self.linters:
-                linter.register_excludes(DEFAULT_EXCLUDES)
+                linter.register_excludes(list(DEFAULT_EXCLUDES))
 
     @staticmethod
     def _resolve_target(target: Optional[Union[str, Path]]) -> Union[str, Path]:
@@ -130,15 +176,6 @@ class AstLinter:
         if target is not None:
             return target
         return Path.cwd()
-
-    @staticmethod
-    def _has_native_config(target: Union[str, Path]) -> bool:
-        """Checks if a pyproject.toml exists in the target context."""
-        if isinstance(target, str):
-            return Path("pyproject.toml").exists()
-        if target.is_dir():
-            return (target / "pyproject.toml").exists()
-        return (target.parent / "pyproject.toml").exists()
 
 
 # ========== CONCRETE-SYNTAX-TREE ======================================================================================
@@ -200,22 +237,30 @@ class CstRule(_CstVisitorBase):
 class CstLinter:
     """Implements the Linter protocol to execute CST-based Python validation."""
 
-    def __init__(self, rules: List[CstRule], excludes: Optional[List[str]] = None) -> None:
+    def __init__(
+        self,
+        rules: List[CstRule],
+        excludes: Optional[Sequence[str]] = None,
+        *,
+        keep_default_excludes: bool = True,
+    ) -> None:
         if not _CST_AVAILABLE:
             raise RuntimeError(
                 "libcst is required to use CstLinter. Install it with: python -m pip install 'qb-cubie[linters]'"
             )
+        keep_defaults = _validate_bool(keep_default_excludes, "keep_default_excludes")
+        base: Sequence[str] = DEFAULT_EXCLUDES if keep_defaults else ()
         self.rules = rules
-        self._excludes = set(excludes) if excludes else set()
+        self._excludes = set(normalize_excludes(excludes, base=base))
 
     @property
     def name(self) -> str:
         """Provides the display name of the integrated linter."""
         return "CST-Linter"
 
-    def register_excludes(self, excludes: List[str]) -> None:
+    def register_excludes(self, excludes: Sequence[str]) -> None:
         """Merges new directory patterns into the internal exclusion registry."""
-        self._excludes.update(excludes)
+        self._excludes.update(validate_str_sequence(excludes, "excludes", allow_none=False))
 
     def check(self, target: Union[str, Path]) -> List[LinterDiagnostic]:
         """Executes CST rules on a file, in-memory string, or recursively on a directory."""
