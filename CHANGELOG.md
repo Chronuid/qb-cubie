@@ -2,6 +2,23 @@
 
 Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert.
 
+## [0.1.5] - 2026-12-03
+
+### Added
+- **Ruff-Adapter (`RUN-2`):** Optionaler Linter-Adapter `Ruff` ([`ruff.py`](./src/qb_cubie/core/linters/ruff.py)) mit `--output-format=json --no-cache`, `select`, `ignore`, `isolated`, `extra_args`, `excludes`, `QB_CUBIE_RUFF_PATH` und `in_linters_extra=False` (ohne neue Pflicht-Dependency).
+- **`ReviewTrace` & `ReviewTraceReporter`-Protokoll (`RUN-3`):** Neue Dataclass `ReviewTrace` (`run_id`, `check`, `target`, `reviewer_name`, `passed`, `report`, `tags`, `duration`) und `@runtime_checkable` `ReviewTraceReporter` in [`protocols.py`](./src/qb_cubie/core/protocols.py); `RBT.run() -> ReviewTrace` und `rbt.review_trace` in [`rbt.py`](./src/qb_cubie/core/rbt.py) mit rückwärtskompatiblem Dual-Dispatch.
+- **Abhängigkeitsfreier `SourceLinter` & exportierbare Built-in Meta-Gate-Regeln (`RUN-4`):** Stdlib-only `SourceRule` und `SourceLinter` in [`linter.py`](./src/qb_cubie/core/linter.py) sowie neues Subpaket [`src/qb_cubie/core/linters/rules/`](./src/qb_cubie/core/linters/rules/__init__.py) mit `NoInlineSuppressionRule` (`DEFAULT_SUPPRESSION_PATTERNS`), `NoCrossProductRule`, `NoLonelyNegationRule` und `TagContractRule`, öffentlich re-exportiert über `qb_cubie`, `qb_cubie.core`, `qb_cubie.core.linters` und `qb_cubie.core.linters.rules`.
+- **Windows-Quickstart & 2D-Suite-Layering-Handbuch (`RUN-5`):** Neues Anwenderhandbuch [`GUIDE_Quick-Start-on-Windows.md`](./docs/GUIDE_Quick-Start-on-Windows.md) sowie neues Kapitel zur 2D-Suite-Layering-Architektur in [`GUIDE_Quality-Assurance.md`](./docs/GUIDE_Quality-Assurance.md).
+
+### Changed
+- **Einheitliche `TagMetadata`-Typisierung & `STATE-GUARD`s (`RUN-1`):** Zentraler Typ-Alias `TagMetadata: TypeAlias = Mapping[str, Any] | Sequence[str] | None` und `validate_tags()` in [`protocols.py`](./src/qb_cubie/core/protocols.py) für `EBT`, `RBT` und `ReviewData`; `RBT._report()` propagiert `self.tags` auf `ReviewData.tags`; `PytestReporter` rendert nicht-leere Tags unter `--- Report ---`.
+- **Linter-Konfiguration & `DEFAULT_EXCLUDES`-Schutz (`RUN-2`):** `MyPy` erhält Opt-in-Optionen (`strict`, `warn_unreachable`, `check_untyped_defs`, `config_file`, `extra_args`) bei unveränderter Default-CLI; `AstLinter` und `CstLinter` erhalten symmetrisches `keep_default_excludes: bool = True` + additives `excludes`.
+- **`JsonReporter`-Parität für `RBT`-Reviews (`RUN-3`):** `JsonReporter` (`accepts_review_trace = True`) persistiert `ReviewTrace` und alleinstehendes `ReviewData` atomar als `schema_version: 1` / `kind: "review"`; `PytestReporter.report()` akzeptiert `ReviewTrace` direkt.
+
+### Documentation
+- Umfangreiche Vertragstest-Erweiterungen unter [`tests/tests_core/`](./tests/tests_core/) sowie Synchronisation der Handbücher unter `docs/`.
+- Bereinigung älterer `lake/`- und `RUN`-Altlasten; Archivierung der `ask_the_docs_feedback`-Serie (`RUN-1`–`RUN-5`) unter [`docs/misc/runs/ask_the_docs_feedback/`](./docs/misc/runs/ask_the_docs_feedback/SERIES_SUMMARY.md); aktive Versions- und Wheel-Referenzen auf `0.1.5` angehoben.
+
 ## [0.1.4] - 2026-11-29
 
 ### Added
