@@ -3047,6 +3047,7 @@ Auftrag: `RUN-FORENSICS-A` (`docs/misc/runs/RUN-002.md`) — Vollständige foren
 [↦ | Feature-Drafts: Virtualisierung | ↤](../../feature-drafts/virtualization/README.md)  
 
 [↦ | Forensisches Befund-Ledger: `qb-cubie` (`RUN-FORENSICS-A`, Commits `C-001` bis `C-350`) | ↤](./qb-cubie_forensics.md)  
+[↦ | Review & Korrekturbericht: Nachprüfung von `qb-cubie_forensics.md` (`RUN-003`) | ↤](./qb-cubie_forensics_review.md)  
 
 </div>
 <!-- /qb:frame -->
