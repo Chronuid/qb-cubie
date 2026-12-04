@@ -27,6 +27,59 @@ Hinweise zum Eintragen und Pflegen neuer Bugs stehen im [DEV-GUIDE: Bugs dokumen
 
 ## Offene Bugs
 
+### [BUG-012] Paket `qb_cubie` liefert keine PEP-561-Markerdatei `py.typed` aus
+
+- **Status:** Offen
+- **Schweregrad:** Niedrig
+- **Bereich:** `src/qb_cubie/py.typed` & `pyproject.toml` (`[tool.setuptools.package-data]`)
+- **Umgebung / Version:** `v0.1.5`, Python `>=3.13`, MyPy (plattformunabhängig)
+
+**Ist-Verhalten:**  
+Das installierte Paket `qb_cubie` enthält keine leere `py.typed`-Markerdatei gemäß PEP 561. Typprüfer wie `mypy` behandeln `qb_cubie` in Drittprojekten daher als ungetyptes Drittpaket (`import-untyped`), sofern dort nicht explizit `follow_untyped_imports = true` (oder `ignore_missing_imports = true`) konfiguriert wird.
+
+**Soll-Verhalten:**  
+`src/qb_cubie/py.typed` existiert als leere Markerdatei und wird über `[tool.setuptools.package-data]` (`"qb_cubie" = ["py.typed"]`) im gebauten Wheel und sdist ausgeliefert, sodass Drittprojekte ohne Zusatzkonfiguration volle MyPy-Typprüfung erhalten.
+
+**Reproduktion:**  
+In einem externen Projekt mit installiertem `qb-cubie` (`v0.1.5`) und Standard-MyPy-Konfiguration (ohne `follow_untyped_imports = true`):
+```bash
+mypy -c "import qb_cubie"
+```
+$\to$ Meldet `error: Skipping analyzing "qb_cubie": module is installed, but missing library stubs or py.typed marker  [import-untyped]`.
+
+**Workaround:**  
+In der MyPy-Konfiguration des Drittprojekts `follow_untyped_imports = true` setzen.
+
+**Hinweise / Ursache:**  
+In `src/qb_cubie/` fehlt die Datei `py.typed`, und in `pyproject.toml` ist `[tool.setuptools] include-package-data = false` gesetzt, während `[tool.setuptools.package-data]` bislang nur `"cubie_benchmarks" = ["data/**/*"]` aufführt.
+
+---
+
+### [BUG-011] Release- und PyPI-Publikations-Workflow läuft bei Tag-Push parallel zur CI-Matrix ohne auf alle Checks zu warten
+
+- **Status:** Offen
+- **Schweregrad:** Hoch
+- **Bereich:** `.github/workflows/release.yml` & `.github/workflows/ci.yml`
+- **Umgebung / Version:** `v0.1.5` / Commit `76129529`, GitHub Actions
+
+**Ist-Verhalten:**  
+Beim Push eines Release-Tags (`v*`) starten `.github/workflows/release.yml` (`on: push: tags: ['v*']`) und `.github/workflows/ci.yml` (`on: push:`) unabhängig und parallel. Der Job `release` in `release.yml` baut sdist/wheel, führt lediglich `python scripts/check_wheel.py dist` auf `ubuntu-latest` aus und erstellt direkt das GitHub Release; unmittelbar danach (`needs: release`) veröffentlicht `pypi-publish` das Paket auf PyPI. Weder `release` noch `pypi-publish` wartet auf den Abschluss der CI-Matrix (`docs`, `wheel` und `tests` über `ubuntu-24.04`, `macos-15`, `windows-2022` und Python `3.13`/`3.14` in `ci.yml`). Dadurch können ein GitHub Release und ein PyPI-Upload erfolgen, bevor alle CI-Checks durchgelaufen sind – und auch dann, wenn die CI-Matrix später fehlschlägt.
+
+**Soll-Verhalten:**  
+Release-Erstellung und PyPI-Publikation dürfen erst starten, wenn alle erforderlichen CI-Checks (insbesondere die vollständige OS-/Python-Matrix aus `.github/workflows/ci.yml` bzw. ein vorgeschalteter Gate-/Workflow-Check für den getaggten Commit) erfolgreich abgeschlossen sind.
+
+**Reproduktion:**  
+1. Einen Release-Tag `v*` auf einen Commit pushen (`git push origin v0.1.5`).
+2. In GitHub Actions beobachten, dass `Release and Publish to PyPI` (`release.yml`) und `CI` (`ci.yml`) gleichzeitig starten und `pypi-publish` bereits abschließt, während die `Repository`-/`Wheel`-Matrix-Jobs in `ci.yml` noch laufen.
+
+**Workaround:**  
+Vor dem Setzen und Pushen des `v*`-Tags warten, bis der `CI`-Workflow auf dem Ziel-Commit vollständig grün ist, oder den Release-Workflow manuell erst nach erfolgreichem CI-Lauf über `workflow_dispatch` anstoßen (und bei Bedarf `publish_pypi` zunächst deaktivieren).
+
+**Hinweise / Ursache:**  
+`.github/workflows/release.yml` besitzt keine Abhängigkeit auf `.github/workflows/ci.yml` (weder via `workflow_call` / eingebetteter Test-Matrix noch über eine GitHub-Actions-API-/Status-Prüfung auf den getaggten `GITHUB_SHA` oder ein Environment mit Deployment Protection Rules).
+
+---
+
 ### [BUG-010] `DocFrameBrokenRoute` (`_LINK_TARGET_RE`) schneidet Markdown-Linkziele bei Dateinamen mit Klammern ab
 
 - **Status:** Offen
