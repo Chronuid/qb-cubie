@@ -99,8 +99,8 @@ def _execute_single_step(step: dict[str, Any], env: dict[str, Any]) -> dict[str,
     buffer = io.StringIO()
     try:
         with contextlib.redirect_stdout(buffer):
-            exec(compile(step["code"], "<doc>", "exec"), env)  # noqa: S102
-    except BaseException as error:  # noqa: BLE001
+            exec(compile(step["code"], "<doc>", "exec"), env)
+    except BaseException as error:
         return _classify_step_exception(error, step.get("expected_raises"))
     return _finalize_normal_step(buffer.getvalue().strip("\r\n"), step.get("expected_raises"))
 
@@ -259,7 +259,7 @@ class DocEnsurance:
         if arena is None:
             return TempFS(timeout=timeout)
         if timeout is not None and getattr(arena, "timeout", None) is None:
-            setattr(arena, "timeout", timeout)  # noqa: B010
+            setattr(arena, "timeout", timeout)
         return arena
 
     # ---------- SERVICES ----------------------------------------------------------------------------------------------

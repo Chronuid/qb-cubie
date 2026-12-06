@@ -79,3 +79,10 @@ markers = [
     "lint: Static analysis and documentation checks (ruff, pylint, mypy, docs)",
     "hypothesis: Property-based tests using Hypothesis",
 ]
+
+[tool.mypy]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["cloudpickle", "cloudpickle.*", "loky", "loky.*"]
+ignore_missing_imports = true

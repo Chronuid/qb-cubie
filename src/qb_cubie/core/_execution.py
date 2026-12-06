@@ -23,7 +23,7 @@ class CaptureTarget:
         target = resolve_target(self.target)
         try:
             value = target(*args, **kwargs)
-        except Exception as error:  # noqa: BLE001 -- an explicitly requested target observation
+        except Exception as error:  # An explicitly requested target observation
             return CapturedResult(exception=error)
         return CapturedResult(value=value)
 

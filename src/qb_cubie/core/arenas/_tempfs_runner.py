@@ -20,7 +20,7 @@ def _prepare_transport(stream):
     import_paths, authkey = pickle.load(stream)
     sys.path[:] = import_paths
     multiprocessing.current_process().authkey = authkey
-    import cloudpickle  # type: ignore[import-untyped]
+    import cloudpickle
 
     sys.path.insert(0, str(Path.cwd()))
     return cloudpickle
@@ -30,14 +30,14 @@ def _call_target(stream, transport):
     try:
         target, args, kwargs = transport.load(stream)
         return True, target(*args, **kwargs), None
-    except BaseException as error:  # noqa: BLE001 -- transport all target exceptions across the process boundary
+    except BaseException as error:  # Transport all target exceptions across the process boundary
         return False, error, traceback.format_exc()
 
 
 def _serialize_result(result, transport) -> bytes:
     try:
         return transport.dumps(result)
-    except Exception as error:  # noqa: BLE001 -- user-defined reducers may raise arbitrary exceptions
+    except Exception as error:  # User-defined reducers may raise arbitrary exceptions
         return transport.dumps((
             False,
             RuntimeError(f"TempFS could not serialize the target result or exception: {error}"),

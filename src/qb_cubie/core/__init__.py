@@ -25,6 +25,7 @@ from .rbt import HeadlessReviewer, HumanReviewer, RBT
 from .linters.mypy import MyPy
 from .linters.pylint import Pylint
 from .linters.ruff import Ruff
+from .linters.waivers import LintWaiver, STALE_WAIVER_RULE_ID
 from .linters.rules import (
     NoCrossProductRule,
     NoInlineSuppressionRule,
@@ -77,6 +78,8 @@ __all__ = [
     "Pylint",
     "MyPy",
     "Ruff",
+    "LintWaiver",
+    "STALE_WAIVER_RULE_ID",
     "NoInlineSuppressionRule",
     "NoCrossProductRule",
     "NoLonelyNegationRule",

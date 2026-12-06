@@ -40,6 +40,7 @@ from .core.rbt import HeadlessReviewer, HumanReviewer, RBT
 from .core.linters.mypy import MyPy
 from .core.linters.pylint import Pylint
 from .core.linters.ruff import Ruff
+from .core.linters.waivers import LintWaiver, STALE_WAIVER_RULE_ID
 from .core.linters.rules import (
     NoCrossProductRule,
     NoInlineSuppressionRule,
@@ -88,6 +89,8 @@ __all__ = [
     "Pylint",
     "MyPy",
     "Ruff",
+    "LintWaiver",
+    "STALE_WAIVER_RULE_ID",
     "NoInlineSuppressionRule",
     "NoCrossProductRule",
     "NoLonelyNegationRule",

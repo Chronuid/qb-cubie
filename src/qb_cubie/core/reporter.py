@@ -394,7 +394,7 @@ class JsonReporter:
     def _description(value) -> str:
         try:
             return repr(value)[:2000]
-        except Exception:  # noqa: BLE001 -- diagnostics must tolerate a broken user __repr__
+        except Exception:  # Diagnostics must tolerate a broken user __repr__
             return "<description unavailable>"
 
     @classmethod

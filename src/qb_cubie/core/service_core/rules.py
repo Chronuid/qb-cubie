@@ -17,7 +17,13 @@ from .reporting import ServiceReport
 from .workspace import FileSource, find_project_root, load_sources, normalize_excludes
 
 T = TypeVar("T")
-_UNSET_REPORTER: Final[object] = object()
+
+
+class _UnsetReporterType:
+    """Sentinel type distinguishing omitted reporter arguments from explicit None."""
+
+
+_UNSET_REPORTER: Final[_UnsetReporterType] = _UnsetReporterType()
 
 
 @runtime_checkable
@@ -229,7 +235,7 @@ class FileCheckRunner:
         excludes: Sequence[str] | None = None,
         options: Mapping[str, Any] | None = None,
         service: str = "file_check",
-        reporter: Reporter[ServiceReport] | None | object = _UNSET_REPORTER,
+        reporter: Reporter[ServiceReport] | None | _UnsetReporterType = _UNSET_REPORTER,
     ) -> None:
         """Validate configuration and build the ordered rule registry for multi-file verification."""
         self.service = validate_non_empty_str(service, "service")
@@ -241,13 +247,15 @@ class FileCheckRunner:
         self.rules = self._coerce_runner_rules(rules)
 
     @staticmethod
-    def _resolve_reporter(reporter: Reporter[ServiceReport] | None | object) -> Reporter[ServiceReport] | None:
+    def _resolve_reporter(
+        reporter: Reporter[ServiceReport] | None | _UnsetReporterType,
+    ) -> Reporter[ServiceReport] | None:
         """Return the configured reporter or lazily instantiate the default PytestReporter."""
-        if reporter is _UNSET_REPORTER:
+        if isinstance(reporter, _UnsetReporterType):
             from ..reporter import PytestReporter
 
             return PytestReporter()
-        return reporter  # type: ignore[return-value]
+        return reporter
 
     @staticmethod
     def _coerce_runner_rules(rules: Sequence[Any]) -> tuple[WorkspaceCheckRuleProtocol | FileCheckProtocol, ...]:

@@ -7,12 +7,12 @@ from enum import Enum, auto
 from functools import partial
 from typing import Any, Callable, Iterable, List, Never, TypedDict
 
-import cloudpickle  # type: ignore[import-untyped]
+import cloudpickle
 
 from .protocols import Mapper, Multiprocessor
 
 try:
-    from loky import get_reusable_executor  # type: ignore[import-untyped]
+    from loky import get_reusable_executor
 
     LOKY_AVAILABLE = True
 except ImportError:
@@ -30,11 +30,11 @@ class _TaskFailure(Exception):
         error = self.args[0]
         try:
             payload = cloudpickle.dumps(error)
-        except Exception:  # noqa: BLE001 -- arbitrary exception reducers must not cause infrastructure replay
+        except Exception:  # Arbitrary exception reducers must not cause infrastructure replay
             payload = None
         try:
             message = str(error)
-        except Exception:  # noqa: BLE001 -- a broken __str__ must not hide task origin
+        except Exception:  # A broken __str__ must not hide task origin
             message = "<exception message unavailable>"
         return _restore_task_failure, (payload, type(error).__qualname__, message)
 
@@ -46,7 +46,7 @@ def _restore_task_failure(payload, error_type, message):
         error = cloudpickle.loads(payload)
         if not isinstance(error, Exception):
             raise TypeError("exception reconstruction did not return an Exception")
-    except Exception:  # noqa: BLE001 -- a broken constructor must not turn a task error into pool loss
+    except Exception:  # A broken constructor must not turn a task error into pool loss
         error = RuntimeError(f"Task raised {error_type}: {message}. The original exception could not be transported.")
     return _TaskFailure(error)
 
@@ -421,7 +421,7 @@ class MultiprocessRunner:
         """Collect results and close the mapper on success or failure."""
         try:
             results = self._collect(mapper)
-        except BaseException as error:  # noqa: BLE001 -- all mapping failures must pass through cleanup
+        except BaseException as error:  # All mapping failures must pass through cleanup
             failure = error
         else:
             context.__exit__(None, None, None)
@@ -462,7 +462,7 @@ class MultiprocessRunner:
         """Close the mapper while preserving the primary exception."""
         try:
             context.__exit__(type(error), error, error.__traceback__)
-        except BaseException as cleanup_error:  # noqa: BLE001 -- preserve the primary error even during cancellation
+        except BaseException as cleanup_error:  # Preserve the primary error even during cancellation
             error.add_note(f"Multiprocessor cleanup also failed: {cleanup_error!r}")
             raise error
 

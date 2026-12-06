@@ -9,7 +9,7 @@ import warnings
 from pathlib import Path
 from typing import Any
 
-import cloudpickle  # type: ignore[import-untyped]
+import cloudpickle
 
 from ..protocols import WorldState
 from .hydration import hydrate_workspace

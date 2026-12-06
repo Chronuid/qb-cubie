@@ -152,7 +152,7 @@ class CloudpickleCodec:
     @staticmethod
     def load(path: str) -> Any:
         """Reads and decodes the execution result from the specified path."""
-        import cloudpickle  # type: ignore[import-untyped]
+        import cloudpickle
 
         with open(path, "rb") as f:
             return cloudpickle.load(f)

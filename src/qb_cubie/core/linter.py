@@ -1,6 +1,7 @@
 from __future__ import annotations
 from collections.abc import Sequence
 import dataclasses
+import importlib
 import importlib.util
 import os
 from pathlib import Path
@@ -10,6 +11,10 @@ from typing import TYPE_CHECKING, Any, Final, List, Optional, Protocol, Union, r
 
 from .service_core.guards import validate_non_empty_str, validate_str_sequence
 from .service_core.workspace import crawl_files, normalize_excludes
+
+if TYPE_CHECKING:
+    from .linters.waivers import LintWaiver as LintWaiver
+    from .linters.waivers import STALE_WAIVER_RULE_ID as STALE_WAIVER_RULE_ID
 
 _CST_AVAILABLE = True
 try:
@@ -224,9 +229,20 @@ class AstLinter:
         *linters: Union[Linter, List[Linter], type],
         excludes: Optional[Sequence[str]] = None,
         keep_default_excludes: bool = True,
+        waivers: Optional[Sequence[LintWaiver]] = None,
+        check_stale_waivers: bool = True,
+        waiver_base_dir: Optional[Union[str, Path]] = None,
     ) -> None:
         self.linters: List[Linter] = _collect_linters(linters)
         self._keep_default_excludes = _validate_bool(keep_default_excludes, "keep_default_excludes")
+        self._check_stale_waivers = _validate_bool(check_stale_waivers, "check_stale_waivers")
+        waivers_mod = _waivers_module() if (waivers is not None or waiver_base_dir is not None) else None
+        self._waiver_base_dir: Optional[Path] = (
+            waivers_mod.validate_waiver_base_dir(waiver_base_dir) if waivers_mod is not None else None
+        )
+        self._waivers: tuple[LintWaiver, ...] = (
+            waivers_mod.validate_waivers(waivers, self._waiver_base_dir) if waivers_mod is not None else ()
+        )
         validated = list(validate_str_sequence(excludes, "excludes", allow_none=True))
         if validated:
             self.register_excludes(validated)
@@ -250,7 +266,15 @@ class AstLinter:
         all_diagnostics: List[LinterDiagnostic] = []
         for linter in self.linters:
             all_diagnostics.extend(linter.check(resolved_target))
-        return all_diagnostics
+        if not self._waivers:
+            return all_diagnostics
+        return _waivers_module().apply_waivers(
+            all_diagnostics,
+            self._waivers,
+            target=resolved_target,
+            check_stale_waivers=self._check_stale_waivers,
+            waiver_base_dir=self._waiver_base_dir,
+        )
 
     def _propagate_excludes(self) -> None:
         """Injects default exclusions into all linters when keep_default_excludes is enabled."""
@@ -423,3 +447,15 @@ class CstLinter:
             message=error.message,
             severity="fatal",
         )
+
+
+def _waivers_module() -> Any:
+    """Resolve the sibling waivers module lazily to avoid circular linter imports."""
+    return importlib.import_module(".linters.waivers", __package__)
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily expose LintWaiver and STALE_WAIVER_RULE_ID from qb_cubie.core.linters.waivers."""
+    if name in ("LintWaiver", "STALE_WAIVER_RULE_ID"):
+        return getattr(_waivers_module(), name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
