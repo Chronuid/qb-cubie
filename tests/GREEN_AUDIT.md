@@ -98,3 +98,52 @@ In `src/qb_cubie/core/linters/pylint.py` maskiert `_escape_pylint_path_pattern` 
    ```
    Optional kann der bestehende funktionale Test `test_pylint_escapes_default_dot_excludes_for_pyvenv_files` (Z. `348-386`) um eine relative `Path(".")`-Prüfung und `xvenv.py` ergänzt werden, damit eine versehentliche Rückkehr zu `re.escape` künftig nicht nur über die CLI-Assertion, sondern auch funktional sofort rot wird. `test_pylint_options.py:240` bleibt unverändert.
 2. **Option B (Semantische Verifikation des erzeugten `--ignore-paths`-Werts):** In `test_pylint_command_escapes_regex_metacharacters_in_excludes` das erzeugte `--ignore-paths=`-Argument aus `calls[0][3]` extrahieren, Backslash-Freiheit (`"\\" not in arg`) sowie das reale Match-Verhalten über `pylint.config.argument._regexp_paths_csv_transfomer` gegen `.venv/ignored.py`, `/tmp/pkg/.venv/ignored.py`, `/tmp/pkg/xvenv.py`, `/tmp/pkg/pyvenv.py`, `digit.py` prüfen. Noch robuster gegen alternative Backslash-freie Regex-Darstellungen, aber etwas breitere Änderung an der Test-Assertion als Option A.
+
+---
+
+## Abschluss-Sektion (`GREEN_AUDIT` — `2026-12-06`)
+
+**Status: RESOLVED**
+
+### 1. Unabhängige Reproduktion (`AUDIT-REPRO`, `0` Edits vor Urteil)
+- **Ausgangsstand (`PM5`):** `HEAD = c768b6ef` (`fix(lint): remove dead codecs type ignores and escape MyPy/Pylint exclude regexes (E8)`), Arbeitsverzeichnis frei von Klasse-3-Altlasten (unberührte Laufartefakte unter `docs/misc/runs/run_004_gutachten/` blieben unangetastet).
+- **Fehlschlag reproduziert:** `.venv/bin/python -m pytest -v tests/tests_core/tests_linters/test_pylint_options.py -k "escapes"` lieferte exakt `1 failed, 1 passed`:
+  - `FAILED test_pylint_command_escapes_regex_metacharacters_in_excludes` (`--ignore-paths=.*[.]git.*,.*[.]venv.*,.*__pycache__.*` != `r"--ignore-paths=.*\.git.*,.*\.venv.*,.*__pycache__.*"`)
+  - `PASSED test_pylint_escapes_default_dot_excludes_for_pyvenv_files`
+- **Unabhängige Pylint-`PureWindowsPath`-Probe (`pylint.config.argument._regexp_paths_csv_transfomer`):**
+  - `r".*\.venv.*,.*\.git.*"` kompiliert zu `.*\\.venv.*|.*/.venv.*` bzw. `.*\\.git.*|.*/.git.*`:
+    - `.venv/ignored.py` $\to$ `match=False`, `.git/ignored.py` $\to$ `match=False` (relatives `Path(".")` nicht mehr ausgeschlossen!)
+    - `/tmp/pkg/xvenv.py` $\to$ `match=True`, `C:\proj\xvenv.py` $\to$ `match=True`, `/tmp/pkg/xgit.py` $\to$ `match=True` (1-Zeichen-Präfixe still ausgeschlossen — *Vacuous Pass*!).
+  - `".*[.]venv.*,.*[.]git.*"` kompiliert zu `.*[.]venv.*|.*[.]venv.*` bzw. `.*[.]git.*|.*[.]git.*`:
+    - `.venv/ignored.py`, `/tmp/pkg/.venv/ignored.py`, `C:\proj\.venv\ignored.py`, `.git/ignored.py` $\to$ `match=True`
+    - `xvenv.py`, `/tmp/pkg/xvenv.py`, `C:\proj\xvenv.py`, `pyvenv.py`, `/tmp/pkg/pyvenv.py`, `xgit.py`, `/tmp/pkg/xgit.py`, `digit.py` $\to$ `match=False`.
+- **Unabhängige Live-Subprozess-Probe (Verzeichnis ohne Root-`__init__.py`, analog `docs/core/GUIDE_Linter.md:75-90`):**
+  - `[REL . + re.escape ]` $\to$ `diagnosed=['.git/ignored_git.py', '.venv/ignored.py', 'digit.py', 'pyvenv.py', 'xgit.py', 'xvenv.py']` (Ausschluss defekt!)
+  - `[ABS d + re.escape ]` $\to$ `diagnosed=['digit.py', 'pyvenv.py']` (`xgit.py` & `xvenv.py` still ausgeschlossen!)
+  - `[REL . + char-class]` $\to$ `diagnosed=['digit.py', 'pyvenv.py', 'xgit.py', 'xvenv.py']` (korrekt!)
+  - `[ABS d + char-class]` $\to$ `diagnosed=['digit.py', 'pyvenv.py', 'xgit.py', 'xvenv.py']` (korrekt!)
+  - *Zusatzbefund:* Im bestehenden Test `test_pylint_escapes_default_dot_excludes_for_pyvenv_files` verhinderte das dort angelegte Root-`pkg/__init__.py`, dass Pylint überhaupt in `.venv`/`.git` (ohne `__init__.py`) absteigt (selbst mit `keep_default_excludes=False` wurde dort nur `['pyvenv.py']` statt `ignored_venv.py` gelistet). Ohne Root-`__init__.py` prüft `keep_default_excludes=False` tatsächlich `.git/ignored_git.py` und `.venv/ignored_venv.py`, sodass die Ausschlusswirkung echt verifiziert wird.
+
+### 2. Urteil & Minimal-Invasive Umsetzung (`AUDIT-VERDICT = CONFIRMED` $\to$ `AUDIT-FIX`)
+- **Urteil:** **`CONFIRMED`**. `src/qb_cubie/core/linters/pylint.py` erfüllt alle fachlichen Verträge (`M-R7-05`, `GUIDE_Linter.md:67-98`, `test_pylint_options.py:240`). Die eingefrorene Backslash-Assertion `r"--ignore-paths=.*\.git.*,.*\.venv.*,.*__pycache__.*"` in `test_pylint_options.py:342` ist nachweislich mit Pylints `PureWindowsPath`-Parser unvereinbar.
+- **Gewählte Option (Option A + gezielter Nachbar-Regressions-Test):**
+  1. `tests/tests_core/tests_linters/test_pylint_options.py::test_pylint_command_escapes_regex_metacharacters_in_excludes`: Minimal-invasiv auf `"--ignore-paths=.*[.]git.*,.*[.]venv.*,.*__pycache__.*"` + Backslash-Freiheits-Assertion (`assert "\\" not in calls[0][3]`) aktualisiert.
+  2. Bestehende bestandene Tests (`test_pylint_command_builds_sorted_excludes_and_appends_extra_args_before_target` und `test_pylint_escapes_default_dot_excludes_for_pyvenv_files`) blieben unverändert (`0` Edits an bestehenden Passing-Assertions).
+  3. Neuer fokussierter Nachbar-Test `test_pylint_excludes_relative_dot_dirs_and_checks_single_char_prefixes` (Workspace ohne Root-`__init__.py`, `Path(".")` + absoluter Pfad) sichert dauerhaft ab, dass `.venv/ignored.py` und `.git/ignored_git.py` ausgeschlossen sowie `pyvenv.py`, `xvenv.py` und `xgit.py` real geprüft werden.
+
+### 3. Verifikationstabelle
+
+| Prüfung | Kommando | Ergebnis |
+| :--- | :--- | :--- |
+| Betroffene Linter-Options-Tests | `.venv/bin/python -m pytest -q tests/tests_core/tests_linters/test_pylint_options.py tests/tests_core/tests_linters/test_mypy_options.py` | **`83 passed in 4.86s`** (`0 failed`) |
+| Eigen-Dogfooding (`test_lint.py`, Slow + Fast) | `.venv/bin/python -m pytest -q -o addopts= tests/test_lint.py` | **`18 passed in 18.38s`** |
+| Statische Test-Hygiene (`F3` — Ruff) | `.venv/bin/ruff check tests/tests_core/tests_linters/test_pylint_options.py` | **`All checks passed!`** |
+| Statische Test-Hygiene (`F3` — MyPy) | `MYPYPATH=src .venv/bin/mypy --warn-unused-ignores tests/tests_core/tests_linters/test_pylint_options.py` | **`Success: no issues found in 1 source file`** |
+| Vollständige Linter-Suite | `.venv/bin/python -m pytest -q tests/tests_core/tests_linters/` | **`536 passed in 15.73s`** |
+| Doku-Gates (beobachtend) | `.venv/bin/python -m pytest -q tests/test_doc_frame.py tests/test_doc_ensurance.py` | **`2 passed in 23.89s`** |
+
+### 4. Schreibgrenzen- & Übergabe-Nachweis
+- **Geänderte Dateien (Commit-Scope):** Ausschließlich `tests/tests_core/tests_linters/test_pylint_options.py` und `tests/GREEN_AUDIT.md`.
+- **Denylist (`0` Diff):** `src/` (`0`), `docs/` (`0`), `scripts/` (`0`), `README.md` (`0`), `CHANGELOG.md` (`0`), `pyproject.toml` (`0`).
+- **Übergabe (`E5a`):** Übergabe an [`NODE_LIVING_DOCS`](../docs/tgd/NODE_LIVING_DOCS.md). `tests/GREEN_AUDIT.md` verbleibt bis nach grünem `LIVING_DOCS` als Audit-Nachweis an Ort und Stelle und wird erst im nachgelagerten Abschluss-Hygiene-Schritt archiviert.
+

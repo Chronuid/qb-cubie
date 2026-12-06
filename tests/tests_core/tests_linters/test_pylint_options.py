@@ -325,7 +325,7 @@ def test_pylint_command_escapes_regex_metacharacters_in_excludes(
     simulated_pylint_process: Callable[..., list[list[str]]],
     tmp_path: Path,
 ) -> None:
-    """Mutant M-R7-05: Pylint escapes regex metacharacters like dots in DEFAULT_EXCLUDES."""
+    """Mutant M-R7-05: Pylint escapes regex metacharacters without backslashes in DEFAULT_EXCLUDES."""
     target_dir = tmp_path / "pkg"
     target_dir.mkdir()
     calls = simulated_pylint_process(0, "[]")
@@ -339,10 +339,11 @@ def test_pylint_command_escapes_regex_metacharacters_in_excludes(
             "pylint-test-double",
             "-f",
             "json",
-            r"--ignore-paths=.*\.git.*,.*\.venv.*,.*__pycache__.*",
+            "--ignore-paths=.*[.]git.*,.*[.]venv.*,.*__pycache__.*",
             str(target_dir),
         ]
     ]
+    assert "\\" not in calls[0][3]
 
 
 def test_pylint_escapes_default_dot_excludes_for_pyvenv_files(
@@ -384,3 +385,43 @@ def test_pylint_escapes_default_dot_excludes_for_pyvenv_files(
     assert all(diag.rule_id == "W0101" for diag in diagnostics)
     assert "ignored_venv.py" not in diagnosed_files
     assert "ignored_git.py" not in diagnosed_files
+
+
+def test_pylint_excludes_relative_dot_dirs_and_checks_single_char_prefixes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mutant M-R7-05: relative Path('.') excludes .venv/.git while absolute and relative checks lint xvenv.py."""
+    workspace = tmp_path / "workspace"
+    (workspace / ".venv").mkdir(parents=True)
+    (workspace / ".git").mkdir(parents=True)
+    (workspace / ".venv" / "ignored.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (workspace / ".git" / "ignored_git.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (workspace / "pyvenv.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (workspace / "xvenv.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (workspace / "xgit.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+
+    pylint_home = tmp_path / "pylint-cache"
+    pylint_home.mkdir()
+    monkeypatch.setenv("PYLINTHOME", str(pylint_home))
+    monkeypatch.chdir(workspace)
+
+    linter = AstLinter(
+        Pylint(
+            disable=("all",),
+            extra_args=(
+                "--enable=unreachable",
+                "--reports=n",
+                "--score=n",
+                "--persistent=n",
+                "--jobs=1",
+            ),
+        )
+    )
+    for target in (Path("."), workspace):
+        diagnostics = linter.check(target)
+        diagnosed_files = {Path(diag.file_path).name for diag in diagnostics}
+        assert diagnosed_files == {"pyvenv.py", "xvenv.py", "xgit.py"}
+        assert all(diag.rule_id == "W0101" for diag in diagnostics)
+        assert "ignored.py" not in diagnosed_files
+        assert "ignored_git.py" not in diagnosed_files
