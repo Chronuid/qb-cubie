@@ -1,77 +1,36 @@
+"""Example-Based Testing (EBT) orchestrator and execution context."""
+
 import dataclasses
-import uuid
-import time
-import re
-import types
 import functools
-from copy import deepcopy
-from multiprocessing.managers import BaseProxy
-from pathlib import Path
-from typing import Any, Callable, List, Union, Set, get_origin, get_args, Optional
+import re as re
+import time
+import uuid
+from typing import Any, Callable as Callable, List, Optional, Set
+
+from . import _ebt_evaluation, _ebt_validation
+from ._ebt_snapshot import (
+    _ProcessResourceReference as _ProcessResourceReference,
+    _Snapshot as _Snapshot,
+    snapshot as _snapshot,
+)
+from ._execution import CaptureTarget, CapturedResult
 from .arenas.hydration import normalize_fs
-from .multiprocessors import PickleProcessor, LokyProcessor, MultiprocessManager
-from .multiprocessors import _validate_max_workers
-from .reporter import PytestReporter
-from ._execution import CaptureTarget, CapturedResult, RemoteException, exception_details, qualified_name
-from ._files import same_contents
+from .multiprocessors import LokyProcessor, MultiprocessManager, PickleProcessor, _validate_max_workers
 from .protocols import (
-    Arena, EvaluationTrace, ExceptionExpectation, Multiprocessor, Quantor, Reporter,
+    Arena, EvaluationTrace, Multiprocessor, Quantor, Reporter,
     RunTrace, StateInput, TagMetadata, UNSPECIFIED, WorldState,
     evaluate_step_logic, validate_bool_expect, validate_tags,
 )
-
-
-@dataclasses.dataclass(frozen=True)
-class _ProcessResourceReference:
-    """Historical identity of a process resource, without a live connection."""
-
-    resource_type: str
-    resource_id: str
-
-
-def _snapshot(value: Any) -> Any:
-    """Deep-copy data without dereferencing process manager resources."""
-    return _Snapshot().copy(value)
-
-
-class _Snapshot:
-    def __init__(self):
-        self.memo: dict[int, Any] = {}
-        self.visited: set[int] = set()
-
-    def copy(self, value: Any) -> Any:
-        self._collect(value)
-        return deepcopy(value, self.memo)
-
-    def _collect(self, item: Any) -> None:
-        if id(item) in self.visited:
-            return
-        self.visited.add(id(item))
-        if isinstance(item, BaseProxy):
-            token = getattr(item, "_token")
-            self.memo[id(item)] = _ProcessResourceReference(token.typeid, token.id)
-        else:
-            for child in self._children(item):
-                self._collect(child)
-
-    @staticmethod
-    def _children(item: Any):
-        if isinstance(item, dict):
-            for key, value in item.items():
-                yield key
-                yield value
-        elif isinstance(item, (list, tuple, set, frozenset)):
-            yield from item
-        elif dataclasses.is_dataclass(item) and not isinstance(item, type):
-            yield from (getattr(item, field.name) for field in dataclasses.fields(item))
-        elif not isinstance(item, (type, types.FunctionType, types.MethodType)) and hasattr(item, "__dict__"):
-            yield vars(item)
+from .reporter import PytestReporter
 
 
 # ========== EXAMPLE-BASED-TESTING =====================================================================================
 
+
 @dataclasses.dataclass(frozen=True)
 class EBTContext:
+    """Immutable execution context passed into singleprocess and multiprocess workers."""
+
     target: Any
     arena: Optional[Arena]
     post_states: List[WorldState]
@@ -113,7 +72,6 @@ class EBT:
         self._traces: List[EvaluationTrace] = []
         self.run_trace: RunTrace | None = None
 
-
     # ---------- SERVICES ----------------------------------------------------------------------------------------------
 
     def run(self) -> RunTrace | None:
@@ -125,7 +83,6 @@ class EBT:
         self._run_duration = time.perf_counter() - started
         self._report()
         return self.run_trace
-
 
     @property
     def pre(self) -> list[WorldState]:
@@ -348,10 +305,10 @@ class EBT:
 
     @staticmethod
     def _execute_step(
-            pre_state: WorldState,
-            target: Any,
-            active_arena: Optional[Arena],
-            *, capture_exceptions: bool = False
+        pre_state: WorldState,
+        target: Any,
+        active_arena: Optional[Arena],
+        *, capture_exceptions: bool = False,
     ) -> WorldState:
         """Execute one target call and normalize its observed outcome."""
         __tracebackhide__ = True
@@ -362,14 +319,6 @@ class EBT:
         if capture_exceptions:
             EBT._apply_captured(outcome, result)
         return outcome
-
-    @staticmethod
-    def _normalize_kwargs(kwargs: Any) -> dict:
-        if kwargs is None:
-            return {}
-        if not isinstance(kwargs, dict):
-            raise TypeError(f"STATE-GUARD: Expected a dict for 'kwargs', but received {type(kwargs).__name__}.")
-        return kwargs
 
     @staticmethod
     def _invoke_target(
@@ -391,368 +340,30 @@ class EBT:
 
     @staticmethod
     def _evaluate_step(
-        pre_idx: int,
-        t_step_start: float,
-        pre_state: WorldState,
-        post_state: WorldState,
-        outcome: WorldState,
-        ctx: EBTContext,
+        pre_idx: int, t_step_start: float, pre_state: WorldState,
+        post_state: WorldState, outcome: WorldState, ctx: EBTContext,
     ) -> EvaluationTrace:
         """Evaluates the outcome against the expected post-state and returns the trace."""
         __tracebackhide__ = True
-        diffs = EBT._calculate_diffs(post_state, outcome, ctx)
-        return EvaluationTrace(
-            step_id=f"{ctx.run_id}_{pre_idx}",
-            target=getattr(ctx.target, "__name__", str(ctx.target)),
-            pre=pre_state,
-            post=post_state,
-            outcome=outcome,
-            evaluation=not bool(diffs),
-            diffs=diffs or None,
-            duration=time.perf_counter() - t_step_start,
+        return _ebt_evaluation.evaluate_step(
+            pre_idx=pre_idx, t_step_start=t_step_start, pre_state=pre_state,
+            post_state=post_state, outcome=outcome, target=ctx.target,
+            run_id=ctx.run_id, fs_ignores=ctx.fs_ignores, arena_ignores=ctx.arena_ignores,
         )
 
     @staticmethod
-    def _calculate_diffs(post: WorldState, outcome: WorldState, ctx: EBTContext) -> dict:
+    def _calculate_diffs(post: WorldState, outcome: WorldState, ctx: EBTContext) -> dict[str, Any]:
         """Aggregate exception, return, arena and filesystem differences."""
         __tracebackhide__ = True
-        diffs: dict[str, Any] = {}
-        EBT._append_diff(diffs, "raises", EBT._exception_diff(post, outcome))
-        if post.returns is not UNSPECIFIED:
-            EBT._append_diff(diffs, "returns", EBT._return_diff(post, outcome))
-        if post.arena:
-            EBT._append_diff(diffs, "arena", EBT._evaluate_arena(post.arena, outcome.arena, ctx.arena_ignores))
-        if post.fs:
-            EBT._append_diff(diffs, "fs", EBT._filesystem_diff(post, outcome, ctx))
-        return diffs
-
-    @staticmethod
-    def _exception_diff(post: WorldState, outcome: WorldState) -> dict | None:
-        if post.raises is not None:
-            return EBT._expected_exception_diff(post.raises, outcome.exception)
-        if outcome.exception is not None:
-            return {"expected": None, "actual": exception_details(outcome.exception)}
-        return None
-
-    @staticmethod
-    def _expected_exception_diff(expected: ExceptionExpectation, error: Exception | None) -> dict | None:
-        matches = (
-            qualified_name(expected.exception_type) in error.type_mro
-            if isinstance(error, RemoteException) else isinstance(error, expected.exception_type)
+        return _ebt_evaluation.calculate_diffs(
+            post, outcome, fs_ignores=ctx.fs_ignores, arena_ignores=ctx.arena_ignores
         )
-        if matches and (expected.match is None or re.search(expected.match, str(error)) is not None):
-            return None
-        return {
-            "expected": {"type": qualified_name(expected.exception_type), "match": expected.match},
-            "actual": exception_details(error),
-        }
-
-    @staticmethod
-    def _return_diff(post: WorldState, outcome: WorldState) -> dict | None:
-        if outcome.exception is not None:
-            return {"expected": str(post.returns), "error": "Target raised instead of returning."}
-        return EBT._evaluate_func(post, outcome)
-
-    @staticmethod
-    def _filesystem_diff(post: WorldState, outcome: WorldState, ctx: EBTContext) -> dict | None:
-        if not isinstance(post.fs, dict):
-            raise TypeError("STATE-GUARD: post_state.fs must be a dict.")
-        return EBT._evaluate_fs(post.fs, outcome.fs, ctx.fs_ignores)
-
-    @staticmethod
-    def _append_diff(diffs: dict, key: str, val: Any) -> None:
-        """Validates the data type and appends identified diffs to the target dictionary."""
-        __tracebackhide__ = True
-        if val is not None:
-            if not isinstance(val, dict):
-                raise TypeError(f"STATE-GUARD: {key} evaluation must return a dict.")
-            diffs[key] = val
-
-    @staticmethod
-    def _evaluate_arena(expected_arena: Any, outcome_arena: Optional[str], arena_ignores: Set[str]) -> Optional[dict]:
-        """Compare the expected and observed arena topology."""
-        __tracebackhide__ = True
-        if not isinstance(expected_arena, str) and not hasattr(expected_arena, "env_path"):
-            return None if outcome_arena is None else {"error": "Unexpected arena present in outcome."}
-        if not outcome_arena:
-            return {"error": "Outcome arena is completely missing."}
-        host = Path(expected_arena) if isinstance(expected_arena, str) else Path(str(expected_arena.env_path))
-        actual = Path(outcome_arena)
-        if not actual.exists() or not host.exists():
-            return {"error": f"Missing paths. Arena: {actual.exists()}, Host: {host.exists()}"}
-        return EBT._arena_diff(host, actual, arena_ignores)
-
-    @staticmethod
-    def _arena_diff(host: Path, actual: Path, ignores: set[str]) -> dict | None:
-        return EBT._generate_diff(
-            EBT._collect_topology(host, ignores, is_arena=True),
-            EBT._collect_topology(actual, ignores, is_arena=True),
-        )
-
-    @staticmethod
-    def _evaluate_fs(expected_fs: dict, outcome_fs: Optional[str], fs_ignores: Set[str]) -> Optional[dict]:
-        """Compare each declared filesystem scope or callable predicate."""
-        __tracebackhide__ = True
-        if not outcome_fs:
-            return {"error": "Outcome FS is missing."}
-        diffs = {}
-        for relative, expected in expected_fs.items():
-            actual = Path(outcome_fs) / relative
-            diff = EBT._filesystem_entry(actual, expected, fs_ignores)
-            if diff:
-                diffs[relative] = diff
-        return diffs or None
-
-    @staticmethod
-    def _filesystem_entry(actual: Path, expected: Any, ignores: set[str]) -> dict | None:
-        if not callable(expected):
-            return EBT._compare_paths(actual, Path(expected), ignores)
-        try:
-            return None if expected(actual) else {"error": "Callable eval failed."}
-        except Exception as error:
-            return {"error": f"Callable raised Exception: {error}"}
-
-    @staticmethod
-    def _compare_paths(arena_path: Path, host_path: Path, fs_ignores: Set[str]) -> Optional[dict]:
-        """Compares individual files or delegates recursive deep scans to the diff generator."""
-        __tracebackhide__ = True
-        if not arena_path.exists() or not host_path.exists():
-            return {"error": f"Path not found. Arena: {arena_path.exists()}, Host: {host_path.exists()}"}
-        if host_path.is_dir() and arena_path.is_dir():
-            return EBT._generate_diff(
-                EBT._collect_topology(host_path, fs_ignores), EBT._collect_topology(arena_path, fs_ignores)
-            )
-        if host_path.is_file() and arena_path.is_file():
-            # Diff entries are relative to the compared object. A single file
-            # denotes itself, independently of its host reference's basename.
-            if not same_contents(arena_path, host_path):
-                return {"modified": ["."]}
-            return None
-        return {"error": "Topology mismatch (file vs dir)."}
-
-    @staticmethod
-    def _evaluate_func(post_state: WorldState, outcome: WorldState) -> Optional[dict]:
-        """Evaluates functional return values dynamically."""
-        __tracebackhide__ = True
-        if EBT._compare(post_state.returns, outcome.returns):
-            return None
-        return {"expected": str(post_state.returns), "actual": outcome.returns}
-
-    @staticmethod
-    def _compare(exp: Any, act: Any) -> bool:
-        """Route patterns to their matching strategy."""
-        if exp is Any:
-            return True
-        if EBT._is_union(exp):
-            return EBT._cmp_union(exp, act)
-        if isinstance(exp, type):
-            return isinstance(act, exp)
-        if isinstance(exp, re.Pattern):
-            return EBT._cmp_regex(exp, act)
-        return EBT._compare_value(exp, act)
-
-    @staticmethod
-    def _compare_value(exp: Any, act: Any) -> bool:
-        if callable(exp):
-            return EBT._cmp_call(exp, act)
-        if isinstance(exp, (dict, list, tuple)):
-            return EBT._cmp_nest(exp, act)
-        return exp == act
-
-    # ---------- UTILITIES ---------------------------------------------------------------------------------------------
-
-    # ↓ ========== _arrange() ========== ↓
-
-    @staticmethod
-    def _parse_state_config(
-        raw_value: Any, field: str, default_quantor: Quantor,
-    ) -> tuple[list[WorldState], Quantor]:
-        """Normalize and validate a WorldState, list, None, or quantor wrapper dict."""
-        __tracebackhide__ = True
-        if raw_value is None:
-            states, quantor = [WorldState()], default_quantor
-        elif isinstance(raw_value, WorldState):
-            states, quantor = [raw_value], default_quantor
-        elif isinstance(raw_value, dict):
-            states, quantor = EBT._parse_quantor_wrapper(raw_value, field)
-        else:
-            EBT._validate_states(raw_value, field)
-            states, quantor = raw_value, default_quantor
-        EBT._validate_state_expects(states, field, quantor)
-        return states, quantor
-
-    @staticmethod
-    def _validate_state_expects(states: list[WorldState], field: str, quantor: Quantor) -> None:
-        """Enforce bool expect flags and reject expect=False in pre or under post='exists'."""
-        __tracebackhide__ = True
-        for index, state in enumerate(states):
-            state.validate_expect()
-            if not state.expect and (field == "pre" or quantor == "exists"):
-                context = "in pre" if field == "pre" else "under post_quantor='exists'"
-                raise ValueError(
-                    f"STATE-GUARD: {field}[{index}].expect=False is forbidden {context}; "
-                    "use WorldState(expect=True) or post={'quantor': 'all', 'states': [...]}."
-                )
-
-    @staticmethod
-    def _parse_quantor_wrapper(wrapper: dict[str, Any], field: str) -> tuple[list[WorldState], Quantor]:
-        """Validate a quantor wrapper dict and normalize its declared states."""
-        __tracebackhide__ = True
-        EBT._validate_wrapper_keys(wrapper, field)
-        quantor = EBT._validate_quantor(wrapper["quantor"], field)
-        states = wrapper["states"]
-        if isinstance(states, WorldState):
-            return [states], quantor
-        EBT._validate_states(states, f"{field}['states']", allow_none=False)
-        return states, quantor
-
-    @staticmethod
-    def _validate_wrapper_keys(wrapper: dict[str, Any], field: str) -> None:
-        """Validate required and allowed keys on a quantor wrapper dictionary."""
-        __tracebackhide__ = True
-        if not wrapper:
-            raise TypeError(
-                f"STATE-GUARD: {field} dict must define 'quantor' and 'states', "
-                "or pass a WorldState, a list of WorldStates or None."
-            )
-        EBT._check_wrapper_key_bounds(wrapper, field)
-
-    @staticmethod
-    def _check_wrapper_key_bounds(wrapper: dict[str, Any], field: str) -> None:
-        """Reject unexpected or missing keys on a non-empty quantor wrapper dictionary."""
-        __tracebackhide__ = True
-        extra = set(wrapper) - {"quantor", "states"}
-        if extra:
-            raise ValueError(
-                f"STATE-GUARD: {field} wrapper has unexpected keys: {', '.join(sorted(map(str, extra)))}."
-            )
-        missing = [key for key in ("quantor", "states") if key not in wrapper]
-        if missing:
-            raise ValueError(f"STATE-GUARD: {field} wrapper is missing required key(s): {', '.join(missing)}.")
-
-    @staticmethod
-    def _validate_quantor(quantor: Any, field: str) -> Quantor:
-        """Validate an explicit quantor string ('all' or 'exists')."""
-        __tracebackhide__ = True
-        if not isinstance(quantor, str):
-            raise TypeError(
-                f"STATE-GUARD: {field}['quantor'] must be a str ('all' or 'exists'); received {type(quantor).__name__}."
-            )
-        if quantor == "all":
-            return "all"
-        if quantor == "exists":
-            return "exists"
-        raise ValueError(f"STATE-GUARD: {field}['quantor'] must be 'all' or 'exists'; received {quantor!r}.")
-
-    @staticmethod
-    def _validate_states(states: Any, field: str, *, allow_none: bool = True) -> None:
-        """Validate that a normalized state container is a nonempty list of WorldStates."""
-        __tracebackhide__ = True
-        if not isinstance(states, list):
-            expected = (
-                "a WorldState, a list of WorldStates or None" if allow_none
-                else "a WorldState or a list of WorldStates"
-            )
-            raise TypeError(f"STATE-GUARD: {field} must be {expected}; received {type(states).__name__}.")
-        if not states:
-            raise ValueError(f"STATE-GUARD: {field} must not be an empty list.")
-        for index, state in enumerate(states):
-            if not isinstance(state, WorldState):
-                raise TypeError(f"STATE-GUARD: {field}[{index}] must be a WorldState; received {type(state).__name__}.")
 
     @staticmethod
     def _normalize_fs(fs_raw: Any, field: str = "fs") -> dict:
         """Normalize filesystem shorthand while rejecting ambiguous basenames."""
         __tracebackhide__ = True
         return normalize_fs(fs_raw, field)
-
-    @staticmethod
-    def _normalize_args(args_raw: Any) -> tuple:
-        """Normalizes the arguments into a tuple and prevents accidental string unpacking."""
-        __tracebackhide__ = True
-        if args_raw is None:
-            return ()
-        if isinstance(args_raw, (list, tuple)):
-            return tuple(args_raw)
-        return (args_raw,)
-
-    # ↓ ========== _validate() ========== ↓
-
-    @staticmethod
-    def _is_union(exp: Any) -> bool:
-        """Checks if the expected value is a union type."""
-        origin = get_origin(exp)
-        return origin is Union or type(exp) is getattr(types, "UnionType", type(None))
-
-    @staticmethod
-    def _cmp_union(exp: Any, act: Any) -> bool:
-        """Evaluates union types against the actual value."""
-        return any(EBT._compare(arg, act) for arg in get_args(exp))
-
-    @staticmethod
-    def _cmp_regex(exp: re.Pattern, act: Any) -> bool:
-        """Evaluates a regular expression against the actual value."""
-        return False if act is None else bool(exp.match(str(act)))
-
-    @staticmethod
-    def _cmp_call(exp: Callable, act: Any) -> bool:
-        """Safely evaluates a callable predicate without triggering broad exception warnings."""
-        try:
-            return bool(exp(act))
-        except (TypeError, ValueError, AttributeError, KeyError, IndexError):
-            return False
-
-    @staticmethod
-    def _cmp_nest(exp: Any, act: Any) -> bool:
-        """Recursively evaluates nested data structures."""
-        if isinstance(exp, dict) and isinstance(act, dict):
-            if exp.keys() != act.keys():
-                return False
-            return all(EBT._compare(exp[k], act[k]) for k in exp)
-        if isinstance(exp, (list, tuple)) and isinstance(act, (list, tuple)):
-            if len(exp) != len(act):
-                return False
-            return all(EBT._compare(e, a) for e, a in zip(exp, act))
-        return False
-
-    @staticmethod
-    def _generate_diff(expected: dict[Path, Path], actual: dict[Path, Path]) -> Optional[dict]:
-        """Describe missing, unexpected and modified paths."""
-        __tracebackhide__ = True
-        exp_keys, act_keys = set(expected), set(actual)
-        diff = {
-            "missing": [path.as_posix() for path in sorted(exp_keys - act_keys)],
-            "unexpected": [path.as_posix() for path in sorted(act_keys - exp_keys)],
-            "modified": EBT._modified_paths(expected, actual),
-        }
-        return {key: value for key, value in diff.items() if value} or None
-
-    @staticmethod
-    def _modified_paths(expected: dict[Path, Path], actual: dict[Path, Path]) -> list[str]:
-        modified = []
-        for path in sorted(expected.keys() & actual.keys()):
-            exp, act = expected[path], actual[path]
-            if exp.is_dir() != act.is_dir() or (exp.is_file() and not same_contents(act, exp)):
-                modified.append(path.as_posix())
-        return modified
-
-    @staticmethod
-    def _collect_topology(base_dir: Path, ignores: Set[str], is_arena: bool = False) -> dict[Path, Path]:
-        """Collect regular files and directories, including empty ones, within scope."""
-        __tracebackhide__ = True
-        files = {}
-        for item in base_dir.rglob("*"):
-            if not (item.is_file() or item.is_dir()):
-                continue
-            rel_path = item.relative_to(base_dir)
-            if any(p in ignores for p in rel_path.parts):
-                continue
-            if is_arena and (item.suffix == ".pyc" or any(p.endswith(".dist-info") for p in rel_path.parts)):
-                continue
-            files[rel_path] = item
-        return files
-
-    # ↓ ========== _report() ========== ↓
 
     @staticmethod
     def _evaluate_step_logic(traces: List[EvaluationTrace], post_quantor: Quantor = "exists") -> bool:
@@ -767,3 +378,26 @@ class EBT:
         for t in self._traces:
             steps.setdefault(t.step_id, []).append(t)
         return steps
+
+    # ---------- COMPATIBILITY DELEGATES -------------------------------------------------------------------------------
+
+    _parse_state_config = staticmethod(_ebt_validation.parse_state_config)
+    _validate_state_expects = staticmethod(_ebt_validation.validate_state_expects)
+    _parse_quantor_wrapper = staticmethod(_ebt_validation.parse_quantor_wrapper)
+    _validate_wrapper_keys = staticmethod(_ebt_validation.validate_wrapper_keys)
+    _validate_quantor = staticmethod(_ebt_validation.validate_quantor)
+    _validate_states = staticmethod(_ebt_validation.validate_states)
+    _normalize_args = staticmethod(_ebt_validation.normalize_args)
+    _normalize_kwargs = staticmethod(_ebt_validation.normalize_kwargs)
+
+    _append_diff = staticmethod(_ebt_evaluation.append_diff)
+    _exception_diff = staticmethod(_ebt_evaluation.exception_diff)
+    _expected_exception_diff = staticmethod(_ebt_evaluation.expected_exception_diff)
+    _return_diff = staticmethod(_ebt_evaluation.return_diff)
+    _evaluate_arena = staticmethod(_ebt_evaluation.evaluate_arena)
+    _evaluate_fs = staticmethod(_ebt_evaluation.evaluate_fs)
+    _compare_paths = staticmethod(_ebt_evaluation.compare_paths)
+    _evaluate_func = staticmethod(_ebt_evaluation.evaluate_func)
+    _compare = staticmethod(_ebt_evaluation.compare)
+    _generate_diff = staticmethod(_ebt_evaluation.generate_diff)
+    _collect_topology = staticmethod(_ebt_evaluation.collect_topology)
