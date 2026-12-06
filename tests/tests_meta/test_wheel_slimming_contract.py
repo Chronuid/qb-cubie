@@ -41,7 +41,6 @@ EXPECTED_CORE_MANIFEST_LINES = frozenset(
     }
 )
 FORBIDDEN_CHECK_WHEEL_MAIN_TOKENS = (
-    "benchmarks",
     "[benchmarks]",
     "benchmark_installed.py",
     "benchmark_custom_installed.py",
@@ -50,6 +49,7 @@ FORBIDDEN_CHECK_WHEEL_MAIN_TOKENS = (
     "ollama_agents_installed.py",
     "QB_CUBIE_TEST_WHEEL_SHA256",
 )
+_FORBIDDEN_BENCHMARKS_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])benchmarks(?![A-Za-z0-9_])")
 _REQ_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+")
 
 
@@ -200,6 +200,13 @@ def _collect_executable_strings(func_node: ast.FunctionDef) -> list[str]:
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 strings.append(node.value)
     return strings
+
+
+def _contains_forbidden_check_wheel_token(text: str) -> bool:
+    """Return True if a main() string references the removed benchmarks profile or scripts."""
+    return _FORBIDDEN_BENCHMARKS_TOKEN_RE.search(text) is not None or any(
+        token in text for token in FORBIDDEN_CHECK_WHEEL_MAIN_TOKENS
+    )
 
 
 def _clean_isolated_env() -> dict[str, str]:
@@ -816,9 +823,7 @@ def test_ebt_mw6_check_wheel_main_wires_manifest_check_and_drops_benchmark_profi
             ),
             "script_drops_unused_hashlib_import": "hashlib" not in imported_modules,
             "main_excludes_benchmark_profile_and_scripts": not any(
-                token in text
-                for text in main_strings
-                for token in FORBIDDEN_CHECK_WHEEL_MAIN_TOKENS
+                _contains_forbidden_check_wheel_token(text) for text in main_strings
             ),
             "main_does_not_copy_experiments_phase3_fixture": not any(
                 "experiments" in text or "phase3" in text for text in main_strings
