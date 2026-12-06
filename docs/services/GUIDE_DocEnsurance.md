@@ -35,7 +35,7 @@ Dokumentationen veralten oft genau dann, wenn sich Signaturen, Rückgabewerte od
 
 ## 1. Schnelleinstieg (Minimal-Setup in der Test-Suite)
 
-In der Praxis reicht ein einziger Aufruf in der Test-Suite (wie in `tests/test_doc_ensurance.py`), um das gesamte Projekt abzusichern. Da `DocEnsurance` standardmäßig das Projekt-Root ab `pyproject.toml` scannt und den `PytestReporter` nutzt, werden neben `pattern` und `rules=CUBIE_DOC_RULES` nur noch Verzeichnisse oder Arbeitsdokumente in `excludes` angegeben, die nicht dem Doku-Standard unterliegen:
+In der Praxis reicht ein einziger Aufruf in der Test-Suite (wie in `tests/test_doc_ensurance.py`), um das gesamte Projekt abzusichern. `DocEnsurance` ist auch direkt über `from qb_cubie import DocEnsurance` importierbar (lazy via PEP-562 `__getattr__`, sodass ein reines `import qb_cubie` keine Service-Module unter `qb_cubie.core.services` lädt); Muster und Regel-Presets wie `CUBIE_DOC_STYLE` und `CUBIE_DOC_RULES` kommen aus `qb_cubie.core.services`. Da `DocEnsurance` standardmäßig das Projekt-Root ab `pyproject.toml` scannt und den `PytestReporter` nutzt, werden neben `pattern` und `rules=CUBIE_DOC_RULES` nur noch Verzeichnisse oder Arbeitsdokumente in `excludes` angegeben, die nicht dem Doku-Standard unterliegen:
 
 ```python
 import pytest
@@ -131,10 +131,10 @@ python -m qb_cubie.core.services.doc_ensurance check docs/services/GUIDE_DocEnsu
 * **Programmatische Auswertung über `DocReport` (`reporter=None`):**
   Für eigene Analysen oder gezielte EBT-Tests lässt sich der Reporter deaktivieren, um den zurückgegebenen `DocReport` (`target`, `passed`, `sessions`, `diagnostics`, `service == "doc_ensurance"`) direkt zu inspizieren.
 
-Das folgende Beispiel prüft einen mehrzeiligen In-Memory-Markdown-String mit einem verkürzten TTL-Timeout von `2.0` Sekunden und wertet den `DocReport` direkt ohne Reporter-Assertion aus:
+Das folgende Beispiel importiert `DocEnsurance` direkt vom Paket-Top-Level, prüft einen mehrzeiligen In-Memory-Markdown-String mit einem verkürzten TTL-Timeout von `2.0` Sekunden und wertet den `DocReport` direkt ohne Reporter-Assertion aus:
 
 ```python
-from qb_cubie.core.services import DocEnsurance
+from qb_cubie import DocEnsurance
 
 sample_doc = (
     "Eine erklärende Einleitung mit mindestens zwanzig Zeichen.\n\n"

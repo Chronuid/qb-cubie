@@ -26,7 +26,7 @@
 
 ## Konstruktor und Konfiguration
 
-`EBT(target, arena=None, pre=None, post=None, expect=True, custom_id=None, reporter=PytestReporter(), multiprocessing=False, multiprocessors=None, tags=None, *, max_workers=None)` ist das öffentliche Interface.
+`EBT(target, arena=None, pre=None, post=None, expect=True, custom_id=None, reporter=_DEFAULT_REPORTER, multiprocessing=False, multiprocessors=None, tags=None, *, max_workers=None)` ist das öffentliche Interface (`_DEFAULT_REPORTER: Final[PytestReporter] = PytestReporter()` als Modul-Singleton, symmetrisch zu `rbt.py`).
 
 `target` muss ohne Arena oder mit `TempFS` ein Callable sein; zusätzliche String-Referenzen werden durch den `PyVenv`-Codec aufgelöst. `pre` und `post` akzeptieren einen `WorldState`, nichtleere Listen davon, `None` oder ein Quantor-Wrapper-Dictionary `{"quantor": "all" | "exists", "states": ...}`. `_parse_state_config()` normalisiert `None` zu `[WorldState()]` unter dem jeweiligen Standard-Quantor (`pre_quantor="all"`, `post_quantor="exists"`), entpackt Dict-Wrapper über `_parse_quantor_wrapper()` und prüft über `_validate_states()` sowie `_validate_state_expects()` alle Invarianten: Leere Listen, unbekannte/fehlende Wrapper-Schlüssel, ungültige Quantor-Strings sowie `expect=False` in `pre` oder unter `post_quantor="exists"` führen zu `ValueError("STATE-GUARD: ...")`; falsche Container-/Elementtypen oder nicht-boolesche `expect`-Werte zu `TypeError("STATE-GUARD: ...")`. Eine `ConventionMap` oder Inferenz primitiver Werte in `args`, `kwargs` oder `returns` existiert nicht.
 
@@ -47,7 +47,7 @@
 3. `_process_single_task()` wählt die aktive Arena und ruft `_execute_step()` auf. Ohne Arena wird das Target direkt aufgerufen. Mit Arena folgen `setup`, `execute` und `get_state`. Bei mindestens einem `post.raises`-Vertrag kapselt `CaptureTarget` ausschließlich den Target-Aufruf; Arena- und Transportfehler werden nicht erfasst. Die PyVenv-Codecs übertragen diese Erfassung als explizite Ergebnisstatus und beschreibende Exception-Daten.
 4. `_observe_task()` kopiert Vorzustand und Zielmuster vor dem Target-Aufruf. `_evaluate_step()` vergleicht das originale Ergebnis gegen diese kopierten Muster und übernimmt dieselben Muster in den `EvaluationTrace`. Erst danach werden Ergebnis und Traces für die Historie kopiert. Der rohe Match berücksichtigt noch nicht, ob das Zielmuster verboten ist.
 5. Die Arena wird nach dem Vergleich aufgeräumt, auch bei Fehlern. Ein zusätzlicher Aufräumfehler wird der ursprünglichen Exception als Notiz hinzugefügt. Pfade in Traces sind danach keine persistenten Artefakte.
-6. `_report()` ruft `_evaluate_run()` auf und übergibt den `RunTrace` an den Reporter. Bei regulärem Abschluss liefert `run()` diesen Trace zurück.
+6. `_report() -> RunTrace` ruft `_evaluate_run()` auf, prüft per `STATE-GUARD`, dass `self.run_trace` gesetzt ist, übergibt den lokalen `RunTrace` (mit `evaluation: bool = False` als Feldtyp) an den Reporter und gibt ihn zurück; `run() -> RunTrace` delegiert direkt `return self._report()` (symmetrisch zu `RBT.run() -> ReviewTrace`).
 
 ## Aggregation
 

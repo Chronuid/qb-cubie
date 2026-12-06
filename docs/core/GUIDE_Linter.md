@@ -130,9 +130,18 @@ print([d.rule_id for d in diagnostics])
 ```
 </details>
 
-### 1.4 Rule-Management: Regeln deaktivieren
+### 1.4 Konfiguration, `extra_args` und `STATE-GUARD`s mit `Pylint`
 
-Oft ist es nötig, kontextbezogen Regeln abzuschalten (z. B. die Docstring-Pflicht in simplen Test-Skripten). Der `Pylint`-Worker nimmt hierfür eine `disable`-Liste im Konstruktor entgegen, was sich nahtlos in die entsprechenden CLI-Flags übersetzt.
+Oft ist es nötig, kontextbezogen Regeln abzuschalten (z. B. die Docstring-Pflicht in simplen Test-Skripten) oder gezielte Pylint-Flags nachzusteuern. Der `Pylint`-Adapter (`Pylint(executable=None, excludes=None, disable=None, *, extra_args=None)`) bietet dafür vollständige Konfigurations- und `STATE-GUARD`-Parität zu `MyPy` und `Ruff`:
+
+| Option | Typ & Default | Wirkung im Pylint-Aufruf |
+| :--- | :--- | :--- |
+| `executable` | `str \| Sequence[str] \| None = None` | Eigener Befehl (unveränderlich kopiert); sonst `QB_CUBIE_PYLINT_PATH`, `PATH` oder `python -m pylint`. |
+| `excludes` | `Sequence[str] \| None = None` | Wird bei `Path`-Zielen deterministisch sortiert (`sorted(self._excludes)`) als `--ignore-paths=.*<muster>.*,...` übergeben; auch über `register_excludes(excludes: Sequence[str])` ergänzbar. |
+| `disable` | `Sequence[str] \| None = None` | Fügt `--disable=<regeln>` hinzu. |
+| `extra_args` | `Sequence[str] \| None = None` | Hängt zusätzliche CLI-Flags **am Ende** (nach `--disable` und `--ignore-paths`, vor dem Target) an (Keyword-only), sodass gezielte Überschreibungen wie `Pylint(disable=["all"], extra_args=["--enable=unreachable"])` möglich bleiben. |
+
+**`STATE-GUARD`-Validierung:** `executable` lehnt leere/Whitespace-Strings, leere Sequenzen, leere Einträge und Nicht-String-Typen ab (`TypeError`/`ValueError` mit `STATE-GUARD:`) und schützt übergebene Sequenzen gegen nachträgliche Mutation. `excludes` und `register_excludes(...)` verlangen eine `Sequence[str]` (bare Strings wie `excludes=".venv"`, `bytes`, `dict` oder Nicht-String-Elemente lösen `TypeError("STATE-GUARD: ...")` aus). `disable` und `extra_args` verlangen Sequenzen nichtleerer Strings (bare Strings wie `disable="C0114"` $\to$ `TypeError`, leere/Whitespace-Einträge $\to$ `ValueError`).
 
 ```python
 from qb_cubie import AstLinter, Pylint
@@ -140,14 +149,18 @@ from qb_cubie import AstLinter, Pylint
 # Schaltet C0114 (Missing module docstring) und C0116 (Missing function docstring) ab
 relaxed_pylint = Pylint(disable=["C0114", "C0116"])
 diagnostics = AstLinter(relaxed_pylint).check("X_VAL = 1\n")
-print(diagnostics)
+
+# Gezielte Überschreibung via keyword-only extra_args (z. B. nur unreachable prüfen)
+focused_pylint = Pylint(disable=["all"], extra_args=["--enable=unreachable"])
+unreachable_diags = AstLinter(focused_pylint).check("def f():\n    return 1\n    return 2\n")
+print(diagnostics, [d.rule_id for d in unreachable_diags])
 ```
 
 <details>
 <summary>Ergebnis</summary>
 
 ```text
-[]
+[] ['W0101']
 ```
 </details>
 

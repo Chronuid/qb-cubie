@@ -70,11 +70,10 @@ Nach dem Kopieren passt `setup()` übliche Python-Einstiegsskripte an den Klon a
 
 Das ist eine begrenzte Unterstützung kopierter Umgebungen, keine allgemeine Relokation beliebiger Venvs. Aktivierungsskripte werden nicht für eine interaktive Shell angepasst; PyVenv setzt `PATH` und `VIRTUAL_ENV` selbst. Absolute Pfade in Paketdaten, nativen Bibliotheken oder Anwendungscode werden nicht umgeschrieben. Für nicht unterstützte Launcher eine passende Basis ohne diese Launcher provisionieren und das Modul über `sys.executable -m ...` aufrufen.
 
-Der `ArenaBuilder` wird über `from qb_cubie.core.arenas.pyvenv import ArenaBuilder` importiert. `ArenaBuilder(path).with_packages([...]).build(codec=codec)` erzeugt beziehungsweise ergänzt eine Basis und liefert ein `PyVenv`-Objekt mit diesem Codec. Ohne Codec gilt `MSGspecCodec`. Der Builder installiert auch dessen Anforderungen. Er benötigt `uv` im `PATH` und verwendet den aufrufenden Python-Interpreter für neue Umgebungen. Provisionierung ist ein ausdrücklicher Vorbereitungsschritt und kann schreiben sowie Netzwerkzugriff benötigen.
+Der `ArenaBuilder` wird direkt über `from qb_cubie import ArenaBuilder` importiert (der bisherige Modulpfad `qb_cubie.core.arenas.pyvenv` bleibt kompatibel). `ArenaBuilder(path).with_packages([...]).build(codec=codec)` erzeugt beziehungsweise ergänzt eine Basis und liefert ein `PyVenv`-Objekt mit diesem Codec. Ohne Codec gilt `MSGspecCodec`. Der Builder installiert auch dessen Anforderungen. Er benötigt `uv` im `PATH` und verwendet den aufrufenden Python-Interpreter für neue Umgebungen. Provisionierung ist ein ausdrücklicher Vorbereitungsschritt und kann schreiben sowie Netzwerkzugriff benötigen.
 
 ```python
-from qb_cubie import CloudpickleCodec
-from qb_cubie.core.arenas.pyvenv import ArenaBuilder
+from qb_cubie import ArenaBuilder, CloudpickleCodec
 
 # Einmaliger Installationsschritt vor den Tests:
 arena = ArenaBuilder(".arenas/my_env").with_packages([
@@ -126,7 +125,7 @@ Eine Umgebungsänderung kann über `post.arena` gegen einen vorhandenen Vergleic
 
 Die Wahl hängt von den **übertragenen** Targets, Argumenten und Rückgaben ab. Ein Lambda in `post.returns` oder `post.fs` wird beim normalen Arena-Lauf erst im Elternprozess ausgewertet und erfordert für sich keinen Cloudpickle-Codec. Bei zusätzlichem EBT-Multiprocessing muss allerdings auch der Aufgabenkontext zwischen Workern übertragen werden.
 
-Pickle und Cloudpickle können bei der Deserialisierung Code ausführen. MessagePack vermeidet diesen konkreten Mechanismus, entzieht dem Target aber keine Hostrechte und schützt nicht vor gefälschten Ergebnissen. `CloudpickleCodec(isolation=1)` aktiviert derzeit nur einen leeren Platzhalter und schafft keine zusätzliche Dependency-Isolation.
+Pickle und Cloudpickle können bei der Deserialisierung Code ausführen. MessagePack vermeidet diesen konkreten Mechanismus, entzieht dem Target aber keine Hostrechte und schützt nicht vor gefälschten Ergebnissen. `CloudpickleCodec()` ist parameterlos (wie `PickleCodec()` und `MSGspecCodec()`) und bietet keine Host-Dependency-Isolation; der frühere wirkungslose Platzhalter-Parameter `isolation` wurde entfernt.
 
 ## Laufzeit und Ausgabe begrenzen
 

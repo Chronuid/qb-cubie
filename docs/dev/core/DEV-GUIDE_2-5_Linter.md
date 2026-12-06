@@ -58,10 +58,10 @@ Die `AstLinter`-Klasse agiert nicht als eigentlicher Linter, sondern als "Statef
 * **Aggregation:** Iteriert über alle Backends, sammelt deren Ergebnisse und führt sie zu einer einzigen, flachen Liste von `LinterDiagnostic`-Objekten zusammen.
 
 ### 2.2 `Pylint` (Das Backend)
-Implementiert das `Linter`-Protokoll und startet das Pylint-CLI-Tool als Subprozess mit den Rechten des Aufrufers (`QB_CUBIE_PYLINT_PATH`, enthalten im Extra `qb-cubie[linters]`).
-* **Regex-gestützte Excludes:** Registrierte Ausschlüsse werden in `--ignore-paths` übersetzt. Sie filtern den Analyseumfang, entziehen dem Linter-Prozess aber keine OS-Rechte.
-* **Rule-Management:** Über den `disable`-Parameter im Konstruktor können spezifische Regeln (wie `C0114`) gezielt abgeschaltet werden.
-* **Silent Failure Prevention:** Ein State-Guard überwacht den Subprozess. Stürzt Pylint ohne standardisierte Ausgabe ab, wirft der Worker eine sprechende `RuntimeError`-Exception, anstatt den Fehler zu schlucken.
+Implementiert das `Linter`-Protokoll in `src/qb_cubie/core/linters/pylint.py` (`QB_CUBIE_PYLINT_PATH`, enthalten im Extra `qb-cubie[linters]`) mit dem Konstruktor `Pylint(executable=None, excludes=None, disable=None, *, extra_args=None)` in voller Konfigurations- und Guard-Parität zu `MyPy` und `Ruff`.
+* **`STATE-GUARD`-Validierung:** `executable` (`_validate_executable`, unveränderlich gespeichert und in `_resolve_executable()` defensiv als neue `list` zurückgegeben), `excludes` & `register_excludes(excludes: Sequence[str])` (`validate_str_sequence`), sowie `disable` und das keyword-only `extra_args` (`_validate_non_empty_str_sequence`) werden fail-fast gegen bare Strings, Leer-/Whitespace-Einträge und ungültige Typen geprüft.
+* **Kanonische CLI-Flag-Komposition (`_build_command`):** `[*executable, "-f", "json"]`, gefolgt von optionalem `--disable=<regeln>`, bei `Path`-Zielen deterministisch sortiertem `--ignore-paths=.*<muster>.*,...` (`sorted(self._excludes)`) und abschließend `extra_args` (vor `--from-stdin mock_module` bzw. `<pfad>`). Ausschlüsse filtern nur den Analyseumfang und entziehen dem Linter-Prozess keine OS-Rechte.
+* **Silent Failure Prevention:** `_guard_process_success()` akzeptiert ausschließlich Exitcode `0` oder Kombinationen der Diagnosebits `1..16` (Bitmaske `~31` und negative Exitcodes lösen `RuntimeError` aus); `_read_analysis()` verlangt valides JSON-Diagnose-Schema und bei Exitcode `!= 0` mindestens eine Diagnose.
 
 ### 2.3 `MyPy` (Das Typprüfungs-Backend)
 Implementiert das `Linter`-Protokoll in `src/qb_cubie/core/linters/mypy.py` (`QB_CUBIE_MYPY_PATH`, enthalten im Extra `qb-cubie[linters]`) mit dem Konstruktor `MyPy(executable=None, excludes=None, *, strict=False, warn_unreachable=False, check_untyped_defs=False, config_file=None, extra_args=None)`.

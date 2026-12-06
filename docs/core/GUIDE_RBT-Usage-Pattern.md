@@ -26,10 +26,10 @@ RBT delegiert eine sprachlich formulierte Prüfregel an einen Reviewer und über
 
 ## Interaktives Review
 
-Das Standardbeispiel delegiert eine manuelle Prüfregel interaktiv an das Terminal:
+Das Standardbeispiel nutzt die direkten Top-Level-Exports (`from qb_cubie import RBT, HeadlessReviewer, HumanReviewer`; der bisherige Pfad `qb_cubie.core.rbt` bleibt kompatibel) und delegiert eine manuelle Prüfregel interaktiv an das Terminal:
 
 ```python
-from qb_cubie.core.rbt import HeadlessReviewer, RBT
+from qb_cubie import HeadlessReviewer, RBT
 
 
 def test_logging_review():
@@ -56,7 +56,7 @@ Target: auth_module.py | Reviewer: HeadlessReviewer
 ```
 </details>
 
-Dieser Test benötigt die benannte Datei als Prüfmaterial und eine Person, die sie selbst öffnet. Starte ihn mit `pytest -s`, damit der Standardreviewer `HeadlessReviewer()` Terminaleingaben lesen kann. Ohne vorgegebene Antwort fragt dieser synchron nach `y/n` und einem optionalen Bericht. Für eine GUI kann `HumanReviewer` aus `qb_cubie.core.rbt` ausdrücklich injiziert werden.
+Dieser Test benötigt die benannte Datei als Prüfmaterial und eine Person, die sie selbst öffnet. Starte ihn mit `pytest -s`, damit der Standardreviewer `HeadlessReviewer()` Terminaleingaben lesen kann. Ohne vorgegebene Antwort fragt dieser synchron nach `y/n` und einem optionalen Bericht. Für eine GUI kann `HumanReviewer` (`from qb_cubie import HumanReviewer`) ausdrücklich injiziert werden.
 
 `HumanReviewer` beginnt jeden Aufruf ohne Entscheidung und mit leerem Bericht.
 Schließen des Fensters ohne Pass-/Fail-Klick ergibt
@@ -73,8 +73,8 @@ Dieses vollständige Beispiel prüft eine bewusst eng begrenzte Dateiregel. Es z
 
 ```python
 from pathlib import Path
+from qb_cubie import RBT
 from qb_cubie.core.protocols import ReviewData
-from qb_cubie.core.rbt import RBT
 
 
 class NonEmptyFileReviewer:
@@ -123,8 +123,8 @@ Ein LLM-Reviewer wäre ebenfalls eine eigene Implementierung dieses Protokolls. 
 In `RBT._report()` gilt für `ReviewData.tags` **Reviewer-Vorrang**: Liefert der Reviewer eigene `tags` (`result.tags is not None`, auch ausdrücklich `{}` oder `[]`), bleiben diese erhalten. Nur wenn `result.tags is None` ist, übernimmt RBT eine flache Kopie von `RBT.tags`. `PytestReporter` rendert nichtleere Tags im Fehlerbericht direkt nach der Kopfzeile als `Tags: k1=v1, k2=v2` (Mappings) beziehungsweise `Tags: a, b` (Sequenzen); bei `None`, `{}` oder `[]` entfällt die `Tags:`-Zeile:
 
 ```python
+from qb_cubie import HeadlessReviewer, RBT
 from qb_cubie.core.protocols import ReviewData
-from qb_cubie.core.rbt import HeadlessReviewer, RBT
 
 
 class TaggedFailReviewer:
@@ -179,8 +179,7 @@ Tags: source=reviewer
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from qb_cubie import JsonReporter, PytestReporter, ReviewTrace
-from qb_cubie.core.rbt import HeadlessReviewer, RBT
+from qb_cubie import HeadlessReviewer, JsonReporter, PytestReporter, RBT, ReviewTrace
 
 with TemporaryDirectory() as tmp_dir:
     report_path = Path(tmp_dir) / "review.json"
@@ -219,8 +218,7 @@ Auch ein alleinstehendes `ReviewData` akzeptiert `JsonReporter(path).report(revi
 Klassische Reporter (`Reporter[ReviewData]`, einschließlich `PytestReporter` im direkten `RBT`-Lauf) erhalten aus Rückwärtskompatibilität weiterhin `ReviewData`. Möchte ein eigener Reporter direkt das vollständige `ReviewTrace` empfangen, implementiert er das `@runtime_checkable`-Protokoll `ReviewTraceReporter` (`from qb_cubie import ReviewTraceReporter`) mit explizitem Opt-in `accepts_review_trace = True` (strikt boolesches `True`, sonst weist `RBT` den Reporter per `TypeError("STATE-GUARD: ...")` ab):
 
 ```python
-from qb_cubie import ReviewTrace, ReviewTraceReporter
-from qb_cubie.core.rbt import HeadlessReviewer, RBT
+from qb_cubie import HeadlessReviewer, RBT, ReviewTrace, ReviewTraceReporter
 
 
 class AuditCollector:

@@ -79,6 +79,8 @@ Die Analysewerkzeuge LibCST, MyPy und Pylint sind über das Extra `linters` erh�
 .venv/bin/python -m pip install -e '.[linters]' pytest
 ```
 
+Der optionale `Ruff`-Adapter (`from qb_cubie import Ruff`) ist bewusst **nicht** im Core-Wheel oder im Extra `linters` enthalten und wird bei Bedarf separat installiert (z. B. `pip install ruff`, `uv pip install ruff` oder `uv add ruff`; siehe [Linter-Handbuch](./docs/core/GUIDE_Linter.md)).
+
 ## Experimentelle Benchmarks außerhalb des Core
 
 Das Core-Wheel von `qb-cubie` liefert ausschließlich das Kernpaket `qb_cubie` samt
@@ -157,10 +159,10 @@ Ein vollständiges Beispiel für eine Dateitransformation steht im [EBT-Nutzungs
 
 ## Review-Based Testing (RBT)
 
-RBT übergibt eine Zielbezeichnung und eine Prüfregel an einen Reviewer. Es führt das Target nicht aus und liest eine als String übergebene Quelldatei nicht automatisch ein. Standardmäßig wartet `HeadlessReviewer` am Terminal auf eine Entscheidung; interaktive pytest-Läufe benötigen `-s`.
+RBT übergibt eine Zielbezeichnung und eine Prüfregel an einen Reviewer (`RBT`, `HeadlessReviewer` und `HumanReviewer` sind direkt über `from qb_cubie import ...` importierbar). Es führt das Target nicht aus und liest eine als String übergebene Quelldatei nicht automatisch ein. Standardmäßig wartet `HeadlessReviewer` am Terminal auf eine Entscheidung; interaktive pytest-Läufe benötigen `-s`.
 
 ```python
-from qb_cubie.core.rbt import HeadlessReviewer, RBT
+from qb_cubie import HeadlessReviewer, RBT
 
 
 def test_logging_review():
