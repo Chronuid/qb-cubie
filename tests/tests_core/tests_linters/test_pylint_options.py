@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import os
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -425,3 +426,234 @@ def test_pylint_excludes_relative_dot_dirs_and_checks_single_char_prefixes(
         assert all(diag.rule_id == "W0101" for diag in diagnostics)
         assert "ignored.py" not in diagnosed_files
         assert "ignored_git.py" not in diagnosed_files
+
+
+# --- M-R1-01..M-R1-06: Dot-segment target normalization & PYTHONPATH parity (RUN-1) ---
+
+
+def _configure_poisoned_pylint_env(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    extra_pythonpath: tuple[Path, ...] = (),
+) -> Path:
+    """Configure an absolute PYTHONPATH entry containing __init__.py and an isolated PYLINTHOME."""
+    poison_dir = tmp_path / "poison_pkg"
+    poison_dir.mkdir(exist_ok=True)
+    (poison_dir / "__init__.py").write_text("", encoding="utf-8")
+    pylint_home = tmp_path / "pylint-cache"
+    pylint_home.mkdir(exist_ok=True)
+    pythonpath_entries = [str(poison_dir), *(str(path) for path in extra_pythonpath)]
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(pythonpath_entries))
+    monkeypatch.setenv("PYLINTHOME", str(pylint_home))
+    return poison_dir
+
+
+def _build_unreachable_ast_linter() -> AstLinter:
+    """Create an AstLinter wrapping Pylint configured solely for deterministic W0101 diagnostics."""
+    return AstLinter(
+        Pylint(
+            disable=("all",),
+            extra_args=(
+                "--enable=unreachable",
+                "--reports=n",
+                "--score=n",
+                "--persistent=n",
+                "--jobs=1",
+            ),
+        )
+    )
+
+
+def test_pylint_command_normalizes_only_dot_segment_targets(
+    simulated_pylint_process: Callable[..., list[list[str]]],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mutant M-R1-05: Pylint normalizes only dot-segment Path targets via os.path.abspath."""
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    monkeypatch.chdir(workspace)
+    calls = simulated_pylint_process(0, "[]")
+    linter = Pylint(executable="pylint-test-double")
+
+    dot_targets = (
+        Path("."),
+        Path("./"),
+        Path(".."),
+        Path("sub/.."),
+        workspace / "sub" / "..",
+    )
+    passthrough_targets = (
+        Path("src/app.py"),
+        Path("missing/sub.py"),
+        workspace / "clean.py",
+    )
+
+    for target in (*dot_targets, *passthrough_targets, CLEAN_SOURCE):
+        assert linter.check(target) == []
+
+    expected_calls = [
+        ["pylint-test-double", "-f", "json", os.path.abspath(target)]
+        for target in dot_targets
+    ] + [
+        ["pylint-test-double", "-f", "json", str(target)]
+        for target in passthrough_targets
+    ] + [
+        ["pylint-test-double", "-f", "json", "--from-stdin", "mock_module"],
+    ]
+    assert calls == expected_calls
+
+
+def test_pylint_dot_target_ignores_poisoned_pythonpath_with_init(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mutants M-R1-01, M-R1-06: Path('.') and Path('./') resist poisoned PYTHONPATH while preserving F0001."""
+    _configure_poisoned_pylint_env(tmp_path, monkeypatch)
+    workspace = tmp_path / "workspace"
+    (workspace / ".venv").mkdir(parents=True)
+    (workspace / ".git").mkdir(parents=True)
+    (workspace / ".venv" / "ignored.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (workspace / ".git" / "ignored_git.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (workspace / "pyvenv.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (workspace / "xvenv.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (workspace / "xgit.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    monkeypatch.chdir(workspace)
+
+    linter = _build_unreachable_ast_linter()
+    for target in (Path("."), Path("./")):
+        diagnostics = linter.check(target)
+        diagnosed_files = {Path(diag.file_path).name for diag in diagnostics}
+        relative_paths = {Path(diag.file_path).as_posix() for diag in diagnostics}
+        rule_ids = {diag.rule_id for diag in diagnostics}
+
+        assert diagnosed_files == {"pyvenv.py", "xvenv.py", "xgit.py"}
+        assert relative_paths == {"pyvenv.py", "xvenv.py", "xgit.py"}
+        assert rule_ids == {"W0101"}
+        assert "F0010" not in rule_ids
+        assert "__init__.py" not in diagnosed_files
+        assert "ignored.py" not in diagnosed_files
+        assert "ignored_git.py" not in diagnosed_files
+
+    missing_diagnostics = linter.check(Path("missing_file.py"))
+    assert len(missing_diagnostics) == 1
+    assert missing_diagnostics[0].rule_id == "F0001"
+    assert Path(missing_diagnostics[0].file_path).as_posix() == "missing_file.py"
+
+
+def test_pylint_parent_and_nested_dotdot_targets_ignore_poisoned_pythonpath(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mutant M-R1-02: Path('..'), Path('sub/..'), and absolute sub/.. targets resist poisoned PYTHONPATH."""
+    _configure_poisoned_pylint_env(tmp_path, monkeypatch)
+    workspace = tmp_path / "workspace"
+    (workspace / ".venv").mkdir(parents=True)
+    (workspace / "sub").mkdir()
+    (workspace / ".venv" / "ignored.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (workspace / "a.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+
+    linter = _build_unreachable_ast_linter()
+
+    monkeypatch.chdir(workspace / "sub")
+    parent_diagnostics = linter.check(Path(".."))
+    parent_files = {Path(diag.file_path).name for diag in parent_diagnostics}
+    parent_rules = {diag.rule_id for diag in parent_diagnostics}
+    assert parent_files == {"a.py"}
+    assert parent_rules == {"W0101"}
+    assert "F0010" not in parent_rules
+    assert "__init__.py" not in parent_files
+    assert "ignored.py" not in parent_files
+
+    monkeypatch.chdir(workspace)
+    for target in (Path("sub/.."), workspace / "sub" / ".."):
+        nested_diagnostics = linter.check(target)
+        nested_files = {Path(diag.file_path).name for diag in nested_diagnostics}
+        nested_rules = {diag.rule_id for diag in nested_diagnostics}
+        assert nested_files == {"a.py"}
+        assert nested_rules == {"W0101"}
+        assert "F0010" not in nested_rules
+        assert "__init__.py" not in nested_files
+        assert "ignored.py" not in nested_files
+
+
+def test_pylint_dot_target_preserves_legitimate_pythonpath_imports(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mutant M-R1-04: Path('.') under mixed poisoned and legitimate PYTHONPATH resolves imports without E0401."""
+    legit_src = tmp_path / "legit_src"
+    (legit_src / "mylib").mkdir(parents=True)
+    (legit_src / "mylib" / "__init__.py").write_text("", encoding="utf-8")
+    (legit_src / "mylib" / "helper.py").write_text("VALUE = 1\n", encoding="utf-8")
+    _configure_poisoned_pylint_env(tmp_path, monkeypatch, extra_pythonpath=(legit_src,))
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "app.py").write_text(
+        "from mylib.helper import VALUE\n\n\ndef dead() -> int:\n    return VALUE\n    return 2\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(workspace)
+
+    linter = Pylint(
+        disable=("all",),
+        extra_args=(
+            "--enable=unreachable,import-error",
+            "--reports=n",
+            "--score=n",
+            "--persistent=n",
+            "--jobs=1",
+        ),
+    )
+    diagnostics = linter.check(Path("."))
+    rule_ids = {diag.rule_id for diag in diagnostics}
+
+    assert len(diagnostics) == 1
+    assert Path(diagnostics[0].file_path).as_posix() == "app.py"
+    assert diagnostics[0].rule_id == "W0101"
+    assert "E0401" not in rule_ids
+    assert "F0010" not in rule_ids
+
+
+def test_pylint_preserves_symlink_excludes_and_file_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mutant M-R1-03: lexical normalization preserves symlinked .venv excludes and symlinked file_path."""
+    _configure_poisoned_pylint_env(tmp_path, monkeypatch)
+    real_excluded = tmp_path / "real_excluded"
+    external = tmp_path / "external"
+    workspace = tmp_path / "workspace"
+    real_excluded.mkdir()
+    external.mkdir()
+    workspace.mkdir()
+    (real_excluded / "hidden.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (external / "ext.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (workspace / "visible.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+
+    try:
+        (workspace / ".venv").symlink_to(real_excluded, target_is_directory=True)
+        (workspace / "linked.py").symlink_to(external / "ext.py")
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are not supported in this environment.")
+
+    monkeypatch.chdir(workspace)
+    linter = _build_unreachable_ast_linter()
+
+    assert linter.check(Path(".venv")) == []
+
+    linked_diagnostics = linter.check(Path("linked.py"))
+    assert len(linked_diagnostics) == 1
+    assert linked_diagnostics[0].rule_id == "W0101"
+    assert Path(linked_diagnostics[0].file_path).as_posix() == "linked.py"
+
+    dot_diagnostics = linter.check(Path("."))
+    dot_files = {Path(diag.file_path).name for diag in dot_diagnostics}
+    dot_rules = {diag.rule_id for diag in dot_diagnostics}
+    assert dot_files == {"visible.py", "linked.py"}
+    assert dot_rules == {"W0101"}
+    assert "hidden.py" not in dot_files
+    assert "F0010" not in dot_rules
+    assert "__init__.py" not in dot_files
