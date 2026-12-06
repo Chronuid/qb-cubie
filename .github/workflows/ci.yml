@@ -2,8 +2,17 @@ name: CI
 
 on:
   push:
+    branches:
+      - '**' # Release tags (v*) run CI via release.yml (workflow_call) to avoid duplicate runs.
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      force_full_ci:
+        description: 'Force full 6-job OS/Python matrix and docs gate regardless of diff'
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -36,7 +45,7 @@ jobs:
   docs:
     name: Documentation Gates
     needs: changes
-    if: needs.changes.outputs.run_docs_gate == 'true'
+    if: inputs.force_full_ci == true || needs.changes.outputs.run_docs_gate == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -54,7 +63,7 @@ jobs:
   wheel:
     name: Wheel / ${{ matrix.os }} / Python ${{ matrix.python }}
     needs: changes
-    if: needs.changes.outputs.run_full_matrix == 'true'
+    if: inputs.force_full_ci == true || needs.changes.outputs.run_full_matrix == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -77,7 +86,7 @@ jobs:
   tests:
     name: Repository / ${{ matrix.os }} / Python ${{ matrix.python }}
     needs: changes
-    if: needs.changes.outputs.run_full_matrix == 'true'
+    if: inputs.force_full_ci == true || needs.changes.outputs.run_full_matrix == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
