@@ -17,6 +17,7 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Operating System :: OS Independent",
     "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
 ]
 dependencies = [
     "msgspec>=0.22,<0.23",
@@ -64,6 +65,7 @@ ollama_agents = "experiments/ollama-agents/ollama_agents"
 cubie_benchmarks = "experiments/benchmarks/cubie_benchmarks"
 
 [tool.setuptools.package-data]
+"qb_cubie" = ["py.typed"]
 "cubie_benchmarks" = ["data/**/*"]
 
 [tool.pytest.ini_options]

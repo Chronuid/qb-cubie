@@ -15,9 +15,66 @@ import subprocess
 import sys
 import tempfile
 import venv
+import zipfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+REQUIRED_PUBLIC_BASE_EXPORTS: tuple[str, ...] = (
+    "EBT",
+    "WorldState",
+    "UNSPECIFIED",
+    "ExceptionExpectation",
+    "TagMetadata",
+    "ReviewTrace",
+    "ReviewTraceReporter",
+    "JsonReporter",
+    "PytestReporter",
+    "RemoteException",
+    "PickleCodec",
+    "CloudpickleCodec",
+    "MSGspecCodec",
+    "TempFS",
+    "PyVenv",
+    "DeviceResources",
+    "Linter",
+    "LinterDiagnostic",
+    "AstLinter",
+    "SourceRule",
+    "SourceLinter",
+    "CstRule",
+    "CstLinter",
+    "Pylint",
+    "MyPy",
+    "Ruff",
+    "NoInlineSuppressionRule",
+    "NoCrossProductRule",
+    "NoLonelyNegationRule",
+    "TagContractRule",
+)
+
+_CONSUMER_EXPORTS_SNIPPET = (
+    "from qb_cubie import (\n"
+    "    AstLinter,\n"
+    "    CstLinter,\n"
+    "    EBT,\n"
+    "    MyPy,\n"
+    "    Pylint,\n"
+    "    PyVenv,\n"
+    "    Ruff,\n"
+    "    TempFS,\n"
+    "    WorldState,\n"
+    ")\n"
+    "ws: WorldState = WorldState(args=([1, 2],), returns=3)\n"
+    "case: EBT = EBT(target=sum, pre=ws, post=ws)\n"
+    "_exports = (TempFS, PyVenv, AstLinter, CstLinter, MyPy, Pylint, Ruff, case)\n"
+)
+
+_CONSUMER_NEGATIVE_SNIPPET = (
+    "from qb_cubie import EBT, WorldState\n"
+    "case = EBT(target=sum, pre=WorldState(args=([1, 2],)), post=WorldState(returns=3))\n"
+    "bad: int = case\n"
+)
 
 
 def build_wheel_environment(
@@ -57,6 +114,177 @@ def build_wheel_environment(
     return environment
 
 
+def verify_wheel_typing_marker(wheel_path: Path) -> None:
+    """Verify that the built wheel contains an empty 0-byte qb_cubie/py.typed PEP-561 marker."""
+    marker_member = "qb_cubie/py.typed"
+    with zipfile.ZipFile(wheel_path, "r") as archive:
+        if marker_member not in archive.namelist():
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' is missing PEP-561 marker '{marker_member}'."
+            )
+        payload = archive.read(marker_member)
+        if payload != b"":
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' contains non-empty '{marker_member}' "
+                f"({len(payload)} bytes); expected empty 0-byte PEP-561 marker."
+            )
+
+
+def build_public_exports_probe(
+    exports: tuple[str, ...] = REQUIRED_PUBLIC_BASE_EXPORTS,
+) -> str:
+    """Build a Python snippet verifying required public exports and a minimal EBT run."""
+    return (
+        f"expected = {exports!r}\n"
+        "import qb_cubie\n"
+        "exported = set(qb_cubie.__all__)\n"
+        "missing_all = [name for name in expected if name not in exported]\n"
+        "assert not missing_all, f'Missing exports in qb_cubie.__all__: {missing_all!r}'\n"
+        "missing_attrs = [name for name in expected if not hasattr(qb_cubie, name)]\n"
+        "assert not missing_attrs, f'Unresolvable attributes on qb_cubie: {missing_attrs!r}'\n"
+        "assert qb_cubie.EBT(\n"
+        "    target=sum,\n"
+        "    pre=qb_cubie.WorldState(args=([1, 2],)),\n"
+        "    post=qb_cubie.WorldState(returns=3),\n"
+        ").run().evaluation is True\n"
+    )
+
+
+def verify_installed_public_exports(
+    python: Path,
+    *,
+    cwd: Path,
+    env: dict[str, str],
+    exports: tuple[str, ...] = REQUIRED_PUBLIC_BASE_EXPORTS,
+    timeout: int = 300,
+) -> None:
+    """Verify required public base exports in an isolated core virtual environment."""
+    subprocess.run(
+        [str(python), "-I", "-c", build_public_exports_probe(exports)],
+        cwd=cwd,
+        env=env,
+        check=True,
+        timeout=timeout,
+    )
+
+
+def build_consumer_mypy_command(
+    python: Path,
+    *,
+    config_file: Path,
+    cache_dir: Path,
+    snippet: str,
+    target_python: Path | None = None,
+) -> list[str]:
+    """Build a cross-platform strict consumer mypy command using an explicit config file."""
+    command = [
+        str(python),
+        "-I",
+        "-m",
+        "mypy",
+        "--config-file",
+        str(config_file),
+        "--cache-dir",
+        str(cache_dir),
+        "--no-incremental",
+    ]
+    if target_python is not None:
+        command.extend(["--python-executable", str(target_python)])
+    command.extend(["-c", snippet])
+    return command
+
+
+def _run_consumer_mypy_probe(
+    python: Path,
+    *,
+    work_dir: Path,
+    config_file: Path,
+    cache_dir: Path,
+    env: dict[str, str],
+    snippet: str,
+    target_python: Path | None,
+    timeout: int,
+) -> subprocess.CompletedProcess[str]:
+    """Execute one isolated consumer mypy probe and capture stdout and stderr."""
+    command = build_consumer_mypy_command(
+        python,
+        config_file=config_file,
+        cache_dir=cache_dir,
+        snippet=snippet,
+        target_python=target_python,
+    )
+    return subprocess.run(
+        command,
+        cwd=work_dir,
+        env=env,
+        text=True,
+        capture_output=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
+def verify_consumer_mypy(
+    python: Path,
+    *,
+    work_dir: Path,
+    env: dict[str, str],
+    target_python: Path | None = None,
+    timeout: int = 300,
+) -> None:
+    """Verify strict external consumer mypy resolution and typed assignment rejection."""
+    config_file = work_dir / "consumer_mypy.ini"
+    config_file.write_text("[mypy]\n", encoding="utf-8")
+    cache_dir = work_dir / "mypy-consumer-cache"
+    consumer_env = {
+        key: value for key, value in env.items() if not key.startswith("MYPY")
+    }
+
+    for label, snippet in (
+        ("import", "import qb_cubie"),
+        ("public-exports", _CONSUMER_EXPORTS_SNIPPET),
+    ):
+        result = _run_consumer_mypy_probe(
+            python,
+            work_dir=work_dir,
+            config_file=config_file,
+            cache_dir=cache_dir,
+            env=consumer_env,
+            snippet=snippet,
+            target_python=target_python,
+            timeout=timeout,
+        )
+        if (
+            result.returncode != 0
+            or "[import-untyped]" in result.stdout
+            or result.stderr.strip() != ""
+        ):
+            raise RuntimeError(
+                f"Consumer mypy {label} probe failed (rc={result.returncode}): "
+                f"stdout={result.stdout!r} stderr={result.stderr!r}"
+            )
+
+    negative = _run_consumer_mypy_probe(
+        python,
+        work_dir=work_dir,
+        config_file=config_file,
+        cache_dir=cache_dir,
+        env=consumer_env,
+        snippet=_CONSUMER_NEGATIVE_SNIPPET,
+        target_python=target_python,
+        timeout=timeout,
+    )
+    if (
+        negative.returncode != 1
+        or "[assignment]" not in negative.stdout
+        or "[import-untyped]" in negative.stdout
+    ):
+        raise RuntimeError(
+            f"Consumer mypy negative counter-probe did not report [assignment] "
+            f"(rc={negative.returncode}): stdout={negative.stdout!r} stderr={negative.stderr!r}"
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("wheel_dir", type=Path, help="Directory containing exactly one qb-cubie wheel")
@@ -64,6 +292,7 @@ def main():
     wheels = list(args.wheel_dir.resolve().glob("qb_cubie-*.whl"))
     if len(wheels) != 1:
         parser.error(f"Expected exactly one qb-cubie wheel, found {len(wheels)} in {args.wheel_dir}")
+    verify_wheel_typing_marker(wheels[0])
 
     # Do not inherit source paths, Python startup hooks or pytest configuration.
     with tempfile.TemporaryDirectory(prefix="qb-cubie-wheel-") as temporary:
@@ -93,6 +322,7 @@ def main():
             "('cubie', 'pytest', 'hypothesis', 'xdist', 'ruff', 'libcst', 'mypy', 'pylint', 'fsspec', 'path')); "
             "assert qb_cubie.EBT(target=sum, pre=qb_cubie.WorldState(args=([1, 2],)), "
             "post=qb_cubie.WorldState(returns=3)).run().evaluation is True")
+        verify_installed_public_exports(python, cwd=root, env=environment)
         run("-m", "pip", "install", "--disable-pip-version-check", "pytest==9.2.0")
         for profile in ("core", "linters", "benchmarks"):
             if profile == "linters":
@@ -102,6 +332,8 @@ def main():
                 environment["QB_CUBIE_TEST_WHEEL_SHA256"] = hashlib.sha256(wheels[0].read_bytes()).hexdigest()
             environment["QB_CUBIE_WHEEL_PROFILE"] = profile
             run("-m", "pip", "check")
+            if profile == "linters":
+                verify_consumer_mypy(python, work_dir=root, env=environment)
             filename = "benchmark_installed.py" if profile == "benchmarks" else "smoke_installed.py"
             run("-m", "pytest", "-q", "--import-mode=importlib", "-c", str(config), str(tests / filename))
             if profile == "benchmarks":
