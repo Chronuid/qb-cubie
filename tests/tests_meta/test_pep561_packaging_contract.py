@@ -32,9 +32,10 @@ CHECK_WHEEL_PATH = PROJECT_ROOT / "scripts" / "check_wheel.py"
 CORE_REQUIRED_EXPORTS = frozenset(
     {"EBT", "WorldState", "TempFS", "PyVenv", "AstLinter", "MyPy", "Pylint", "Ruff"}
 )
-FORBIDDEN_RUN6_EXPORTS = frozenset(
+RUN6_REQUIRED_EXPORTS = frozenset(
     {"RBT", "HeadlessReviewer", "HumanReviewer", "RunTrace", "ArenaBuilder", "DocEnsurance"}
 )
+FORBIDDEN_DOCFRAME_EXPORTS = frozenset({"DocFrame"})
 EXPECTED_CHECK_WHEEL_HOOKS = (
     "verify_wheel_typing_marker",
     "verify_installed_public_exports",
@@ -49,19 +50,43 @@ _RELAXATION_TOKENS = (
 _CONSUMER_POSITIVE_SNIPPET = (
     "import qb_cubie\n"
     "from qb_cubie import (\n"
+    "    ArenaBuilder,\n"
     "    AstLinter,\n"
     "    CstLinter,\n"
+    "    DocEnsurance,\n"
     "    EBT,\n"
+    "    HeadlessReviewer,\n"
+    "    HumanReviewer,\n"
     "    MyPy,\n"
     "    Pylint,\n"
     "    PyVenv,\n"
+    "    RBT,\n"
     "    Ruff,\n"
+    "    RunTrace,\n"
     "    TempFS,\n"
     "    WorldState,\n"
     ")\n"
     "ws: WorldState = WorldState(args=([1, 2],), returns=3)\n"
     "case: EBT = EBT(target=sum, pre=ws, post=ws)\n"
-    "_exports = (TempFS, PyVenv, AstLinter, CstLinter, MyPy, Pylint, Ruff, case)\n"
+    "trace: RunTrace = case.run()\n"
+    "_ok: bool = trace.evaluation\n"
+    "_exports = (\n"
+    "    ArenaBuilder,\n"
+    "    AstLinter,\n"
+    "    CstLinter,\n"
+    "    DocEnsurance,\n"
+    "    HeadlessReviewer,\n"
+    "    HumanReviewer,\n"
+    "    MyPy,\n"
+    "    Pylint,\n"
+    "    PyVenv,\n"
+    "    RBT,\n"
+    "    Ruff,\n"
+    "    TempFS,\n"
+    "    case,\n"
+    "    trace,\n"
+    "    _ok,\n"
+    ")\n"
 )
 _CONSUMER_NEGATIVE_SNIPPET = (
     "from qb_cubie import EBT, WorldState\n"
@@ -387,6 +412,7 @@ def test_ebt_mp4_public_base_exports_contract_matches_current_init() -> None:
         required = getattr(mod, "REQUIRED_PUBLIC_BASE_EXPORTS", None)
         build_probe = getattr(mod, "build_public_exports_probe", None)
         verify_exports = getattr(mod, "verify_installed_public_exports", None)
+        consumer_snippet = getattr(mod, "_CONSUMER_EXPORTS_SNIPPET", None)
 
         required_tuple: tuple[str, ...] = (
             tuple(name for name in required if isinstance(name, str) and bool(name))
@@ -396,6 +422,11 @@ def test_ebt_mp4_public_base_exports_contract_matches_current_init() -> None:
         is_str_tuple = isinstance(required, tuple) and len(required_tuple) == len(required)
         required_set = set(required_tuple)
         current_all = set(qb_cubie.__all__)
+        snippet_covers_run6 = (
+            isinstance(consumer_snippet, str)
+            and all(name in consumer_snippet for name in RUN6_REQUIRED_EXPORTS)
+            and ".run()" in consumer_snippet
+        )
 
         probe_passes = False
         probe_rejects_missing = False
@@ -420,10 +451,12 @@ def test_ebt_mp4_public_base_exports_contract_matches_current_init() -> None:
             "has_no_duplicate_exports": is_str_tuple and len(required_tuple) == len(required_set),
             "has_at_least_twenty_exports": len(required_tuple) >= 20,
             "contains_core_required_symbols": CORE_REQUIRED_EXPORTS.issubset(required_set),
+            "contains_run6_required_symbols": RUN6_REQUIRED_EXPORTS.issubset(required_set),
+            "forbids_docframe_export": required_set.isdisjoint(FORBIDDEN_DOCFRAME_EXPORTS),
+            "consumer_snippet_covers_run6_exports_and_run_trace": snippet_covers_run6,
             "all_exports_in_current_init_all": is_str_tuple and required_set.issubset(current_all),
             "all_exports_resolvable_on_qb_cubie": is_str_tuple
             and all(hasattr(qb_cubie, name) for name in required_tuple),
-            "forbids_run6_exports_scope_leak": required_set.isdisjoint(FORBIDDEN_RUN6_EXPORTS),
             "has_verify_installed_public_exports": callable(verify_exports),
             "has_build_public_exports_probe": callable(build_probe),
             "probe_passes_on_current_qb_cubie": probe_passes,
@@ -440,9 +473,11 @@ def test_ebt_mp4_public_base_exports_contract_matches_current_init() -> None:
                 "has_no_duplicate_exports": True,
                 "has_at_least_twenty_exports": True,
                 "contains_core_required_symbols": True,
+                "contains_run6_required_symbols": True,
+                "forbids_docframe_export": True,
+                "consumer_snippet_covers_run6_exports_and_run_trace": True,
                 "all_exports_in_current_init_all": True,
                 "all_exports_resolvable_on_qb_cubie": True,
-                "forbids_run6_exports_scope_leak": True,
                 "has_verify_installed_public_exports": True,
                 "has_build_public_exports_probe": True,
                 "probe_passes_on_current_qb_cubie": True,
