@@ -72,7 +72,9 @@ flowchart TB
 ```
 
 * **Einfach erklärt (für Einsteiger):** Stell dir eine Baustelle mit drei klaren Bereichen vor. **In der Mitte** passiert die eigentliche Bauarbeit: Zuerst legt der Bauprüfer die verbindliche Checkliste fest (**Phase Red**), dann baut der Handwerker danach (**Phase Green**). Bei strengem TDD wäre die Checkliste selbst dann unantastbar, wenn der Prüfer sich vertippt hat und eine 20 cm hohe Haustür fordert. Bei TGD darf der Handwerker die Checkliste zwar trotzdem **nicht heimlich selbst umschreiben**, hat aber eine **offizielle Rückwärtstür (`GREEN_AUDIT`)**, über die ein belegter Mangel sauber geprüft und repariert wird. **Links** stehen zwei Helfer auf Abruf bereit (**`ANALYSIS`** zum Nachmessen, **`HYPOTHESIS`** zum Durchdenken auf dem Papier), die bei jeder unklaren Stelle dazugerufen werden können. Und **rechts** liegt das Bauplan- und Berichts-Archiv (**`PHASE LIVING DOCS`**): Schon während der Arbeit fließen kurze Notizen und Berichte in den jeweiligen Schritten mit, und zum Abschluss werden die offiziellen Baupläne sauber auf den echten Endstand gebracht.
-* **Für Experten (Karl Poppers Epistemologie & Fallibilismus):** TGD anerkennt explizit unsere **erkenntnistheoretischen Grenzen** im Sinne von Karl Poppers kritischem Rationalismus. Jede Aussage über ein System – und damit auch jeder Testfall als formalisierte Soll-Spezifikation ($Q_{\text{Soll}}$) – ist grundsätzlich **fehlbar** (*Fallibilismus*). Ein Test ist kein unfehlbares Dogma, sondern eine vorläufig bewährte Falsifikationshypothese. Während **Phase Green** ein strenges Änderungsverbot auf `tests/` durchsetzt (um stilles *Test-Hacking* und Bestätigungsfehler zu verhindern), öffnet **`GREEN_AUDIT`** einen transparenten, falsifizierbaren Weg zur minimal-invasiven Test-Korrektur (oder zur Widerlegung des Audits via `REFUTED`). Gleichzeitig bilden die optionalen Stützräder (links) und die lebende Dokumentation (rechts) zwei symmetrische Rückkopplungsschienen um den Kern herum.
+* **Für Experten (Karl Poppers Epistemologie & Fallibilismus):** TGD anerkennt explizit unsere **erkenntnistheoretischen Grenzen** im Sinne von Karl Poppers kritischem Rationalismus. Jede Aussage über ein System – und damit auch jeder Testfall als formalisierte Soll-Spezifikation ($Q_{\text{Soll}}$) – ist grundsätzlich **fehlbar** (*Fallibilismus*). Ein Test ist kein unfehlbares Dogma, sondern eine vorläufig bewährte Falsifikationshypothese. Während **Phase Green** ein strenges Änderungsverbot auf `tests/` durchsetzt (um stilles *Test-Hacking* und Bestätigungsfehler zu verhindern), öffnet **`GREEN_AUDIT`** einen transparenten, falsifizierbaren Weg zur minimal-invasiven Test-Korrektur (oder zur Widerlegung des Audits via `REFUTED`). Derselbe Fallibilismus zieht zwei weitere klare Schranken:
+  * **Ehrlichkeits-Schranke:** Lässt sich ein Umgebungs- oder Plattformfehler lokal nicht reproduzieren, wird nicht blind geändert, sondern die Diagnostik deterministisch gehärtet und der offene Vorbehalt ehrlich dokumentiert.
+  * **Grenze rein probabilistischer Analysen & Reviews:** Wo kein deterministisches Prüf-Gate greift, bleiben Befunde ausdrücklich widerlegbare Arbeitshypothesen — mit strikter Trennung zwischen gemessenem Fakt und Deutung.
 
 ---
 
@@ -82,8 +84,8 @@ Neben dem eigentlichen TGD-Kern (`PHASE RED`, `PHASE GREEN`, `GREEN AUDIT`) sorg
 
 ### Schiene 1 (links / unten): Optionale Stützräder (`ANALYSIS` & `HYPOTHESIS`)
 
-* **Stützrad `ANALYSIS` – erst verstehen, was gerade Sache ist:** Bevor etwas verändert wird, vermisst man in Ruhe den Ist-Zustand ($Q_{\text{Ist}}$) gegen das Ziel ($Q_{\text{Soll}}$). Das verhindert vorschnelles Ändern nicht nur vor dem ersten Test, sondern genauso beim Isolieren eines unerwarteten Fehlschlags in `PHASE GREEN` oder vor einem größeren Umbau in `PHASE LIVING DOCS`.
-* **Stützrad `HYPOTHESIS` – wissenschaftliche Sprache statt voreiliger Gewissheit:** Eine Hypothese formuliert eine überprüfbare Vermutung (*„Hypothese: ...“* statt *„Beweis: ...“*) samt Risiko und klarem Falsifikationskriterium. So bleibt die Arbeit selbst dann ehrlich und verwertbar, wenn eine Idee widerlegt wird.
+* **Stützrad `ANALYSIS` – erst verstehen, was gerade Sache ist:** Bevor etwas verändert wird, vermisst man in Ruhe den Ist-Zustand ($Q_{\text{Ist}}$) gegen das Ziel ($Q_{\text{Soll}}$) und trennt beobachtete Fakten strikt von Deutungen. Das verhindert vorschnelles Ändern nicht nur vor dem ersten Test, sondern genauso beim Isolieren eines unerwarteten Fehlschlags in `PHASE GREEN` oder vor einem größeren Umbau in `PHASE LIVING DOCS`.
+* **Stützrad `HYPOTHESIS` – wissenschaftliche Sprache & präventive Wirkung:** Eine Hypothese formuliert eine überprüfbare Vermutung (*„Hypothese: ...“* statt *„Beweis: ...“*) samt Risiko und klarem Falsifikationskriterium — gerade dort, wo noch kein deterministisches Gate greift, bleibt sie ausdrücklich widerlegbare Arbeitshypothese. Eine konsequente Vorab-`HYPOTHESIS` (Ist-Vermessung plus Meta-QA) fängt Design- und Prüf-Widersprüche früh ab und reduziert späte `GREEN_AUDIT`-Rücksprünge wirksam.
 * **Für Experten (Vier-Säulen-Meta-QA):** In der Hypothesen-Arbeit werden geplante oder frisch geschriebene Tests gezielt auf vier formale Schwachstellen abgeklopft:
   1. **Logische Subsumtion** ($Q_{\text{pos}} \implies \neg Q_{\text{neg}}$: Ein positives Ziel impliziert das Verbot bereits, wodurch das Verbot nie eigenständig geprüft wird),
   2. **Prädikatenlogische Tautologien** (z. B. $(y \in \mathbb{Z}) \lor (y \neq 99) \equiv \top$ unter `post="exists"`),
@@ -94,15 +96,15 @@ Neben dem eigentlichen TGD-Kern (`PHASE RED`, `PHASE GREEN`, `GREEN AUDIT`) sorg
 
 Warum verbindet die obere Schiene `PHASE LIVING DOCS` symmetrisch mit **allen** anderen Knoten?
 
-* **Begleitende Berichte & Lese-Basis in jedem Knoten:** In der Praxis aktualisieren oder nutzen wir die Dokumentations-Ebene in fast jedem Schritt: `ANALYSIS` und `HYPOTHESIS` schreiben eigene Berichte, `PHASE RED` liest bestehende Handbücher und Verträge, `PHASE GREEN` prüft Doku-Gates beobachtend (und protokolliert ggf. einen `GREEN_AUDIT`-Bericht), und `GREEN_AUDIT` schließt sein Prüfprotokoll sauber ab.
+* **Begleitende Berichte, Lese-Basis & Doku-Rückkopplung in jedem Knoten:** In der Praxis nutzen oder speisen wir die Dokumentations-Ebene in fast jedem Schritt: `ANALYSIS` und `HYPOTHESIS` schreiben eigene Berichte, `PHASE RED` liest bestehende Handbücher und Verträge, `PHASE GREEN` führt Doku-Prüfungen beobachtend aus — was bei eingefrorenen Produkt-Handbüchern ein reales, falsifizierendes Rückkopplungssignal auf Code-Defekte liefert — und `GREEN_AUDIT` schließt sein Prüfprotokoll sauber ab.
 * **Saubere Trennung bei Produkt-Handbüchern:** Trotz dieser durchgehenden Verknüpfung bleibt die Schreibgrenze jedes Knotens klar geschützt. Während Berichte, Run-Dokumente und Protokolle ihren jeweiligen Knoten begleiten, werden die **produktiven Produkt-Handbücher** und ausführbaren Beispiele erst gezielt in der eigenen Rolle **`PHASE LIVING DOCS`** streng gegen den realen Quellcode (*Code als Wahrheitsquelle*) synchronisiert.
 
 ### Zusammenspiel der beiden Schienen in der Praxis
 
 | Knoten / Situation | Einsatz der Stützräder (`ANALYSIS` / `HYPOTHESIS`) | Berührung mit Doku & Berichten (`LIVING DOCS`) |
 | :--- | :--- | :--- |
-| **Vor oder in `PHASE RED`** | Ist-Vermessung ($Q_{\text{Ist}}$ vs. $Q_{\text{Soll}}$), Design-Alternativen oder *Post-Red-Kritik* zur Härtung frischer Tests. | Bestehende Handbücher als Vertrags-Referenz lesen; ggf. Analyse-/Hypothesenberichte als Grundlage ablegen. |
-| **In `PHASE GREEN`** | Bei überraschenden Fehlschlägen erst isoliert analysieren statt blind am Code zu schrauben. | Doku-Gates rein diagnostisch prüfen (Produkt-Handbücher bleiben eingefroren) und bei Test-Widerspruch ein Audit-Protokoll verfassen. |
+| **Vor oder in `PHASE RED`** | Ist-Vermessung ($Q_{\text{Ist}}$ vs. $Q_{\text{Soll}}$), Design-Alternativen oder *Post-Red-Kritik*; präventive Vorab-`HYPOTHESIS` reduziert späte `GREEN_AUDIT`-Rücksprünge. | Bestehende Handbücher als Vertrags-Referenz lesen; ggf. Analyse-/Hypothesenberichte als Grundlage ablegen. |
+| **In `PHASE GREEN`** | Bei überraschenden Fehlschlägen erst isoliert analysieren statt blind am Code zu schrauben. | Doku-Gates rein diagnostisch prüfen (reales Rückkopplungssignal auf Code-Defekte bei eingefrorenen Produkt-Handbüchern) und bei Test-Widerspruch ein Audit-Protokoll verfassen. |
 | **In `GREEN AUDIT`** | Das gemeldete Audit-Protokoll im frischen Kontext selbst als widerlegbare Hypothese prüfen und Alternativen abwägen. | Eigenständige Reproduktion, Urteil (`RESOLVED` / `REFUTED`) und Begründung sauber im Audit-Protokoll dokumentieren. |
 | **In `PHASE LIVING DOCS`** | Bei größeren Doku-Umbauten vorab betroffene Handbücher, Querverweise und Drift-Stellen per `ANALYSIS` erfassen. | Produkt-Handbücher, ausführbare Beispiele und Rahmen gegen den realen Code synchronisieren und als neue Wahrheitsquelle bereitstellen. |
 
@@ -121,7 +123,7 @@ Bei größeren Änderungen lohnt es sich, vor der ersten Zeile Test- oder Produk
 
 ### Schritt 2 *(Test-Handwerk)*: Schlanke, zustandsfreie Test-Adapter (`Stateless Adapters`)
 Wenn das zu prüfende Subsystem komplexe Report-Objekte mit vielen internen Feldern zurückgibt, sollte der Test nicht an irrelevanten Implementierungsdetails kleben.
-* **Einfach erklärt:** Schreibe eine winzige Hilfsfunktion (5–12 Zeilen), die das komplexe Ergebnis auf ein kleines, übersichtliches Python-Dictionary mit den wirklich wichtigen Eckdaten zusammenfasst (z. B. `{"passed": report.passed, "rules": [d.rule_id for d in report.diagnostics]}`). Dadurch bleiben die `WorldState`-Definitionen im `EBT`-Aufruf kurz und auf einen Blick lesbar.
+* **Einfach erklärt:** Schreibe eine kurze, fokussierte Hilfsfunktion, die das komplexe Ergebnis auf ein kleines, übersichtliches Python-Dictionary mit den wirklich wichtigen Eckdaten zusammenfasst (z. B. `{"passed": report.passed, "rules": [d.rule_id for d in report.diagnostics]}`). Dadurch bleiben die `WorldState`-Definitionen im `EBT`-Aufruf kurz und auf einen Blick lesbar.
 
 ### Schritt 3 *(Test-Handwerk)*: Äquivalenzklassen, Kantenfälle & Lebenszyklus-Invarianten statt Daten-Flut
 Zwanzig fast identische Gutwetter-Tests erhöhen nur die Laufzeit, aber nicht die Sicherheit. Entscheidend ist die gezielte Abdeckung der fachlichen Äquivalenzklassen und Zustandsübergänge:
@@ -139,19 +141,21 @@ Nach dem Test-Freeze folgen die Implementierung und die abschließende Dokumenta
 * **Phase Green (Implementierung unter Freeze):** Ausschließlich der Quellcode wird innerhalb der Architektur-, Linter- und Stil-Gates repariert, bis alle eingefrorenen Verträge grün laufen — ohne stilles Test-Hacking und ohne vorgezogene Edits an Produkt-Handbüchern. Operative Details stehen in [`NODE_PHASE_GREEN`](tgd/NODE_PHASE_GREEN.md).
 * **Optionale Rückwärtstür (`GREEN_AUDIT`):** Im Idealfall wird dieser Schritt gar nicht gebraucht. Deckt die Implementierung jedoch einen echten, reproduzierbaren Widerspruch in einem Test aus Phase Red auf, wird der Test nicht heimlich geändert, sondern über ein strukturiertes Audit-Protokoll an den eigenständigen Rücksprung-Knoten [`NODE_GREEN_AUDIT`](tgd/NODE_GREEN_AUDIT.md) übergeben (unabhängige Prüfung mit klarem Ausgang `RESOLVED` oder `REFUTED`).
 * **Phase Living-Documentation:** Zum Abschluss synchronisiert [`NODE_LIVING_DOCS`](tgd/NODE_LIVING_DOCS.md) Handbücher, ausführbare Beispiele und Dokumentrahmen strikt nach dem Prinzip *Code als Wahrheitsquelle* (`0` Änderungen an Quellcode und Tests), sodass die Dokumentation im nächsten Zyklus wieder als verlässliche Wahrheitsquelle bereitsteht.
+* **Leichtgewichtige *Verifiability* (Nachvollziehbarkeit ohne Chat-Abhängigkeit):** Jeder abgeschlossene Knoten erzeugt einen eigenen, atomaren und schreibgrenzen-reinen Übergangs-Stand, begleitet von kurzen Entscheidungsnotizen zu Scope, verworfenen Alternativen und Risiken — so bleibt die Phasenreinheit dauerhaft unabhängig von flüchtigen Chat-Protokollen prüfbar (konkrete Projektregeln im [`DEV-GUIDE: TGD-Workflow-Profil`](dev/DEV-GUIDE_TGD-Workflow.md)).
 
----
+### Orchestrierungs-Skala: Manuell, Einzel-Zyklus oder Serie
+
+TGD skaliert stufenlos von handgeführter Einzelsteuerung bis zur mehrstufigen Agenten-Orchestrierung — entscheidend ist nicht maximaler Autonomiegrad, sondern die Stärke der deterministischen Prüf-Gates:
+
+| Stufe | Typischer Einsatzfall | Zwingende Leitplanken | Menschliche Checkpoints |
+| :--- | :--- | :--- | :--- |
+| **Manuelle Schritt-Steuerung** | Höchste Unsicherheit, neue Architektur oder fehlende automatische Gates | Ein Knoten pro Schritt; Abnahme ($Q$) vor jeder Übergabe direkt prüfen | Nach jedem einzelnen Knoten |
+| **Voll-autonomer Einzel-Zyklus** | Klar umrissener Scope mit harten, deterministischen Prüf-Gates | Frischer Kontext pro Knotenwechsel, harte Schreibgrenzen, `Consent-by-Exception` und atomare lokale Knoten-Übergänge | Vor Zyklus-Start (Scope/Freigabe) sowie vor Push oder Release |
+| **Geschichtete Multi-Zyklus-Serie** | Große Vorhaben aus mehreren voneinander abhängigen Schichten oder Tickets | Strenge Sequenzialität im selben Arbeitsverzeichnis, SRP-Schnitt pro Zyklus und geplante Pausen an sauberen Zyklus-Grenzen | An Schicht-Grenzen, Produkt-Weichenstellungen, bei fehlenden deterministischen Gates sowie vor Push/Release |
 
 > [!TIP]
-> **Best-Practice: Manuelle Orchestrierung**  
-> Wenn es wirklich eine hohe Qualität erfordert, dann gebe den Agenten nur einen Schritt auf einmal und orchestriere es selbst.  
-> Denn dann weißt du, dass alles richtig gemacht wird und kannst flexibel eingreifen.  
-
-> [!TIP]
-> **Der gesamte TGD-Fluss durch voll-autonom agierende Agenten könnte funktionieren ...**
-
-> [!TIP]
-> **Der gesamte TGD-Fluss durch orchestrierende Agenten könnte funktionieren ...**
+> **Best-Practice bei höchster Unsicherheit: Manuelle Orchestrierung**  
+> Wenn eine Änderung besonders kritisch ist oder harte automatische Gates noch fehlen, gib den Agenten nur einen Schritt auf einmal und orchestriere die Übergänge selbst. So prüfst du jede Phase direkt und kannst sofort eingreifen.
 
 ---
 
@@ -164,6 +168,7 @@ Je nach Situation kombinierst du die TGD-Bausteine so schlank oder so gründlich
 | **Kleiner, klar umrissener Bugfix oder Mini-Feature** | `Phase Red` $\to$ `Phase Green` $\to$ `Phase Living-Documentation` | Schneller, sauberer TGD-Kern ohne unnötigen Overhead. |
 | **Unerwarteter Test-Widerspruch während `Phase Green`** | `Phase Green` $\to$ `GREEN_AUDIT` *(+ ggf. `ANALYSIS`/`HYPOTHESIS`)* $\to$ `Phase Living-Documentation` *(oder zurück zu `Phase Green`)* | Fehler in Tests aus Phase Red ehrlich aufdecken und minimal-invasiv beheben, statt Assertions aufzuweichen. |
 | **Komplexer Architektur-Umbau oder mehrschrittiger Agenten-Einsatz** | `ANALYSIS` $\to$ `HYPOTHESIS` $\to$ `Phase Red` *(+ optional Post-Red-`HYPOTHESIS`)* $\to$ `Phase Green` *(+ `GREEN_AUDIT` bei Bedarf)* $\to$ `Phase Living-Documentation` | Erstes Verständnis absichern, Denkfehler vor dem Testbau abfangen und alle Prüfschichten verlässlich synchron halten. |
+| **Reine Dokumentations- oder Methoden-Verfeinerung** | `[ANALYSIS → HYPOTHESIS →] Phase Living-Documentation` *(`0` Änderungen an Code/Tests)* | Handbücher oder Prozessregeln belegbasiert schärfen, während Code und Tests strikt unberührt bleiben. |
 
 * **Operative Knoten-Handbücher (für Menschen & KI-Agenten):** [TGD-Knoten-Handbücher (`docs/tgd/`)](tgd/README.md) mit den sechs Einzelverträgen ([`ANALYSIS`](tgd/NODE_ANALYSIS.md), [`HYPOTHESIS`](tgd/NODE_HYPOTHESIS.md), [`PHASE_RED`](tgd/NODE_PHASE_RED.md), [`PHASE_GREEN`](tgd/NODE_PHASE_GREEN.md), [`GREEN_AUDIT`](tgd/NODE_GREEN_AUDIT.md), [`LIVING_DOCS`](tgd/NODE_LIVING_DOCS.md)).
 * **Konkretes `qb-cubie`-Projekt-Profil (Kommandos, Minimal-Runs, Gates & `PM1`–`PM8`):** [`DEV-GUIDE: TGD-Workflow-Profil für qb-cubie`](dev/DEV-GUIDE_TGD-Workflow.md).
@@ -175,11 +180,12 @@ Größere Vorhaben oder mehrere unabhängige Bugs werden nicht in einen einzigen
 * **Einfach erklärt (für Einsteiger):**
   * **Iterative Zyklen (Raum für Raum):** Auf einer Baustelle renovierst du erst Raum A komplett bis zur Endabnahme, bevor du Raum B anfängst — statt in beiden Räumen gleichzeitig Wände aufzureißen und am Ende den Überblick zu verlieren, welches Kabel zu welchem Schalter gehört.
   * **Geschichtete Zyklen (Rohbau vor Innenausbau):** Bei einem Neubau nimmst du zuerst das Fundament und den Rohbau ab (Schicht 1), bevor auf dieser stabilen Basis der Innenausbau folgt (Schicht 2).
-* **Für Experten & KI-Agenten (Fehler-Radius, Triage & Quota-Hygiene):**
-  * **Kleiner Fehler- & Audit-Radius:** Jeder `RUN`-Zyklus deckt genau **einen** kohärenten Scope ab; unabhängige Fixes laufen sequenziell als eigene Zyklen (`RUN-1`, `RUN-2`, ...) auf jeweils sauberem `HEAD`.
-  * **Sequenzialität im selben Working Tree:** Parallele schreibende Agenten im selben Arbeitsverzeichnis triggern die [Pre-Flight-Triage (Klasse 3)](tgd/README.md#41-pre-flight-triage-des-arbeitsverzeichnisses-3-klassen-modell) und vermischen `git diff`-Schreibgrenzen.
-  * **Geschichtete Wellen & schlanke Übergaben:** Mehrstufige Vorhaben stabilisieren erst die Basis-Schicht bis `PHASE LIVING DOCS`, bevor die nächste Welle aufsetzt; eine zweistufige Referenzliste (`Must-Read` vs. `On-Demand`) schont Kontext und Quota.
-* **Praxisleitfaden & Kopiervorlagen:** [`DEV-GUIDE: RUN-Dokumente & iterative/geschichtete TGD-Zyklen`](dev/DEV-GUIDE_Run-Documents.md).
+* **Für Experten & KI-Agenten (Fehler-Radius, Pausen, Freigaben & Schicht-Übergänge):**
+  * **Kleiner Fehler-Radius & Sequenzialität:** Jeder Zyklus deckt genau **einen** kohärenten Scope ab (`RUN-1`, `RUN-2`, ...) auf sauberem Ausgangsstand; parallele schreibende Läufe im selben Arbeitsverzeichnis triggern die [Pre-Flight-Triage (Klasse 3)](tgd/README.md#41-pre-flight-triage-des-arbeitsverzeichnisses-3-klassen-modell) und vermischen Schreibgrenzen.
+  * **Geschichtete Wellen & Übergangs-Wächter:** Mehrstufige Vorhaben stabilisieren erst die Basis-Schicht bis `PHASE LIVING DOCS`; frühe **Übergangs-Wächter** (Schutz-Tests für Zwischenstände) sichern die offene Schnittstelle ab und werden beim Ausbau der Folgeschicht gezielt abgelöst.
+  * **Geplante Zyklus-Pausen (*Run-Interrupt-Prevention*):** Vor absehbaren Ressourcen- oder Quota-Grenzen wird eine Serie bewusst an einer sauberen Zyklus-Grenze pausiert und über einen kompakten Fortsetzungs-Auftrag wiederaufgenommen — niemals mitten im Knoten.
+  * **Schlanke Übergaben & `Consent-by-Exception`:** Eine zweistufige Referenzliste (`Must-Read` vs. `On-Demand`) schont den Kontext; eindeutige Standard-Empfehlungen aus `HYPOTHESIS` lassen sich im Folge-Auftrag mit **`EMPFEHLUNGEN: ALLE`** (plus eventuellen Abweichungen) reibungsarm freigeben.
+* **Praxisleitfaden (`RUN`-Anatomie & Kopiervorlagen):** [`DEV-GUIDE: RUN-Dokumente & iterative/geschichtete TGD-Zyklen`](dev/DEV-GUIDE_Run-Documents.md).
 
 <!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->
 
