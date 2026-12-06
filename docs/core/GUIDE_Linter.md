@@ -428,6 +428,73 @@ print([(d.rule_id, d.line) for d in diagnostics])
 ```
 </details>
 
+---
+
+## 5. Zentrale, symbolbezogene Ausnahmen mit `LintWaiver`
+
+Wenn Inline-Kommentare wie `# noqa`, `# type: ignore` oder `# pylint: disable` per `NoInlineSuppressionRule` verboten sind, benötigen unvermeidbare Architektur-Grenzen (z. B. `BLE001` an IPC- oder Sandbox-Grenzen, `S102` in kontrollierten `exec`-Ausführern oder `B010` bei optionalen Laufzeit-Attributen) einen nachvollziehbaren, symbolgenauen Ausnahme-Mechanismus. Cubie bietet dafür **`LintWaiver`** direkt im `AstLinter` — rein auf Basis der Python-Standardbibliothek (`ast`/`pathlib`, ohne `libcst` oder Service-Kopplung).
+
+### 5.1 API, `STATE-GUARD`s und Public Exports
+
+`LintWaiver` und die Regelkonstante `STALE_WAIVER_RULE_ID = "CUBIE-WAIVER-STALE"` sind symmetrisch über alle öffentlichen Ebenen importierbar: `from qb_cubie import AstLinter, LintWaiver, STALE_WAIVER_RULE_ID` (sowie aus `qb_cubie.core`, `qb_cubie.core.linter`, `qb_cubie.core.linters` und `qb_cubie.core.linters.waivers`).
+
+| Parameter / Feld | Typ & Default | Vertrag & `STATE-GUARD`-Validierung |
+| :--- | :--- | :--- |
+| `LintWaiver.path` | `str` *(akzeptiert `str \| Path`)* | Konkreter Dateipfad (intern als POSIX-`/` ohne führendes `./` normalisiert) oder `IN_MEMORY` für In-Memory-Strings. Glob-Wildcards (`*`, `?`, `[`, `]`), Verzeichnispfade (abschließendes `/`, `.`) sowie leere Strings werden mit `ValueError`/`TypeError("STATE-GUARD: ...")` abgelehnt. |
+| `LintWaiver.rule_id` | `str` | Nicht-leere Regel-ID der zu unterdrückenden Diagnose (z. B. `"BLE001"`, `"S102"`, `"W0101"`). |
+| `LintWaiver.reason` | `str` | Pflicht-Begründung als nicht-leerer String; erscheint in Stale-Diagnosen. |
+| `LintWaiver.symbol` | `str \| None = None` | Exakter, punktgetrennter Python-Bezeichner (`func`, `Class.method`, `outer.inner`) oder `None` für **ausschließlich** Modulebene. Ungültige Identifier werden abgewiesen. |
+| `LintWaiver.tool` | `str \| None = None` | Optionaler Linter-Name (case-insensitiver Vergleich gegen `LinterDiagnostic.linter_name`, z. B. `"Ruff"`, `"Pylint"`, `"Mypy"`); `None` gilt für alle Backends. |
+| `AstLinter(..., waivers=None)` | `Sequence[LintWaiver] \| None = None` | Keyword-only; lehnt bare Strings, Nicht-`LintWaiver`-Einträge und **Duplikate** auf dem kanonischen Schlüssel `(canonical_path, rule_id, symbol, tool_casefold)` per `STATE-GUARD` ab. Bei `None`/leer entsteht kein AST-Overhead. |
+| `AstLinter(..., check_stale_waivers=True)` | `bool = True` | Keyword-only, strikt `bool`. Meldet jeden ungenutzten Waiver als `CUBIE-WAIVER-STALE` (`severity="error"`); `False` schaltet die Stale-Prüfung für partielle Einzeldatei-Läufe ab. |
+| `AstLinter(..., waiver_base_dir=None)` | `str \| Path \| None = None` | Keyword-only Basisverzeichnis zum Auflösen relativer Waiver-Pfade (Fallback: `Path.cwd()`). |
+
+### 5.2 Exakte AST-Symbol-Auflösung, Pfad-Normalisierung und Stale-Prüfung
+
+* **Exaktes qualifiziertes AST-Matching:** `AstLinter` bestimmt für jede Diagnose-Zeile über `ast.parse` die tiefste umschließende Definition (`def`, `async def`, `class` inkl. Dekoratoren) als qualifizierten Namen (`func`, `Class.method`, `outer.inner`). Ein Waiver auf `Class.method` wirkt niemals auf Geschwistermethoden oder Nachbarfunktionen; ein Waiver mit `symbol=None` greift strikt nur auf Modulebene (niemals innerhalb von Funktionen oder Methoden). Mehrere Treffer derselben Regel im selben Symbol werden durch einen einzelnen `LintWaiver` abgedeckt.
+* **Fail-Closed bei Syntax- oder Lesefehlern:** Lässt sich eine Datei nicht lesen oder nicht per `ast.parse` parsen, greift kein Waiver (weder benannte Symbole noch `symbol=None`) — Diagnosen bleiben unverändert erhalten.
+* **Pfad-Normalisierung & `IN_MEMORY`:** Relative Waiver-Pfade werden deterministisch gegen `waiver_base_dir` (Default: `Path.cwd()`) kanonisiert (`resolve()` + `os.path.normcase`), ohne Globbing. Backend-spezifische In-Memory-Pseudopfade (`"-"`, `"<string>"`, `"mock_module"`, `"IN_MEMORY"`) werden einheitlich auf `"IN_MEMORY"` (`IN_MEMORY_PATH`) abgebildet.
+* **Deterministische Stale-Erkennung (`CUBIE-WAIVER-STALE`):** Bleibt bei `check_stale_waivers=True` ein konfigurierter `LintWaiver` ohne Treffer (z. B. nach Refactoring, Umbenennung oder Tippfehler im Pfad), erzeugt `AstLinter` eine reguläre `LinterDiagnostic` mit `rule_id="CUBIE-WAIVER-STALE"`, `linter_name="AstLinter"`, `severity="error"`, `node_type="WAIVER"` und `line=1`. Dadurch schlagen sowohl `assert diagnostics == []` als auch `EBT`-Verträge deterministisch fehl.
+
+### 5.3 Ausführungsbeispiel: Symbol-Isolation und `CUBIE-WAIVER-STALE`
+
+Das folgende Beispiel unterdrückt `BLE001` gezielt nur in `allowed`, meldet dieselbe Regel in der Nachbarfunktion `neighbor` weiterhin und weist den ungenutzten `S102`-Waiver als `CUBIE-WAIVER-STALE` aus:
+
+```python
+import tempfile
+from pathlib import Path
+from qb_cubie import AstLinter, LintWaiver, Ruff, STALE_WAIVER_RULE_ID
+
+source = (
+    "def allowed() -> int:\n    try:\n        return 1\n    except Exception:\n        return 0\n\n"
+    "def neighbor() -> int:\n    try:\n        return 2\n    except Exception:\n        return 0\n"
+)
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    probe = root / "app.py"
+    probe.write_text(source, encoding="utf-8")
+    waivers = [
+        LintWaiver("app.py", "BLE001", "Boundary captures callback errors.", symbol="allowed", tool="Ruff"),
+        LintWaiver("app.py", "S102", "Unused waiver triggers stale check.", symbol="allowed", tool="Ruff"),
+    ]
+    linter = AstLinter(
+        Ruff(select=["BLE001", "S102"], isolated=True),
+        waivers=waivers,
+        waiver_base_dir=root,
+    )
+    diags = linter.check(probe)
+    print([(d.rule_id, d.line, d.severity) for d in diags])
+    assert STALE_WAIVER_RULE_ID in {d.rule_id for d in diags}
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+[('BLE001', 10, 'error'), ('CUBIE-WAIVER-STALE', 1, 'error')]
+```
+</details>
+
 <!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->
 
 ---
