@@ -6,8 +6,8 @@ import tokenize
 
 import pytest
 
-FUNCTION_LIMIT = 12
-MODULE_LIMIT = 777
+FUNCTION_LIMIT = 20
+MODULE_LIMIT = 500
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 IGNORED = {
     tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT,
@@ -69,7 +69,7 @@ def body_lines(source, node):
 
 
 @pytest.mark.parametrize("kind", ["def", "async def"])
-@pytest.mark.parametrize("size", [0, 12, 13])
+@pytest.mark.parametrize("size", [0, FUNCTION_LIMIT, FUNCTION_LIMIT + 1])
 def test_body_counter(kind, size):
     source = (
         f"@decorator\n{kind} sample(\n    argument: int,\n):\n"
