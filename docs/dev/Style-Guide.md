@@ -36,24 +36,17 @@ zählen mit. Bei Docstrings wird der mit `ast.get_docstring` bereinigte Text gep
 Anführungszeichen auf eigenen Zeilen sind erlaubt. Fehlende Docstrings sind kein Verstoß.
 Caches und mit `pyvenv.cfg` erkennbare virtuelle Umgebungen werden nicht untersucht.
 
-`tests/test_lint.py` ergänzt Ruff (`E4`, `E7`, `E9`, `F`), Pylint (`unreachable`)
-und Mypy (Typfehler sowie `--warn-unreachable --check-untyped-defs`). Die Werkzeuge
-laufen mit dem pytest-Interpreter und einer isolierten Konfiguration. Fehlende Werkzeuge
-und Prozessfehler lassen die Tests fehlschlagen. Die in der Entwicklungsgruppe bereits
-enthaltenen Abhängigkeiten genügen; Arena-Basen werden für diese Tests nicht benötigt.
+`tests/test_lint.py` orchestriert per Eigen-Dogfooding über `qb_cubie.AstLinter` die Backends Ruff (`E4`, `E7`, `E9`, `F`), Pylint (`unreachable`) und Mypy (Typfehler sowie `--warn-unreachable --check-untyped-defs --warn-unused-ignores`) über `src/qb_cubie` und alle Top-Level-Tests `tests/test_*.py` (unabhängig von `MYPYPATH`) — ergänzt um die zweistufige `@pytest.mark.fast`-Policy via `SourceLinter`/`NoInlineSuppressionRule`. Die Werkzeuge laufen mit dem pytest-Interpreter und isolierter Konfiguration. Fehlende Werkzeuge und Prozessfehler lassen die Tests fehlschlagen. Die in der Entwicklungsgruppe bereits enthaltenen Abhängigkeiten genügen; Arena-Basen werden für diese Tests nicht benötigt.
 
 ```bash
 uv sync --locked --group dev
 ```
 
 ```bash
-.venv/bin/python -m pytest -q tests/test_styleguide.py tests/test_lint.py
+.venv/bin/python -m pytest -q -o addopts= tests/test_styleguide.py tests/test_lint.py
 ```
 
-Beide Module werden auch beim normalen pytest-Lauf und dadurch in der Repository-CI
-ausgeführt. Bestehende Verstöße bleiben fehlgeschlagene Tests mit Fundstellen;
-es gibt keine Bestandsausnahmen. Gegenproben prüfen die Zeilenzählung sowie saubere
-und fehlerhafte Eingaben für jedes Lint-Werkzeug.
+Die `@pytest.mark.fast`-Prüfungen (`SourceLinter` sowie `tests/test_styleguide.py`) laufen bereits im Standard-`pytest`-Profil (`-m 'not slow'`), die Subprozess-Linter-Tests in `tests/test_lint.py` zusätzlich im `slow`-Profil der Repository-CI (bzw. lokal über `-o addopts=`). Bestehende Verstöße bleiben fehlgeschlagene Tests mit Fundstellen; es gibt keine Bestandsausnahmen. Gegenproben prüfen die Zeilenzählung sowie saubere und fehlerhafte Eingaben für jedes Lint-Werkzeug.
 
 Englische Sprache, prägnante Namen, genau ein beschreibender Satz, narrative
 Lesbarkeit und die Trennung von Worker-Logik und Zustandssteuerung benötigen

@@ -70,7 +70,7 @@ Ausschlussmuster begrenzen den Analyseumfang, aber keine Zugriffsrechte. Sowohl 
 * **Explizites Opt-out (`keep_default_excludes=False`):** Schaltet die automatische Injektion von `DEFAULT_EXCLUDES` deterministisch ab, sodass ausschließlich explizit konfigurierte `excludes` (bzw. native Backend-Konfigurationen) gelten.
 * **`STATE-GUARD`:** `keep_default_excludes` muss strikt vom Typ `bool` sein (`TypeError` bei `int` oder `None`); `excludes` verlangt eine String-Sequenz (`Sequence[str]`), sodass ein einzelner String wie `excludes="build"` sofort mit `TypeError("STATE-GUARD: ...")` abgewiesen wird.
 
-Pylints `--ignore-paths`, MyPys `--exclude` und Ruffs `--extend-exclude` sind reine Dateifilter und keine OS-Sicherheitsgrenze.
+Pylints `--ignore-paths`, MyPys `--exclude` und Ruffs `--extend-exclude` sind reine Dateifilter und keine OS-Sicherheitsgrenze. Damit Regex-Metazeichen in `excludes` (insbesondere der Punkt in `.venv` oder `.git`) nicht versehentlich reguläre Python-Dateien wie `pyvenv.py`, `xvenv.py` oder `digit.py` als Wildcard ausschließen, schützt `MyPy` Muster über `re.escape(excl)` und `Pylint` Backslash-frei per Zeichenklassen-Escaping (`_escape_pylint_path_pattern`, siehe Abschnitte 1.4 und 1.5).
 
 ```python
 from pathlib import Path
@@ -137,9 +137,11 @@ Oft ist es nötig, kontextbezogen Regeln abzuschalten (z. B. die Docstring-Pflic
 | Option | Typ & Default | Wirkung im Pylint-Aufruf |
 | :--- | :--- | :--- |
 | `executable` | `str \| Sequence[str] \| None = None` | Eigener Befehl (unveränderlich kopiert); sonst `QB_CUBIE_PYLINT_PATH`, `PATH` oder `python -m pylint`. |
-| `excludes` | `Sequence[str] \| None = None` | Wird bei `Path`-Zielen deterministisch sortiert (`sorted(self._excludes)`) als `--ignore-paths=.*<muster>.*,...` übergeben; auch über `register_excludes(excludes: Sequence[str])` ergänzbar. |
+| `excludes` | `Sequence[str] \| None = None` | Wird bei `Path`-Zielen deterministisch sortiert (`sorted(self._excludes)`) und über `_escape_pylint_path_pattern` Backslash-frei per Zeichenklassen-Escaping (z. B. `.*[.]venv.*`) als `--ignore-paths=...` übergeben; auch über `register_excludes(excludes: Sequence[str])` ergänzbar. |
 | `disable` | `Sequence[str] \| None = None` | Fügt `--disable=<regeln>` hinzu. |
 | `extra_args` | `Sequence[str] \| None = None` | Hängt zusätzliche CLI-Flags **am Ende** (nach `--disable` und `--ignore-paths`, vor dem Target) an (Keyword-only), sodass gezielte Überschreibungen wie `Pylint(disable=["all"], extra_args=["--enable=unreachable"])` möglich bleiben. |
+
+**Backslash-freies Regex-Escaping für `excludes`:** Pylints `--ignore-paths`-Parser transformiert Muster intern über `PureWindowsPath`. Backslashes aus `re.escape` (wie `\.venv`) würden dort als Pfadtrenner gedeutet und sowohl Ausschlüsse auf relativen Pfaden (`Path(".")` mit `.venv/ignored.py`) als auch 1-Zeichen-Präfixe (wie `xvenv.py` oder `xgit.py`) brechen. Der Adapter maskiert Regex-Metazeichen (`.+*?(){}|$`) daher über `_escape_pylint_path_pattern` Backslash-frei als Zeichenklassen (z. B. `.*[.]venv.*`, `.*[.]git.*`), sodass `.venv/` und `.git/` auf relativen wie absoluten Pfaden zuverlässig ausgeschlossen bleiben, während Module wie `pyvenv.py`, `xvenv.py` oder `digit.py` vollständig geprüft werden.
 
 **`STATE-GUARD`-Validierung:** `executable` lehnt leere/Whitespace-Strings, leere Sequenzen, leere Einträge und Nicht-String-Typen ab (`TypeError`/`ValueError` mit `STATE-GUARD:`) und schützt übergebene Sequenzen gegen nachträgliche Mutation. `excludes` und `register_excludes(...)` verlangen eine `Sequence[str]` (bare Strings wie `excludes=".venv"`, `bytes`, `dict` oder Nicht-String-Elemente lösen `TypeError("STATE-GUARD: ...")` aus). `disable` und `extra_args` verlangen Sequenzen nichtleerer Strings (bare Strings wie `disable="C0114"` $\to$ `TypeError`, leere/Whitespace-Einträge $\to$ `ValueError`).
 
@@ -170,11 +172,14 @@ Der `MyPy`-Adapter bietet neben `executable` und `excludes` gezielte Keyword-Opt
 
 | Option | Typ & Default | Wirkung im MyPy-Aufruf |
 | :--- | :--- | :--- |
+| `excludes` | `Sequence[str] \| None = None` | Wird bei `Path`-Zielen sortiert und über `re.escape(excl)` geschützt als `--exclude (?i)<escaped>` (z. B. `(?i)\.venv`) übergeben; auch über `register_excludes(excludes: Sequence[str])` ergänzbar. |
 | `strict` | `bool = False` | Fügt `--strict` hinzu. |
 | `warn_unreachable` | `bool = False` | Fügt `--warn-unreachable` hinzu (erkennt unerreichbare Zweige). |
 | `check_untyped_defs` | `bool = False` | Fügt `--check-untyped-defs` hinzu (prüft auch untypisierte Funktionsrümpfe). |
 | `config_file` | `str \| Path \| None = None` | Fügt `--config-file <pfad>` hinzu. |
 | `extra_args` | `Sequence[str] \| None = None` | Hängt zusätzliche CLI-Flags **am Ende** (nach Standard-Flags und `--exclude`) an, sodass gezielte Überschreibungen möglich bleiben. |
+
+**Regex-Schutz für `excludes`:** `MyPy` schützt jedes Ausschlussmuster über `re.escape(excl)` (z. B. `--exclude (?i)\.venv` bzw. `--exclude (?i)\.git`), sodass der Punkt in `.venv`/`.git` literal gematcht wird und Dateien wie `pyvenv.py` oder `digit.py` nicht versehentlich ausgeschlossen werden.
 
 **`STATE-GUARD`-Validierung:** Alle Bool-Optionen (`strict`, `warn_unreachable`, `check_untyped_defs`) erfordern strikt `bool` (`TypeError` bei `int` oder `None`). `config_file` akzeptiert nur nichtleere Strings, `Path` oder `None` (`ValueError` bei Leerstring, `TypeError` bei sonstigen Typen). `extra_args` verlangt eine Sequenz nichtleerer Strings (einzelne Strings lösen `TypeError`, leere/Whitespace-Einträge `ValueError` aus).
 

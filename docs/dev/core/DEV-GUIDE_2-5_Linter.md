@@ -60,7 +60,7 @@ Die `AstLinter`-Klasse agiert nicht als eigentlicher Linter, sondern als "Statef
 ### 2.2 `Pylint` (Das Backend)
 Implementiert das `Linter`-Protokoll in `src/qb_cubie/core/linters/pylint.py` (`QB_CUBIE_PYLINT_PATH`, enthalten im Extra `qb-cubie[linters]`) mit dem Konstruktor `Pylint(executable=None, excludes=None, disable=None, *, extra_args=None)` in voller Konfigurations- und Guard-Parität zu `MyPy` und `Ruff`.
 * **`STATE-GUARD`-Validierung:** `executable` (`_validate_executable`, unveränderlich gespeichert und in `_resolve_executable()` defensiv als neue `list` zurückgegeben), `excludes` & `register_excludes(excludes: Sequence[str])` (`validate_str_sequence`), sowie `disable` und das keyword-only `extra_args` (`_validate_non_empty_str_sequence`) werden fail-fast gegen bare Strings, Leer-/Whitespace-Einträge und ungültige Typen geprüft.
-* **Kanonische CLI-Flag-Komposition (`_build_command`):** `[*executable, "-f", "json"]`, gefolgt von optionalem `--disable=<regeln>`, bei `Path`-Zielen deterministisch sortiertem `--ignore-paths=.*<muster>.*,...` (`sorted(self._excludes)`) und abschließend `extra_args` (vor `--from-stdin mock_module` bzw. `<pfad>`). Ausschlüsse filtern nur den Analyseumfang und entziehen dem Linter-Prozess keine OS-Rechte.
+* **Kanonische CLI-Flag-Komposition (`_build_command`):** `[*executable, "-f", "json"]`, gefolgt von optionalem `--disable=<regeln>`, bei `Path`-Zielen deterministisch sortiertem `--ignore-paths=.*<escaped>.*,...` (`sorted(self._excludes)`) und abschließend `extra_args` (vor `--from-stdin mock_module` bzw. `<pfad>`). Dabei maskiert `_escape_pylint_path_pattern()` Regex-Metazeichen (`_PYLINT_REGEX_META = frozenset(".+*?(){}|$")`) **Backslash-frei per Zeichenklassen-Escaping** (z. B. `.venv` → `.*[.]venv.*`), weil Pylints `--ignore-paths`-Parser Muster intern über `PureWindowsPath` transformiert und Backslashes aus `re.escape` sonst relative Pfade (`Path(".")`) sowie 1-Zeichen-Präfixe (`xvenv.py`) brechen würden. Ausschlüsse filtern nur den Analyseumfang und entziehen dem Linter-Prozess keine OS-Rechte.
 * **Silent Failure Prevention:** `_guard_process_success()` akzeptiert ausschließlich Exitcode `0` oder Kombinationen der Diagnosebits `1..16` (Bitmaske `~31` und negative Exitcodes lösen `RuntimeError` aus); `_read_analysis()` verlangt valides JSON-Diagnose-Schema und bei Exitcode `!= 0` mindestens eine Diagnose.
 
 ### 2.3 `MyPy` (Das Typprüfungs-Backend)
@@ -69,7 +69,7 @@ Implementiert das `Linter`-Protokoll in `src/qb_cubie/core/linters/mypy.py` (`QB
 * **Kanonische CLI-Flag-Komposition (`_build_command` & `_option_flags`):** Der Aufruf wird deterministisch zusammengesetzt:
   1. `[*executable, "--show-error-codes", "--no-error-summary"]`
   2. Konfigurierte Flags in fester Reihenfolge: `--strict`, `--warn-unreachable`, `--check-untyped-defs`, `--config-file <pfad>`
-  3. Bei `Path`-Zielen sortierte Ausschlüsse als `--exclude (?i)<muster>`
+  3. Bei `Path`-Zielen sortierte, über `re.escape(excl)` geschützte Ausschlüsse als `--exclude (?i)<escaped>` (z. B. `(?i)\.venv`, sodass Dateien wie `pyvenv.py` nicht ausgeschlossen werden)
   4. `extra_args` am Ende (vor dem Target `-c <code_str>` bzw. `<pfad>`), damit Nutzer-Overrides Vorrang erhalten.
 * **Status- und Parser-Vertrag:** Akzeptiert ausschließlich Exitcode `0` oder `1`, erzwingt für jede nichtleere Ausgabezeile einen Match gegen `_MYPY_REGEX` und verlangt bei Exitcode `1` mindestens eine Diagnose mit `severity == "error"`.
 
