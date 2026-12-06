@@ -23,10 +23,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 REQUIRED_PUBLIC_BASE_EXPORTS: tuple[str, ...] = (
     "EBT",
+    "RBT",
+    "HeadlessReviewer",
+    "HumanReviewer",
     "WorldState",
     "UNSPECIFIED",
     "ExceptionExpectation",
     "TagMetadata",
+    "RunTrace",
     "ReviewTrace",
     "ReviewTraceReporter",
     "JsonReporter",
@@ -37,7 +41,9 @@ REQUIRED_PUBLIC_BASE_EXPORTS: tuple[str, ...] = (
     "MSGspecCodec",
     "TempFS",
     "PyVenv",
+    "ArenaBuilder",
     "DeviceResources",
+    "DocEnsurance",
     "Linter",
     "LinterDiagnostic",
     "AstLinter",
@@ -56,19 +62,43 @@ REQUIRED_PUBLIC_BASE_EXPORTS: tuple[str, ...] = (
 
 _CONSUMER_EXPORTS_SNIPPET = (
     "from qb_cubie import (\n"
+    "    ArenaBuilder,\n"
     "    AstLinter,\n"
     "    CstLinter,\n"
+    "    DocEnsurance,\n"
     "    EBT,\n"
+    "    HeadlessReviewer,\n"
+    "    HumanReviewer,\n"
     "    MyPy,\n"
     "    Pylint,\n"
     "    PyVenv,\n"
+    "    RBT,\n"
     "    Ruff,\n"
+    "    RunTrace,\n"
     "    TempFS,\n"
     "    WorldState,\n"
     ")\n"
     "ws: WorldState = WorldState(args=([1, 2],), returns=3)\n"
     "case: EBT = EBT(target=sum, pre=ws, post=ws)\n"
-    "_exports = (TempFS, PyVenv, AstLinter, CstLinter, MyPy, Pylint, Ruff, case)\n"
+    "trace: RunTrace = case.run()\n"
+    "_ok: bool = trace.evaluation\n"
+    "_exports = (\n"
+    "    ArenaBuilder,\n"
+    "    AstLinter,\n"
+    "    CstLinter,\n"
+    "    DocEnsurance,\n"
+    "    HeadlessReviewer,\n"
+    "    HumanReviewer,\n"
+    "    MyPy,\n"
+    "    Pylint,\n"
+    "    PyVenv,\n"
+    "    RBT,\n"
+    "    Ruff,\n"
+    "    TempFS,\n"
+    "    case,\n"
+    "    trace,\n"
+    "    _ok,\n"
+    ")\n"
 )
 
 _CONSUMER_NEGATIVE_SNIPPET = (

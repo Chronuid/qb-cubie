@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import arenas, ebt, linter, linters, multiprocessors, protocols, rbt, reporter, service_core
 from .arenas.tempfs import TempFS
-from .arenas.pyvenv import PyVenv
+from .arenas.pyvenv import ArenaBuilder, PyVenv
 from .arenas.codecs import CloudpickleCodec, MSGspecCodec, PickleCodec
 from .protocols import (
     WorldState,
@@ -13,6 +13,7 @@ from .protocols import (
     UNSPECIFIED,
     ExceptionExpectation,
     TagMetadata,
+    RunTrace,
     ReviewTrace,
     ReviewTraceReporter,
 )
@@ -20,6 +21,7 @@ from .reporter import JsonReporter, PytestReporter
 from ._execution import RemoteException
 from .linter import Linter, LinterDiagnostic, AstLinter, SourceRule, SourceLinter, CstRule, CstLinter
 from .ebt import EBT
+from .rbt import HeadlessReviewer, HumanReviewer, RBT
 from .linters.mypy import MyPy
 from .linters.pylint import Pylint
 from .linters.ruff import Ruff
@@ -48,6 +50,7 @@ __all__ = [
     "UNSPECIFIED",
     "ExceptionExpectation",
     "TagMetadata",
+    "RunTrace",
     "ReviewTrace",
     "ReviewTraceReporter",
     "JsonReporter",
@@ -58,8 +61,12 @@ __all__ = [
     "MSGspecCodec",
     "TempFS",
     "PyVenv",
+    "ArenaBuilder",
     "DeviceResources",
     "EBT",
+    "RBT",
+    "HeadlessReviewer",
+    "HumanReviewer",
     "Linter",
     "LinterDiagnostic",
     "AstLinter",

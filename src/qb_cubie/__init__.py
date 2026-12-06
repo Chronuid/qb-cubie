@@ -15,9 +15,12 @@
 # `protocols` & `WorldState`:
 #     Defines foundational protocols, execution states, and IPC serialization codecs.
 
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
+
 from .core import ebt, multiprocessors, protocols, rbt, reporter
 from .core.arenas.tempfs import TempFS
-from .core.arenas.pyvenv import PyVenv
+from .core.arenas.pyvenv import ArenaBuilder, PyVenv
 from .core.arenas.codecs import CloudpickleCodec, MSGspecCodec, PickleCodec
 from .core.protocols import (
     WorldState,
@@ -25,6 +28,7 @@ from .core.protocols import (
     UNSPECIFIED,
     ExceptionExpectation,
     TagMetadata,
+    RunTrace,
     ReviewTrace,
     ReviewTraceReporter,
 )
@@ -32,6 +36,7 @@ from .core.reporter import JsonReporter, PytestReporter
 from .core._execution import RemoteException
 from .core.linter import Linter, LinterDiagnostic, AstLinter, SourceRule, SourceLinter, CstRule, CstLinter
 from .core.ebt import EBT
+from .core.rbt import HeadlessReviewer, HumanReviewer, RBT
 from .core.linters.mypy import MyPy
 from .core.linters.pylint import Pylint
 from .core.linters.ruff import Ruff
@@ -42,11 +47,15 @@ from .core.linters.rules import (
     TagContractRule,
 )
 
+if TYPE_CHECKING:
+    from .core.services.doc_ensurance import DocEnsurance as DocEnsurance
+
 __all__ = [
     "WorldState",
     "UNSPECIFIED",
     "ExceptionExpectation",
     "TagMetadata",
+    "RunTrace",
     "ReviewTrace",
     "ReviewTraceReporter",
     "JsonReporter",
@@ -57,13 +66,18 @@ __all__ = [
     "MSGspecCodec",
     "TempFS",
     "PyVenv",
+    "ArenaBuilder",
     "DeviceResources",
     "ebt",
     "EBT",
     "multiprocessors",
     "protocols",
     "rbt",
+    "RBT",
+    "HeadlessReviewer",
+    "HumanReviewer",
     "reporter",
+    "DocEnsurance",
     "Linter",
     "LinterDiagnostic",
     "AstLinter",
@@ -79,3 +93,10 @@ __all__ = [
     "NoLonelyNegationRule",
     "TagContractRule",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily resolve top-level service exports without loading services on core import."""
+    if name == "DocEnsurance":
+        return getattr(import_module(".core.services.doc_ensurance", __name__), name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

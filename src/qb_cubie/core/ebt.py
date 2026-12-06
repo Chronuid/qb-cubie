@@ -5,7 +5,7 @@ import functools
 import re as re
 import time
 import uuid
-from typing import Any, Callable as Callable, List, Optional, Set
+from typing import Any, Callable as Callable, Final, List, Optional, Set
 
 from . import _ebt_evaluation, _ebt_validation
 from ._ebt_snapshot import (
@@ -22,6 +22,8 @@ from .protocols import (
     evaluate_step_logic, validate_bool_expect, validate_tags,
 )
 from .reporter import PytestReporter
+
+_DEFAULT_REPORTER: Final[PytestReporter] = PytestReporter()
 
 
 # ========== EXAMPLE-BASED-TESTING =====================================================================================
@@ -54,7 +56,7 @@ class EBT:
         pre: StateInput = None,
         post: StateInput = None,
         expect: bool = True, custom_id: Optional[str] = None,
-        reporter: Reporter[RunTrace] | None = PytestReporter(),
+        reporter: Reporter[RunTrace] | None = _DEFAULT_REPORTER,
         multiprocessing: bool = False,
         multiprocessors: Optional[List[Multiprocessor]] = None,
         tags: TagMetadata = None, *, max_workers: int | None = None,
@@ -74,15 +76,14 @@ class EBT:
 
     # ---------- SERVICES ----------------------------------------------------------------------------------------------
 
-    def run(self) -> RunTrace | None:
+    def run(self) -> RunTrace:
         """Execute a fresh run and return a detached historical snapshot."""
         __tracebackhide__ = True
         started = self._start_run()
         self._arrange()
         self._validate()
         self._run_duration = time.perf_counter() - started
-        self._report()
-        return self.run_trace
+        return self._report()
 
     @property
     def pre(self) -> list[WorldState]:
@@ -191,14 +192,16 @@ class EBT:
         else:
             self._validate_multiprocess()
 
-    def _report(self) -> None:
-        """Evaluates the run and delegates the Result to the reporter if present."""
+    def _report(self) -> RunTrace:
+        """Evaluate the run, dispatch the trace to the reporter, and return it."""
         __tracebackhide__ = True
         self._evaluate_run()
-        if not self.run_trace:
+        if self.run_trace is None:
             raise TypeError("STATE-GUARD: No run_trace found.")
+        trace = self.run_trace
         if self.reporter:
-            self.reporter.report(self.run_trace)
+            self.reporter.report(trace)
+        return trace
 
     # ---------- PROCESSING-STRATEGIES ---------------------------------------------------------------------------------
 

@@ -292,7 +292,7 @@ class RunTrace:
     expect: bool
     arena: Optional[Arena] = None
     traces: Optional[List[EvaluationTrace]] = None
-    evaluation: Optional[bool] = None
+    evaluation: bool = False
     duration: Optional[float] = None
     pre_quantor: Quantor = "all"
     post_quantor: Quantor = "exists"

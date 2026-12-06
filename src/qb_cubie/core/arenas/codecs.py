@@ -80,13 +80,13 @@ class MSGspecCodec:
     def _serialization_error(error: TypeError) -> TypeError:
         return TypeError(
             "**It is strongly recommended to use stateless static methods or classmethods.**\n"
-            "Instance rehydration via IPC is experimental and may fail for complex objects.\n\n",
-            f"IPC Serialization Error: {str(error)}\n\n"
+            "Instance rehydration via IPC is experimental and may fail for complex objects.\n\n"
+            f"IPC Serialization Error: {error}\n\n"
             "By default, the MSGspecCodec supports only primitive data types.\n"
             "Since the payload contains complex objects (e.g., in the target instance's __dict__ or as an argument),\n"
             "**simplify the payload** or explicitly assign a more capable codec to the arena for complex support:\n"
-            "> `PyVenv(codec=qb_cubie.CloudpickleCodec()`\n"
-            "> Note: CloudpickleCodec cant isolate the host dependencies from the arena yet.)"
+            "> `PyVenv(codec=qb_cubie.CloudpickleCodec())`\n"
+            "> Note: CloudpickleCodec cannot isolate host dependencies from the arena yet."
         )
 
     @classmethod
@@ -135,11 +135,6 @@ class CloudpickleCodec:
     file_suffix = ".cpkl"
     requirements = ["cloudpickle"]
 
-    def __init__(self, isolation: int = 1):
-        """Configure serialization with an experimental dependency-isolation setting."""
-        # The isolation hook is currently a placeholder for both supported levels.
-        self.isolation = isolation
-
     # ----- Services ---------------------------------------------------------------------------------------------------
 
     def dump(self, obj: Any, path: str) -> None:
@@ -169,11 +164,10 @@ class CloudpickleCodec:
 
     # ----- Utilities (Workers) ----------------------------------------------------------------------------------------
 
-    def _serialize_payload(self, target, args, kwargs, decontams, capture, path) -> None:
+    @staticmethod
+    def _serialize_payload(target, args, kwargs, decontams, capture, path) -> None:
         import cloudpickle  # type: ignore[import-untyped]
 
-        if self.isolation >= 1:
-            self._apply_dependency_isolation()
         payload = {"target": target, "args": args, "kwargs": kwargs,
                    "decontams": decontams, "capture_exception": capture}
         with open(path, "wb") as stream:
@@ -211,10 +205,6 @@ class CloudpickleCodec:
 
         for module in modules:
             cloudpickle.unregister_pickle_by_value(module)
-
-    def _apply_dependency_isolation(self):
-        """Reserve the hook for future dependency isolation."""
-        pass
 
 
 _DETACH_BOOTSTRAP = """\
