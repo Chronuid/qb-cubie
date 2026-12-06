@@ -43,7 +43,7 @@ Diese Referenz beschreibt die vorhandene Implementierung von Cubie 0.1.5, abgegl
 | `post.arena` | Ein String oder ein Objekt mit `env_path` liefert den Vergleichspfad für den Arena-Dateiabgleich. Andere Objekte liefern keine solche Vergleichsvorlage. |
 | `fs` | Dictionary `{Zielpfad: Hostquelle}` oder Sammlung von Hostpfaden (`set`, `list`, `tuple`), die EBT nach Basename zu einem Dictionary normalisiert. Einzelne Pfadstrings werden nicht unterstützt. Die Normalisierung verändert den übergebenen `WorldState`. |
 | `pre.fs` | Kopiervorlage für die explizit gewählte Arena. Quellen dürfen Dateien oder Verzeichnisse sein. |
-| `post.fs` | Vergleichsvorlage für die angegebenen Pfade oder Prädikate, die einen `pathlib.Path` erhalten. Leeres `fs` aktiviert keine Prüfung auf einen leeren Workspace. |
+| `post.fs` | Vergleichsvorlage für die angegebenen relativen Pfade (auf den Workspace eingegrenzt via `STATE-GUARD` / `ValueError`) oder Prädikate, die einen `pathlib.Path` erhalten. Leeres `fs` aktiviert keine Prüfung auf einen leeren Workspace. |
 | `target` | Ohne Arena und in `TempFS` ein Callable. `PyVenv` unterstützt zusätzlich String-Referenzen; ihre Auflösung übernimmt der Codec. Ein Aufruf wie `target=my_func()` führt die Funktion schon beim Aufbau des Tests aus. |
 | `post.raises` | `ExceptionExpectation(exception_type, match=None)` fordert einen Target-Fehler des Typs oder einer Unterklasse mit optionalem Meldungsregex. Darf im selben Zustand nicht mit `returns` kombiniert werden. |
 | `outcome.exception` | Beobachtete Target-Exception oder `None`. Bei einer Exception ist `outcome.returns is UNSPECIFIED`. PyVenv liefert eine beschreibende `RemoteException`. |
@@ -184,13 +184,30 @@ Kopieren dereferenziert. Symlinks innerhalb kopierter Verzeichnisbäume bleiben
 erhalten, sofern sie auch am Ziel innerhalb des Workspace aufgelöst werden können.
 Das gilt ebenfalls für interne Links auf noch nicht existierende Dateien.
 Ausbrechende oder zyklische Linkketten werden vor Target-Ausführung abgewiesen;
-auch spätere Mappings dürfen frühere Links nicht nach außen umlenken. Die Prüfung
-gilt für die FS-Hydrierung, nicht für `post.fs`-Vergleiche oder Target-Dateizugriffe.
+auch spätere Mappings dürfen frühere Links nicht nach außen umlenken. Die
+Hydrierungsprüfung gilt nicht für beliebige Target-Dateizugriffe zur Laufzeit.
 Die getrennt neben dem fachlichen Workspace geklonte `PyVenv`-Basis (`.venv`) bleibt
 eine vertrauenswürdige Eingabe und liegt außerhalb der Hydrierungsgrenze: Ihre
 Interpreter-Links werden nicht pauschal verboten, können aber durch `pre.fs` weder
 erreicht noch als Schreibziele nach außen genutzt werden (fachliche `pre.fs`-Pfade wie
 `".venv"` oder `".venv/..."` landen ausschließlich im Workspace).
+
+Auch `post.fs`-Schlüssel werden zweistufig per `STATE-GUARD` (`ValueError`) auf den
+Workspace eingegrenzt: Bereits in `EBT._arrange()` (`_normalized_states()`, vor
+`arena.setup()`, vor Mutation von `state.fs` und vor Target-Ausführung) sowie erneut
+als Defense-in-Depth in `_ebt_evaluation.evaluate_fs()` (noch vor der Prüfung auf
+fehlendes `outcome_fs`) weist `validate_fs_key()` Nicht-String-/`bytes`-Pfade,
+Leerstrings (`""`), NUL-Bytes (`\x00`), absolute sowie Windows-Drive- und UNC-Pfade
+(`/`, `\`, `C:\...`, `C:rel`, `\\server\share\...`) und lexikalische `..`-Ausbrüche
+über POSIX- wie Backslash-Trenner ab. Bei der Auswertung prüft `_confine_fs_path()`
+zusätzlich schrittweise Laufzeit-Symlinks (mit Schleifen-/Tiefenlimit `40`) und
+Windows-Junctions gegen den aufgelösten Workspace-Root; Ausbrüche propagieren als
+`ValueError("STATE-GUARD: ...")` unabhängig von `expect=False`, `reporter=None` und
+Multiprocessing (bei Laufzeitausbrüchen nach Arena-Cleanup). Erlaubte relative Pfade
+innerhalb des Workspace (einschließlich `"."` und intern auflösbarer `..`-Segmente wie
+`"a/b/../c.txt"`) sowie interne Symlinks bleiben zulässig; der an Prädikate übergebene
+`pathlib.Path` wird nicht vorab dereferenziert, sodass Symlink-Prüfungen wie
+`p.is_symlink()` erhalten bleiben.
 
 `TempFS` und `PyVenv` erhalten Benutzerrechte, verfügbare Netzwerkzugänge und Hostzugriffsmöglichkeiten. Temporäre Arbeitsordner und virtuelle Umgebungen sind keine OS-Sicherheitsgrenzen. Auch der Codec schafft keine solche Grenze. Pickle/Cloudpickle können bei der Deserialisierung Code ausführen. `CloudpickleCodec(isolation=1)` ruft einen leeren Platzhalter auf und bietet keine zusätzliche Dependency-Isolation.
 
@@ -241,7 +258,7 @@ In `RBT._report()` gilt bei der Tag-Weitergabe **Reviewer-Vorrang**: Liefert der
 
 Jeder `.run()`-Aufruf beginnt mit einer neuen Lauf-ID, leeren Traces und Outcomes sowie zurückgesetzter Bewertung und Laufzeit. Eine Instanz kann nacheinander wiederverwendet werden. Nach einem Ausführungsabbruch bleibt `run_trace` leer; nach einer Reporter-Assertion ist das abgeschlossene, fehlgeschlagene Ergebnis verfügbar.
 
-Zustandslisten, Quantor-Wrapper, `tags` (`TagMetadata`) und `expect`-Flags (`bool`-Typ sowie das Verbot von `expect=False` in `pre` und unter `post_quantor="exists"`) werden beim Aufbau der EBT-Instanz und vor jedem Lauf in `_arrange()` geprüft. FS-Kurzformen werden vor jedem Lauf auf Namenskollisionen geprüft. Damit werden auch nachträgliche In-Place-Mutationen (etwa `case.post[0].expect = False`, `case.post.append(...)` oder ungültige Einträge in `case.tags`) vor der Ausführung validiert. Bei wiederholten `.run()`-Aufrufen ohne Neuzuweisung von `case.pre` bzw. `case.post` (sowie bei In-Place-Listenmutationen) bleiben explizit deklarierte Quantoren (`pre_quantor`, `post_quantor`) erhalten; wird `case.pre` oder `case.post` hingegen ohne Quantor-Dictionary neu zugewiesen (Einzel-`WorldState`, Liste oder `None`), setzt `_arrange()` den jeweiligen Quantor auf seinen Standardwert (`pre_quantor="all"`, `post_quantor="exists"`) zurück. Konfigurationsfehler propagieren unabhängig von `expect=False` und `reporter=None`.
+Zustandslisten, Quantor-Wrapper, `tags` (`TagMetadata`) und `expect`-Flags (`bool`-Typ sowie das Verbot von `expect=False` in `pre` und unter `post_quantor="exists"`) werden beim Aufbau der EBT-Instanz und vor jedem Lauf in `_arrange()` geprüft. FS-Kurzformen werden vor jedem Lauf auf Namenskollisionen und `post.fs`-Schlüssel lexikalisch auf Workspace-Confinement geprüft. Damit werden auch nachträgliche In-Place-Mutationen (etwa `case.post[0].expect = False`, `case.post.append(...)` oder ungültige Einträge in `case.tags`) vor der Ausführung validiert. Bei wiederholten `.run()`-Aufrufen ohne Neuzuweisung von `case.pre` bzw. `case.post` (sowie bei In-Place-Listenmutationen) bleiben explizit deklarierte Quantoren (`pre_quantor`, `post_quantor`) erhalten; wird `case.pre` oder `case.post` hingegen ohne Quantor-Dictionary neu zugewiesen (Einzel-`WorldState`, Liste oder `None`), setzt `_arrange()` den jeweiligen Quantor auf seinen Standardwert (`pre_quantor="all"`, `post_quantor="exists"`) zurück. Konfigurationsfehler propagieren unabhängig von `expect=False` und `reporter=None`.
 
 Die Vorzustände werden vor der Target-Ausführung erfasst. Aufgezeichnete Zustände, verschachtelte Rückgabewerte, Diffs und die Arena-Metadaten werden mittels `deepcopy` von den gelieferten Objekten getrennt. Diese Objekte müssen tief kopierbar sein; Kopierfehler werden weitergegeben. Spätere Läufe und Änderungen an den ursprünglichen Daten verändern zurückgegebene Ergebnisse nicht. Die Ergebnis-Dataclasses sind weiterhin durch den Empfänger veränderbar. Workspace-Pfade sind keine archivierten Dateiinhalte.
 

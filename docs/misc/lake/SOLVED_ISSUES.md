@@ -35,6 +35,19 @@ Sobald ein Bug-Fix vollständig in einem veröffentlichten Release im [`CHANGELO
 
 ## Archivierte Bug-Fixes
 
+### [BUG-010] `DocFrameBrokenRoute` (`_LINK_TARGET_RE`) schneidet Markdown-Linkziele bei Dateinamen mit Klammern ab
+
+- **Status:** Behoben *(Unreleased / nach `v0.1.5` — Zyklus `run_004_gutachten/RUN-5`, Test-Commit `c1ee309b`, Fix-Commit `40fe1724`)*
+- **Schweregrad:** Niedrig
+- **Bereich:** `src/qb_cubie/core/services/doc_frame/_markdown_links.py`, `src/qb_cubie/core/services/doc_frame/doc_frame_rules.py`, `tests/tests_core/tests_services/tests_doc_frame/test_bug_010_balanced_links.py`
+
+**Ursache & Lösung:**  
+- **Zustandsbasierter Pure-Domain-Link-Scanner (`src/qb_cubie/core/services/doc_frame/_markdown_links.py`, `40fe1724`):** Ersetzt die beiden Zeichenklassen-Regexes `_LINK_TARGET_RE` und `_STANDARD_MD_LINK_RE` durch `MarkdownLink(is_image, label, target, closed)` und `iter_markdown_links()`. Der Scanner filtert Fenced Code Blocks über `FenceTracker`, überspringt Escape-Sequenzen sowie CommonMark-Inline-Code-Spans (inkl. literaler Behandlung ungeschlossener Backtick-Runs), parst beliebig tief balancierte Klammern (`./report(1).md`, `./a(b(c)).md`), escapte Klammern (`\(`, `\)`), Winkelklammern (`<./report (1).md>`), optionale Link-Titel (`"..."`, `'...'`, `(...)`) sowie verschachtelte Bild-Labels und markiert unbalancierte bzw. ungeschlossene Links explizit mit `closed=False`.
+- **Integration in `DocFrameBrokenRoute` & `DocFrameFootLinks` (`src/qb_cubie/core/services/doc_frame/doc_frame_rules.py`, `40fe1724`):** `_find_broken_link_in_content()` trennt weiterhin `#anchor`- und `?query`-Anteile ab, überspringt externe Schemata (`http://`, `https://`, `mailto:`), meldet ungeschlossene lokale Links (`not link.closed`) deterministisch als `DOCFRAME-BROKEN-ROUTE` und prüft vollständige lokale Pfade gegen `workspace.has_path(...)`. `_has_markdown_links()` verlangt geschlossene Nicht-Bild-Links mit nichtleerem Label und Ziel, sodass Code-Spans oder ungeschlossene Links `DocFrameFootLinks` nicht mehr täuschen.
+- **Vertragstests (`tests/tests_core/tests_services/tests_doc_frame/test_bug_010_balanced_links.py`, `c1ee309b`):** Prüfen balancierte/verschachtelte Klammern, Winkelklammern, optionale Titel, `#anchor`/`?query`-Fragmente, `DocFrame.update()` $\to$ `DocFrame.check()`-Roundtrips, fehlende geklammerte Ziele und unbalancierte Links, Ignorieren von Code-Spans/Code-Fences/externen URLs, ungeschlossene Backticks, verschachtelte Bild-Labels sowie `DocFrameFootLinks`-Parität.
+
+---
+
 ### [BUG-012] Paket `qb_cubie` liefert keine PEP-561-Markerdatei `py.typed` aus
 
 - **Status:** Behoben *(Unreleased / nach `v0.1.5` — Zyklus `run_004_gutachten/RUN-2`, Test-Commit `ab5e2de0`, Fix-Commit `92223afa`)*
@@ -189,6 +202,7 @@ Sobald ein Bug-Fix vollständig in einem veröffentlichten Release im [`CHANGELO
 [↦ | Feature-Drafts: Virtualisierung | ↤](../../feature-drafts/virtualization/README.md)  
 
 [↦ | Analyse: Möglichkeiten zum Bau eines Analyse-Werkzeugs für EBT-Case-Coverage auf Quellcode-Objekten | ↤](./ANALYSIS_COVERAGE_OPTIONS.md)  
+[↦ | GREEN_AUDIT — `run_004_gutachten/RUN-3` / `PHASE_GREEN` (`E4`, `M3`, `H-G1`: Wheel-Entschlackung) | ↤](./GREEN_AUDIT_RUN-004-RUN-3.md)  
 [↦ | Hypothesen: Modulare TGD-Knoten-Handbücher (`docs/tgd/`) & Minimal-Orchestrierung | ↤](./HYPOTHESIS_TGD-NODES.md)  
 [↦ | Archiv behobener Bugs (`SOLVED_ISSUES.md`) | ↤](./SOLVED_ISSUES.md)  
 
