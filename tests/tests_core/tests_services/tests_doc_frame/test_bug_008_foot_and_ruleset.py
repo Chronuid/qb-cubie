@@ -212,7 +212,7 @@ def test_ebt_m1_preset_optional_foot_flags(pattern: FramePattern, expected_optio
     """Mutant M1: Standard presets expose exact optional_foot booleans."""
 
     def read_flag() -> bool:
-        return getattr(pattern, "optional_foot")  # noqa: B009
+        return pattern.optional_foot
 
     EBT(
         target=read_flag,
@@ -266,7 +266,7 @@ def test_ebt_m2_curated_footer_checked_and_preserved_byte_identical(
         initial_text = doc_path.read_text(encoding="utf-8")
         check_before = DocFrame.check(
             target=root,
-            rules=REPO_DOCFRAME_RULES,  # type: ignore[arg-type]
+            rules=REPO_DOCFRAME_RULES,
             excludes=("experiments",),
             reporter=None,
         )
@@ -339,7 +339,7 @@ def test_ebt_m3_manual_mode_preserves_empty_and_centered_foot(preset_id: str, va
         after_second = doc_path.read_text(encoding="utf-8")
         check_report = DocFrame.check(
             target=root,
-            rules=CUBIE_DOCFRAME_RULE_SET,  # type: ignore[arg-type]
+            rules=CUBIE_DOCFRAME_RULE_SET,
             excludes=("experiments",),
             reporter=None,
         )
@@ -381,7 +381,7 @@ def test_ebt_m3_invalid_foot_mode_raises_state_guard(action: str) -> None:
             return DocFrame.update(target=root, excludes=("experiments",))
         return DocFrame.check(
             target=root,
-            rules=CUBIE_DOCFRAME_RULE_SET,  # type: ignore[arg-type]
+            rules=CUBIE_DOCFRAME_RULE_SET,
             excludes=("experiments",),
             reporter=None,
         )
@@ -412,7 +412,7 @@ def test_ebt_m4_strict_frame_1_rejects_manual_mode(action: str) -> None:
             return DocFrame.update(target=root, excludes=("experiments",))
         return DocFrame.check(
             target=root,
-            rules=CUBIE_DOCFRAME_RULE_SET,  # type: ignore[arg-type]
+            rules=CUBIE_DOCFRAME_RULE_SET,
             excludes=("experiments",),
             reporter=None,
         )
@@ -451,14 +451,14 @@ def test_ebt_m4_strict_frame_1_still_normalizes_and_flags_foot(
         doc_path = _seed_preset_doc(root, "CUBIE_DOC_FRAME_1", foot_block)
         before = DocFrame.check(
             target=root,
-            rules=CUBIE_DOCFRAME_RULE_SET,  # type: ignore[arg-type]
+            rules=CUBIE_DOCFRAME_RULE_SET,
             excludes=("experiments",),
             reporter=None,
         )
         upd = DocFrame.update(target=root, excludes=("experiments",))
         after = DocFrame.check(
             target=root,
-            rules=CUBIE_DOCFRAME_RULE_SET,  # type: ignore[arg-type]
+            rules=CUBIE_DOCFRAME_RULE_SET,
             excludes=("experiments",),
             reporter=None,
         )
@@ -547,7 +547,7 @@ def test_ebt_m5_auto_signature_default_empty_and_mode_auto(
         doc_path = _seed_preset_doc(root, preset_id, foot_block)
         before = DocFrame.check(
             target=root,
-            rules=CUBIE_DOCFRAME_RULE_SET,  # type: ignore[arg-type]
+            rules=CUBIE_DOCFRAME_RULE_SET,
             excludes=("experiments",),
             reporter=None,
         )
@@ -555,7 +555,7 @@ def test_ebt_m5_auto_signature_default_empty_and_mode_auto(
         second_upd = DocFrame.update(target=root, excludes=("experiments",))
         after = DocFrame.check(
             target=root,
-            rules=CUBIE_DOCFRAME_RULE_SET,  # type: ignore[arg-type]
+            rules=CUBIE_DOCFRAME_RULE_SET,
             excludes=("experiments",),
             reporter=None,
         )
@@ -607,7 +607,7 @@ def test_ebt_m6_footless_frame_2_and_3_pass_with_warning(preset_id: str, expecte
         _seed_preset_doc(root, preset_id, "")
         report = DocFrame.check(
             target=root,
-            rules=CUBIE_DOCFRAME_RULE_SET,  # type: ignore[arg-type]
+            rules=CUBIE_DOCFRAME_RULE_SET,
             excludes=("experiments",),
             reporter=None,
         )
@@ -670,7 +670,7 @@ def test_ebt_m6_docframe_missing_require_foot_matrix(
         rule = DocFrameMissing(**missing_kwargs)
         report = DocFrame.check(
             target=root,
-            rules=rule,  # type: ignore[arg-type]
+            rules=rule,
             excludes=("experiments",),
             reporter=None,
         )
@@ -753,7 +753,7 @@ def test_ebt_m7_footless_docs_still_check_head_and_router_anti_vacuous_pass(
         doc_path.write_text(text, encoding="utf-8")
         report = DocFrame.check(
             target=root,
-            rules=CUBIE_DOCFRAME_RULE_SET,  # type: ignore[arg-type]
+            rules=CUBIE_DOCFRAME_RULE_SET,
             excludes=("experiments",),
             reporter=None,
         )
@@ -812,7 +812,7 @@ def test_ebt_m7_decoupled_profile_without_allow_empty_foot_passes(use_custom_str
         report = DocFrame.check(
             target=root,
             pattern=patterns,
-            rules=profile,  # type: ignore[arg-type]
+            rules=profile,
             excludes=("experiments",),
             reporter=None,
         )
@@ -851,7 +851,7 @@ def test_ebt_m7_broken_link_in_curated_foot_reports_broken_route(preset_id: str,
         _seed_preset_doc(root, preset_id, foot_block)
         report = DocFrame.check(
             target=root,
-            rules=CUBIE_DOCFRAME_RULE_SET,  # type: ignore[arg-type]
+            rules=CUBIE_DOCFRAME_RULE_SET,
             excludes=("experiments",),
             reporter=None,
         )

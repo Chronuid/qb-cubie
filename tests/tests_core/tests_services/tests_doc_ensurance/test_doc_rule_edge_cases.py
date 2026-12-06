@@ -1,11 +1,20 @@
 """**Tries to** verify rule coercion, scanner traps, scope asymmetries, and runtime edge cases in DocEnsurance."""
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Self
 
 import libcst as cst
 
-from qb_cubie import AstLinter, CstLinter, CstRule, EBT, ExceptionExpectation, MyPy, TempFS, WorldState
+from qb_cubie import (
+    EBT,
+    AstLinter,
+    CstLinter,
+    CstRule,
+    ExceptionExpectation,
+    MyPy,
+    TempFS,
+    WorldState,
+)
 from qb_cubie.core.services import (
     CUBIE_DOC_RULES,
     CUBIE_DOC_STYLE,
@@ -298,12 +307,30 @@ def _run_edge_scenario(
     }
 
 
+class _BaseExceptionCatcher:
+    """Context manager capturing any escaping BaseException for assertion."""
+
+    def __init__(self) -> None:
+        self.caught: BaseException | None = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, exc_type: object, exc_val: BaseException | None, exc_tb: object) -> bool:
+        _ = (exc_type, exc_tb)
+        if exc_val is not None:
+            self.caught = exc_val
+            return True
+        return False
+
+
 def _capture_base_exception(doc: str) -> tuple[str, str]:
     """Runs DocEnsurance and returns the class name and message of an escaping BaseException."""
-    try:
+    catcher = _BaseExceptionCatcher()
+    with catcher:
         DocEnsurance(target=doc, arena=TempFS(), reporter=None).run()
-    except BaseException as exc:  # noqa: BLE001
-        return (type(exc).__name__, str(exc))
+    if catcher.caught is not None:
+        return (type(catcher.caught).__name__, str(catcher.caught))
     return ("NO_ESCAPE", "")
 
 

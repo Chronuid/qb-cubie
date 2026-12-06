@@ -6,6 +6,7 @@ All escape probes stay within pytest-owned temporary directories.
 """
 
 import importlib.metadata
+import importlib.util
 import os
 import shutil
 import sysconfig
@@ -13,7 +14,6 @@ import tempfile
 import venv
 from pathlib import Path
 
-import cloudpickle  # type: ignore[import-untyped]
 import pytest
 
 from qb_cubie import EBT, CloudpickleCodec, PickleCodec, PyVenv, TempFS, WorldState
@@ -25,7 +25,9 @@ def hydration_base(tmp_path_factory):
     base = tmp_path_factory.mktemp("hydration-codec-base")
     venv.EnvBuilder(with_pip=False, symlinks=os.name != "nt").create(base)
     site = Path(sysconfig.get_path("purelib", vars={"base": str(base), "platbase": str(base)}))
-    shutil.copytree(Path(cloudpickle.__file__).parent, site / "cloudpickle")
+    spec = importlib.util.find_spec("cloudpickle")
+    assert spec is not None and spec.origin is not None
+    shutil.copytree(Path(spec.origin).parent, site / "cloudpickle")
     distribution = importlib.metadata.distribution("cloudpickle")
     metadata = next(
         entry for entry in distribution.files

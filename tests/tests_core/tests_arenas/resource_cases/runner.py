@@ -20,6 +20,28 @@ def record_process(directory, name):
     pending.replace(directory / f"{name}.json")
 
 
+class _RemoteFailureRecorder:
+    """Context manager reporting every remote failure to the independent oracle."""
+
+    def __init__(self, observations: dict) -> None:
+        self._observations = observations
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> bool:
+        if exc_val is None:
+            return False
+        self._observations.update(
+            error_type=type(exc_val).__name__,
+            message=str(exc_val),
+            is_timeout=isinstance(exc_val, TimeoutError),
+            is_runtime_error=isinstance(exc_val, RuntimeError),
+            traceback="".join(traceback.format_exception(exc_type, exc_val, exc_tb)),
+        )
+        return True
+
+
 def main(config):
     directory = Path(config["directory"])
     scratch = directory / "scratch"
@@ -28,7 +50,7 @@ def main(config):
     observations = {}
     arena = None
     started = time.monotonic()
-    try:
+    with _RemoteFailureRecorder(observations):
         if config["arena"] == "tempfs":
             arena = TempFS(**config["limits"])
         else:
@@ -102,13 +124,6 @@ while True:
                 observations["trace_count"] = len(trace.traces)
         finally:
             observations["run_trace_present"] = case.run_trace is not None
-    except BaseException as error:  # noqa: BLE001 - report every remote failure to the independent oracle
-        observations.update(
-            error_type=type(error).__name__, message=str(error),
-            is_timeout=isinstance(error, TimeoutError),
-            is_runtime_error=isinstance(error, RuntimeError),
-            traceback=traceback.format_exc(),
-        )
     observations["elapsed"] = time.monotonic() - started
     observations["workspace_reset"] = arena is not None and arena.workspace_path is None
     observations["scratch_entries"] = [path.name for path in scratch.iterdir()]

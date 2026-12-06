@@ -133,9 +133,11 @@ def _trigger_state_guard(case: str) -> Any:
     if case == "missing_path":
         return DocFrame.update(target=root / "non_existent_folder")
     if case == "invalid_target_type":
-        return DocFrame.update(target=12345)  # type: ignore[arg-type]
+        invalid_target: Any = 12345
+        return DocFrame.update(target=invalid_target)
     if case == "invalid_pattern_type":
-        return DocFrame.update(target=root, pattern=["not_a_pattern"])  # type: ignore[list-item]
+        invalid_pattern: Any = ["not_a_pattern"]
+        return DocFrame.update(target=root, pattern=invalid_pattern)
     return _trigger_value_state_guard(root, case)
 
 
