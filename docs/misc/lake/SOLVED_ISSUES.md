@@ -35,6 +35,22 @@ Sobald ein Bug-Fix vollständig in einem veröffentlichten Release im [`CHANGELO
 
 ## Archivierte Bug-Fixes
 
+### [BUG-012] Paket `qb_cubie` liefert keine PEP-561-Markerdatei `py.typed` aus
+
+- **Status:** Behoben *(Unreleased / nach `v0.1.5` — Zyklus `run_004_gutachten/RUN-2`, Test-Commit `ab5e2de0`, Fix-Commit `92223afa`)*
+- **Schweregrad:** Niedrig
+- **Bereich:** `src/qb_cubie/py.typed`, `pyproject.toml`, `scripts/check_wheel.py`, `tests/tests_meta/test_pep561_packaging_contract.py`
+
+**Ursache & Lösung:**  
+- **PEP-561-Marker & Paket-Konfiguration (`src/qb_cubie/py.typed`, `pyproject.toml`, `92223afa`):** Die leere 0-Byte-Markerdatei `src/qb_cubie/py.typed` wurde angelegt. In `pyproject.toml` deklariert `[tool.setuptools.package-data]` nun `"qb_cubie" = ["py.typed"]` (bei unverändertem `include-package-data = false` und erhaltenem `"cubie_benchmarks" = ["data/**/*"]`), sodass der Marker sowohl im sdist als auch im Wheel (`qb_cubie/py.typed`) ausgeliefert wird; zusätzlich wurde der PyPI-Trove-Classifier `"Typing :: Typed"` unter `[project].classifiers` ergänzt.
+- **Fail-Fast-Wheel-Marker-, Export- & Consumer-MyPy-Checks (`scripts/check_wheel.py`, `92223afa`):**
+  - `verify_wheel_typing_marker()` prüft noch vor der Venv-Erstellung per `zipfile`, dass `qb_cubie/py.typed` im gebauten Wheel als leere 0-Byte-Datei enthalten ist.
+  - `verify_installed_public_exports()` (via `build_public_exports_probe()`) verifiziert im isolierten Core-Venv, dass alle 30 Basis-Symbole aus `REQUIRED_PUBLIC_BASE_EXPORTS` in `qb_cubie.__all__` geführt, als Attribute auflösbar und in einem minimalen `EBT`-Lauf nutzbar sind.
+  - `verify_consumer_mypy()` (via `build_consumer_mypy_command()`) prüft im bestehenden `[linters]`-Profil mit einer temporären, plattformübergreifenden `consumer_mypy.ini` (`[mypy]\n`, `--no-incremental`, ohne `MYPY*`-Env-Lecks) drei Fälle: `import qb_cubie` (`rc == 0`, kein `[import-untyped]`, leeres `stderr`), typisierte Nutzung öffentlicher Basis-Exports (`rc == 0`) sowie eine Negativ-Gegenprobe `bad: int = case` (`rc == 1` mit `[assignment]` und ohne `[import-untyped]`).
+- **Offline-Vertragstests (`tests/tests_meta/test_pep561_packaging_contract.py`, `ab5e2de0`):** Acht `EBT`-/`meta`-Tests (`M-P1`–`M-P7` plus Negativ-Kalibrierung ohne `py.typed`) sichern Marker-Datei, `pyproject.toml`, synthetische Wheel-ZIP-Prüfungen, Basis-Export-Vertrag, plattformübergreifende `mypy`-Kommandos, `main()`-Verdrahtung und eine reale Offline-Consumer-`mypy`-Probe im piplosen Temp-Venv ab.
+
+---
+
 ### [BUG-011] Release- und PyPI-Publikations-Workflow läuft bei Tag-Push parallel zur CI-Matrix ohne auf alle Checks zu warten
 
 - **Status:** Behoben *(Unreleased / nach `v0.1.5` — Zyklus `run_004_gutachten/RUN-1`, Test-Commit `5505580b`, Fix-Commit `76926e4b`)*
@@ -158,6 +174,7 @@ Sobald ein Bug-Fix vollständig in einem veröffentlichten Release im [`CHANGELO
 [↦ | Erwartungssteuerung & Safety (`expect`-Flags) | ↤](../../GUIDE_Expect-Flags.md)  
 [↦ | Qualitätssicherung mit Cubie | ↤](../../GUIDE_Quality-Assurance.md)  
 [↦ | Fortgeschrittene Quantoren (`all` vs. `exists`) | ↤](../../GUIDE_Quantifiers.md)  
+[↦ | Quick-Start unter Windows | ↤](../../GUIDE_Quick-Start-on-Windows.md)  
 [↦ | Test-Guided Development (TGD) | ↤](../../GUIDE_TGD.md)  
 
 [↦ | Service-Core | ↤](../../services/GUIDE_Service-Core.md)  
@@ -171,22 +188,9 @@ Sobald ein Bug-Fix vollständig in einem veröffentlichten Release im [`CHANGELO
 [↦ | Hintergrund & Essays | ↤](../README.md)  
 [↦ | Feature-Drafts: Virtualisierung | ↤](../../feature-drafts/virtualization/README.md)  
 
-[↦ | Analysis: Stärkung der CI-Matrix für Windows und macOS | ↤](./ANALYSIS_CI_MATRIX.md)  
 [↦ | Analyse: Möglichkeiten zum Bau eines Analyse-Werkzeugs für EBT-Case-Coverage auf Quellcode-Objekten | ↤](./ANALYSIS_COVERAGE_OPTIONS.md)  
-[↦ | Analyse: SRP-Regel-Interfaces & konfigurierbare `foot`-Zone (`DocFrame` & `DocEnsurance`) | ↤](./ANALYSIS_DOCFRAME-RULES-SRP.md)  
-[↦ | Analyse: Drift- & Bestandsinventur für Release `v0.1.3` (`RUN-4`) | ↤](./ANALYSIS_RELEASE-0-1-3-DOCS.md)  
-[↦ | Analyse: Service-Core-Vermessung (`DocEnsurance` & `DocFrame`) | ↤](./ANALYSIS_SERVICE-CORE.md)  
-[↦ | Analyse: Empirische Git- & Artefakt-Vermessung der TGD-Versuchsreihe (`v0.0.3` bis `HEAD`) | ↤](./ANALYSIS_TGD-EXPERIMENTS.md)  
-[↦ | Wheel / windows-2022 / Python 3.13 sagt: | ↤](./CI-Data.md)  
-[↦ | GREEN_AUDIT: Fixture-Defekt in `_seed_preset_workspace` (`CUBIE_DOC_FRAME_3`) | ↤](./GREEN_AUDIT_DOCFRAME-RULES-SRP.md)  
-[↦ | GREEN_AUDIT — Zyklus 2, Phase Green (`qb_cubie.core.service_core`) | ↤](./GREEN_AUDIT_SERVICE-CORE-Z2.md)  
-[↦ | Hypothese: SRP-Regel-Interfaces & konfigurierbare `foot`-Zone (`DocFrame` & `DocEnsurance`) | ↤](./HYPOTHESIS_DOCFRAME-RULES-SRP.md)  
-[↦ | Hypothesen: Konzepte & Architektur-Design für einen `qb-cubie` Service-Core | ↤](./HYPOTHESIS_SERVICE-CORE.md)  
 [↦ | Hypothesen: Modulare TGD-Knoten-Handbücher (`docs/tgd/`) & Minimal-Orchestrierung | ↤](./HYPOTHESIS_TGD-NODES.md)  
 [↦ | Archiv behobener Bugs (`SOLVED_ISSUES.md`) | ↤](./SOLVED_ISSUES.md)  
-[↦ | Überblick | ↤](./deep-research-report(1).md)  
-[↦ | Gutachten zu Chronuid/qb‑cubie v0.1.3 (Stand 2026‑11‑28) | ↤](./deep-research-report(2).md)  
-[↦ | Technische Bestandsaufnahme von **qb-cubie** 0.1.0 | ↤](./deep-research-report.md)  
 
 </div>
 <!-- /qb:frame -->

@@ -228,7 +228,12 @@ uv build --python .venv/bin/python
 .venv/bin/python scripts/check_wheel.py dist
 ```
 
-Der Check installiert das gebaute Wheel nacheinander in einem frischen `venv` außerhalb des Checkouts für die Profile `core`, `linters` und `benchmarks` und prüft alle Smoke- und Installationsverträge.
+Der Check verifiziert das gebaute Wheel mehrstufig in einer isolierten Umgebung außerhalb des Checkouts:
+
+* **PEP-561-Marker-Check (`verify_wheel_typing_marker`):** Prüft fail-fast noch vor der Venv-Erstellung per `zipfile`, dass `qb_cubie/py.typed` als leere 0-Byte-Datei im `.whl`-Archiv enthalten ist.
+* **Core-Profil & öffentliche Basis-Exports (`verify_installed_public_exports`):** Installiert das Wheel im frischen `venv`, führt `pip check` sowie die Core-Isolationsprüfung aus und verifiziert gegen `REQUIRED_PUBLIC_BASE_EXPORTS`, dass alle 30 erwarteten öffentlichen Basis-Exports in `qb_cubie.__all__` geführt, als Attribute auf `qb_cubie` auflösbar und in einem minimalen `EBT`-Lauf nutzbar sind.
+* **Consumer-`mypy`-Check im `[linters]`-Profil (`verify_consumer_mypy`):** Nach der Installation von `qb_cubie-*.whl[linters]` und `pip check` erzeugt der Check im temporären Arbeitsverzeichnis eine minimale, plattformübergreifende `consumer_mypy.ini` (`[mypy]`) und prüft mit isoliertem Cache (`--no-incremental`, ohne geerbte `MYPY*`-Variablen) drei Fälle: `import qb_cubie` (Exit `0`, kein `[import-untyped]`), typisierte Nutzung öffentlicher Basis-Exports (Exit `0`) sowie eine Negativ-Gegenprobe (`bad: int = case` $\to$ Exit `1` mit `[assignment]`).
+* **Profil-Smoke-Suiten (`core`, `linters`, `benchmarks`):** Installiert `pytest==9.2.0` sowie die optionalen Extras `linters` und `benchmarks` schrittweise nach und führt die jeweiligen Installations- und Benchmark-Smoke-Tests aus.
 
 ---
 
