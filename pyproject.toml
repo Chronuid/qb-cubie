@@ -28,12 +28,9 @@ dependencies = [
 
 [project.optional-dependencies]
 linters = ["libcst>=1.9,<2", "mypy>=2.4.1,<3", "pylint>=4.1.3,<5"]
-benchmarks = ["pytest>=9.2,<10"]
-swebench = ["pyarrow>=19,<24"]
 
 [project.scripts]
 qb-cubie = "qb_cubie.cli:main"
-cubie-bench = "cubie_benchmarks.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/Chronuid/qb-cubie"
@@ -55,18 +52,15 @@ dev = [
 include-package-data = false
 
 [tool.setuptools.packages.find]
-where = ["src", "experiments/ollama-agents", "experiments/benchmarks"]
-include = ["qb_cubie", "qb_cubie.*", "ollama_agents", "ollama_agents.*", "cubie_benchmarks", "cubie_benchmarks.*"]
+where = ["src"]
+include = ["qb_cubie", "qb_cubie.*"]
 namespaces = false
 
 [tool.setuptools.package-dir]
 "" = "src"
-ollama_agents = "experiments/ollama-agents/ollama_agents"
-cubie_benchmarks = "experiments/benchmarks/cubie_benchmarks"
 
 [tool.setuptools.package-data]
 "qb_cubie" = ["py.typed"]
-"cubie_benchmarks" = ["data/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

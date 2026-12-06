@@ -2,12 +2,13 @@
 
 Usage: python scripts/check_wheel.py dist
 Only the standard library is needed to run this script. Installation may use
-the network. Core, optional linter and benchmark profiles are checked separately;
+the network. Core and optional linter profiles are checked separately;
 pytest is installed explicitly as a test harness after checking the core alone.
 """
 
 import argparse
-import hashlib
+import configparser
+import email
 import ntpath
 import os
 import shutil
@@ -127,6 +128,102 @@ def verify_wheel_typing_marker(wheel_path: Path) -> None:
             raise RuntimeError(
                 f"Wheel '{wheel_path.name}' contains non-empty '{marker_member}' "
                 f"({len(payload)} bytes); expected empty 0-byte PEP-561 marker."
+            )
+
+
+class _CaseSensitiveConfigParser(configparser.ConfigParser):
+    """ConfigParser preserving exact option case for wheel entry_points.txt."""
+
+    def optionxform(self, optionstr: str) -> str:
+        return optionstr
+
+
+def verify_wheel_manifest(wheel_path: Path) -> None:
+    """Verify that the built core wheel exposes only qb_cubie, qb-cubie, and core extras."""
+    with zipfile.ZipFile(wheel_path, "r") as archive:
+        members = archive.namelist()
+        member_set = set(members)
+        dist_info_dirs: set[str] = set()
+        top_level_entries: set[str] = set()
+        for member in members:
+            head = member.split("/", 1)[0]
+            if not head:
+                continue
+            if head.endswith(".dist-info"):
+                dist_info_dirs.add(head)
+            else:
+                top_level_entries.add(head)
+
+        if len(dist_info_dirs) != 1:
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' must contain exactly one .dist-info directory; "
+                f"found {sorted(dist_info_dirs)!r}."
+            )
+        if top_level_entries != {"qb_cubie"}:
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' must expose only top-level 'qb_cubie'; "
+                f"found {sorted(top_level_entries)!r}."
+            )
+
+        dist_info = next(iter(dist_info_dirs))
+
+        top_level_member = f"{dist_info}/top_level.txt"
+        if top_level_member in member_set:
+            declared_top_level = {
+                line.strip()
+                for line in archive.read(top_level_member).decode("utf-8").splitlines()
+                if line.strip()
+            }
+            if declared_top_level != {"qb_cubie"}:
+                raise RuntimeError(
+                    f"Wheel '{wheel_path.name}' has unexpected '{top_level_member}' entries "
+                    f"{sorted(declared_top_level)!r}; expected ['qb_cubie']."
+                )
+
+        entry_points_member = f"{dist_info}/entry_points.txt"
+        if entry_points_member not in member_set:
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' is missing '{entry_points_member}'."
+            )
+        parser = _CaseSensitiveConfigParser(interpolation=None)
+        try:
+            parser.read_string(archive.read(entry_points_member).decode("utf-8"))
+        except configparser.Error as exc:
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' has invalid '{entry_points_member}': {exc}"
+            ) from exc
+        if not parser.has_section("console_scripts"):
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' is missing [console_scripts] in '{entry_points_member}'."
+            )
+        console_scripts = set(parser.options("console_scripts"))
+        if console_scripts != {"qb-cubie"}:
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' has unexpected console_scripts "
+                f"{sorted(console_scripts)!r}; expected ['qb-cubie']."
+            )
+
+        metadata_member = f"{dist_info}/METADATA"
+        if metadata_member not in member_set:
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' is missing '{metadata_member}'."
+            )
+        metadata = email.message_from_bytes(archive.read(metadata_member))
+        provides_extras = {
+            value.strip().lower()
+            for value in metadata.get_all("Provides-Extra", [])
+            if value.strip()
+        }
+        if "linters" not in provides_extras:
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' METADATA is missing required Provides-Extra "
+                f"'linters'; found {sorted(provides_extras)!r}."
+            )
+        forbidden_extras = provides_extras & {"benchmarks", "swebench"}
+        if forbidden_extras:
+            raise RuntimeError(
+                f"Wheel '{wheel_path.name}' METADATA contains forbidden Provides-Extra "
+                f"{sorted(forbidden_extras)!r}."
             )
 
 
@@ -293,6 +390,7 @@ def main():
     if len(wheels) != 1:
         parser.error(f"Expected exactly one qb-cubie wheel, found {len(wheels)} in {args.wheel_dir}")
     verify_wheel_typing_marker(wheels[0])
+    verify_wheel_manifest(wheels[0])
 
     # Do not inherit source paths, Python startup hooks or pytest configuration.
     with tempfile.TemporaryDirectory(prefix="qb-cubie-wheel-") as temporary:
@@ -304,8 +402,9 @@ def main():
         python = virtualenv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         environment = build_wheel_environment(os.environ, python=python, virtualenv=virtualenv)
         tests = root / "tests"
-        shutil.copytree(PROJECT_ROOT / "tests/wheel", tests)
-        shutil.copytree(PROJECT_ROOT / "experiments/tests/benchmarks/fixtures/phase3", tests / "phase3-example")
+        tests.mkdir()
+        for filename in ("smoke_installed.py", "tk_contract.py"):
+            shutil.copy2(PROJECT_ROOT / "tests" / "wheel" / filename, tests / filename)
         config = root / "pytest.ini"
         config.write_text("[pytest]\n", encoding="utf-8")
 
@@ -317,34 +416,28 @@ def main():
 
         run("-m", "pip", "install", "--disable-pip-version-check", str(wheels[0]))
         run("-m", "pip", "check")
-        run("-c", "import importlib.util; import qb_cubie; "
+        run(
+            "-c",
+            "import importlib.util; from pathlib import Path; import sys; import qb_cubie; "
             "assert all(importlib.util.find_spec(name) is None for name in "
-            "('cubie', 'pytest', 'hypothesis', 'xdist', 'ruff', 'libcst', 'mypy', 'pylint', 'fsspec', 'path')); "
+            "('cubie', 'ollama_agents', 'cubie_benchmarks', 'pytest', 'hypothesis', 'xdist', "
+            "'ruff', 'libcst', 'mypy', 'pylint', 'fsspec', 'path')); "
+            "scripts_dir = Path(sys.executable).resolve().parent; "
+            "assert not (scripts_dir / 'cubie-bench').exists() "
+            "and not (scripts_dir / 'cubie-bench.exe').exists(); "
             "assert qb_cubie.EBT(target=sum, pre=qb_cubie.WorldState(args=([1, 2],)), "
-            "post=qb_cubie.WorldState(returns=3)).run().evaluation is True")
+            "post=qb_cubie.WorldState(returns=3)).run().evaluation is True",
+        )
         verify_installed_public_exports(python, cwd=root, env=environment)
         run("-m", "pip", "install", "--disable-pip-version-check", "pytest==9.2.0")
-        for profile in ("core", "linters", "benchmarks"):
+        for profile in ("core", "linters"):
             if profile == "linters":
                 run("-m", "pip", "install", "--disable-pip-version-check", f"{wheels[0]}[linters]")
-            if profile == "benchmarks":
-                run("-m", "pip", "install", "--disable-pip-version-check", f"{wheels[0]}[benchmarks]")
-                environment["QB_CUBIE_TEST_WHEEL_SHA256"] = hashlib.sha256(wheels[0].read_bytes()).hexdigest()
             environment["QB_CUBIE_WHEEL_PROFILE"] = profile
             run("-m", "pip", "check")
             if profile == "linters":
                 verify_consumer_mypy(python, work_dir=root, env=environment)
-            filename = "benchmark_installed.py" if profile == "benchmarks" else "smoke_installed.py"
-            run("-m", "pytest", "-q", "--import-mode=importlib", "-c", str(config), str(tests / filename))
-            if profile == "benchmarks":
-                run("-m", "pytest", "-q", "--import-mode=importlib", "-c", str(config),
-                    str(tests / "benchmark_custom_installed.py"))
-                run("-m", "pytest", "-q", "--import-mode=importlib", "-c", str(config),
-                    str(tests / "benchmark_base_installed.py"))
-                run("-m", "pytest", "-q", "--import-mode=importlib", "-c", str(config),
-                    str(tests / "benchmark_measurement_installed.py"))
-                run("-m", "pytest", "-q", "--import-mode=importlib", "-c", str(config),
-                    str(tests / "ollama_agents_installed.py"))
+            run("-m", "pytest", "-q", "--import-mode=importlib", "-c", str(config), str(tests / "smoke_installed.py"))
 
 
 if __name__ == "__main__":

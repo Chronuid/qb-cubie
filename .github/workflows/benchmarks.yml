@@ -105,6 +105,8 @@ jobs:
                   raise SystemExit('Provide the exact frozen wheel artifact')
               subprocess.run(['uv', 'pip', 'install', '--python', '.venv/bin/python', '--no-deps', '--reinstall', str(wheels[0])], check=True)
           PY
+      - name: Install local experimental benchmark package
+        run: uv pip install --python .venv/bin/python --no-deps -e ./experiments
       - name: Execute frozen measurement and enforce gates
         run: uv run --no-sync cubie-bench run-frozen frozen --output benchmark-results --format json
       - name: Pack evidence preserving file modes

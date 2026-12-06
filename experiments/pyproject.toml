@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qb-cubie-experiments"
+version = "0.1.5"
+description = "Experimental benchmarks and Ollama agents for qb-cubie (separate from the qb-cubie core wheel)"
+requires-python = ">=3.13"
+dependencies = [
+    "qb-cubie>=0.1.5",
+    "pytest>=9.2,<10",
+]
+
+[project.optional-dependencies]
+swebench = ["pyarrow>=19,<24"]
+
+[project.scripts]
+cubie-bench = "cubie_benchmarks.cli:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["benchmarks", "ollama-agents"]
+include = ["cubie_benchmarks", "cubie_benchmarks.*", "ollama_agents", "ollama_agents.*"]
+namespaces = false
+
+[tool.setuptools.package-dir]
+cubie_benchmarks = "benchmarks/cubie_benchmarks"
+ollama_agents = "ollama-agents/ollama_agents"
+
+[tool.setuptools.package-data]
+"cubie_benchmarks" = ["data/**/*"]
