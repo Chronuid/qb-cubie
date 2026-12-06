@@ -10,7 +10,14 @@ from typing import Any
 
 import pytest
 
-from qb_cubie import EBT, ExceptionExpectation, LinterDiagnostic, Pylint, WorldState
+from qb_cubie import (
+    EBT,
+    AstLinter,
+    ExceptionExpectation,
+    LinterDiagnostic,
+    Pylint,
+    WorldState,
+)
 
 pytestmark = pytest.mark.linter
 
@@ -309,3 +316,71 @@ def test_pylint_real_subprocess_fail_closed_on_unknown_extra_arg() -> None:
     with pytest.raises(RuntimeError, match=r"Pylint.*exit code 32"):
         case.run()
     assert case.run_trace is None
+
+
+# --- M-R7-05: Regex-escaped dot excludes (.venv vs. pyvenv.py, .git vs. digit.py) ---
+
+
+def test_pylint_command_escapes_regex_metacharacters_in_excludes(
+    simulated_pylint_process: Callable[..., list[list[str]]],
+    tmp_path: Path,
+) -> None:
+    """Mutant M-R7-05: Pylint escapes regex metacharacters like dots in DEFAULT_EXCLUDES."""
+    target_dir = tmp_path / "pkg"
+    target_dir.mkdir()
+    calls = simulated_pylint_process(0, "[]")
+
+    linter = AstLinter(Pylint(executable="pylint-test-double"))
+    diagnostics = linter.check(target_dir)
+
+    assert diagnostics == []
+    assert calls == [
+        [
+            "pylint-test-double",
+            "-f",
+            "json",
+            r"--ignore-paths=.*\.git.*,.*\.venv.*,.*__pycache__.*",
+            str(target_dir),
+        ]
+    ]
+
+
+def test_pylint_escapes_default_dot_excludes_for_pyvenv_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mutant M-R7-05: AstLinter(Pylint) checks pyvenv.py and digit.py while excluding .venv and .git."""
+    pkg = tmp_path / "pkg"
+    venv_dir = pkg / ".venv"
+    git_dir = pkg / ".git"
+    venv_dir.mkdir(parents=True)
+    git_dir.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "pyvenv.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (pkg / "digit.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (venv_dir / "ignored_venv.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+    (git_dir / "ignored_git.py").write_text(UNREACHABLE_SOURCE, encoding="utf-8")
+
+    pylint_home = tmp_path / "pylint-cache"
+    pylint_home.mkdir()
+    monkeypatch.setenv("PYLINTHOME", str(pylint_home))
+
+    linter = AstLinter(
+        Pylint(
+            disable=("all",),
+            extra_args=(
+                "--enable=unreachable",
+                "--reports=n",
+                "--score=n",
+                "--persistent=n",
+                "--jobs=1",
+            ),
+        )
+    )
+    diagnostics = linter.check(pkg)
+    diagnosed_files = {Path(diag.file_path).name for diag in diagnostics}
+
+    assert diagnosed_files == {"pyvenv.py", "digit.py"}
+    assert all(diag.rule_id == "W0101" for diag in diagnostics)
+    assert "ignored_venv.py" not in diagnosed_files
+    assert "ignored_git.py" not in diagnosed_files

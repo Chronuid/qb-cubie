@@ -63,6 +63,6 @@ def test_docs_frames() -> None:
             CUBIE_DOC_FRAME_2,
             CUBIE_DOC_FRAME_3,
         ),
-        rules=REPO_DOCFRAME_RULES,  # type: ignore[arg-type]
+        rules=REPO_DOCFRAME_RULES,
         excludes=DOC_EXCLUDES,
     )

@@ -7,7 +7,14 @@ from typing import Any
 
 import pytest
 
-from qb_cubie import EBT, ExceptionExpectation, LinterDiagnostic, MyPy, WorldState
+from qb_cubie import (
+    EBT,
+    AstLinter,
+    ExceptionExpectation,
+    LinterDiagnostic,
+    MyPy,
+    WorldState,
+)
 
 CLEAN_SOURCE = "answer: int = 42\n"
 TYPED_UNREACHABLE_SOURCE = "def typed_dead() -> int:\n    return 1\n    x = 2\n"
@@ -482,3 +489,63 @@ def test_mypy_real_subprocess_fail_closed_on_cli_or_format_errors(
     with pytest.raises(RuntimeError, match=expected_pattern):
         case.run()
     assert case.run_trace is None
+
+
+# --- M-R7-04: Regex-escaped dot excludes (.venv vs. pyvenv.py, .git vs. digit.py) ---
+
+
+def test_mypy_command_escapes_regex_metacharacters_in_excludes(
+    simulated_mypy_process: Callable[..., list[list[str]]],
+    tmp_path: Path,
+) -> None:
+    """Mutant M-R7-04: MyPy escapes regex metacharacters like dots in DEFAULT_EXCLUDES."""
+    target_dir = tmp_path / "pkg"
+    target_dir.mkdir()
+    calls = simulated_mypy_process(0)
+
+    linter = AstLinter(MyPy(executable="mypy-test-double"))
+    diagnostics = linter.check(target_dir)
+
+    assert diagnostics == []
+    assert calls == [
+        [
+            "mypy-test-double",
+            "--show-error-codes",
+            "--no-error-summary",
+            "--exclude",
+            r"(?i)\.git",
+            "--exclude",
+            r"(?i)\.venv",
+            "--exclude",
+            "(?i)__pycache__",
+            str(target_dir),
+        ]
+    ]
+
+
+def test_mypy_escapes_default_dot_excludes_for_pyvenv_files(tmp_path: Path) -> None:
+    """Mutant M-R7-04: AstLinter(MyPy) checks pyvenv.py and digit.py while excluding .venv and .git."""
+    pkg = tmp_path / "pkg"
+    venv_dir = pkg / ".venv"
+    git_dir = pkg / ".git"
+    venv_dir.mkdir(parents=True)
+    git_dir.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "pyvenv.py").write_text(TYPED_UNREACHABLE_SOURCE, encoding="utf-8")
+    (pkg / "digit.py").write_text(TYPED_UNREACHABLE_SOURCE, encoding="utf-8")
+    (venv_dir / "ignored_venv.py").write_text(PRETTY_ERROR_SOURCE, encoding="utf-8")
+    (git_dir / "ignored_git.py").write_text(PRETTY_ERROR_SOURCE, encoding="utf-8")
+
+    linter = AstLinter(
+        MyPy(
+            warn_unreachable=True,
+            extra_args=(f"--cache-dir={tmp_path / 'mypy-cache'}",),
+        )
+    )
+    diagnostics = linter.check(pkg)
+    diagnosed_files = {Path(diag.file_path).name for diag in diagnostics}
+
+    assert diagnosed_files == {"pyvenv.py", "digit.py"}
+    assert all(diag.rule_id == "unreachable" for diag in diagnostics)
+    assert "ignored_venv.py" not in diagnosed_files
+    assert "ignored_git.py" not in diagnosed_files
