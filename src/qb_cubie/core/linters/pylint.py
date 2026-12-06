@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 import json
+import os
 from pathlib import Path
 import subprocess
 from typing import List, Optional, Union
@@ -22,6 +23,13 @@ _PYLINT_REGEX_META = frozenset(".+*?(){}|$")
 def _escape_pylint_path_pattern(pattern: str) -> str:
     """Escape regex metacharacters without backslashes for Pylint ignore-paths."""
     return "".join(f"[{char}]" if char in _PYLINT_REGEX_META else char for char in pattern)
+
+
+def _normalize_pylint_target(target: Path) -> str:
+    """Normalize dot-segment targets lexically so Pylint does not resolve them via sys.path."""
+    if target.name in ("", ".."):
+        return os.path.abspath(target)
+    return str(target)
 
 
 class Pylint:
@@ -108,7 +116,7 @@ class Pylint:
         if isinstance(target, str):
             cmd.extend(["--from-stdin", "mock_module"])
             return subprocess.run(cmd, input=target, text=True, capture_output=True, encoding="utf-8", errors="replace")
-        cmd.append(str(target))
+        cmd.append(_normalize_pylint_target(target))
         return subprocess.run(cmd, text=True, capture_output=True, encoding="utf-8", errors="replace")
 
     @staticmethod
