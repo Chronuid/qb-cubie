@@ -6,6 +6,7 @@ checks must run against an installed wheel, without tests/conftest.py.
 
 import importlib
 import importlib.metadata
+import importlib.util
 import json
 import os
 import pkgutil
@@ -33,6 +34,19 @@ def test_imports_and_distribution():
     assert distribution.metadata.get_all("License-File") == ["LICENSE"]
     assert "Copyright (c) 2026 Dominick Wirzba" in distribution.read_text("licenses/LICENSE")
     assert importlib.util.find_spec("cubie") is None
+    assert importlib.util.find_spec("ollama_agents") is None
+    assert importlib.util.find_spec("cubie_benchmarks") is None
+    provides_extras = set(distribution.metadata.get_all("Provides-Extra") or ())
+    assert "linters" in provides_extras
+    assert "benchmarks" not in provides_extras
+    assert "swebench" not in provides_extras
+    console_scripts = {
+        ep.name for ep in distribution.entry_points if ep.group == "console_scripts"
+    }
+    assert console_scripts == {"qb-cubie"}
+    scripts_dir = Path(sys.executable).parent
+    assert not (scripts_dir / "cubie-bench").exists()
+    assert not (scripts_dir / "cubie-bench.exe").exists()
     assert package == Path(distribution.locate_file("qb_cubie/__init__.py")).resolve()
     direct_url = json.loads(distribution.read_text("direct_url.json"))
     assert direct_url["url"].endswith(".whl")

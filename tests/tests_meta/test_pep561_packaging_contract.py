@@ -208,12 +208,10 @@ def _inspect_mp2_pyproject(pyproject_text: str) -> dict[str, bool]:
     setuptools_cfg = data.get("tool", {}).get("setuptools", {})
     package_data = setuptools_cfg.get("package-data", {})
     qb_cubie_data = package_data.get("qb_cubie", [])
-    bench_data = package_data.get("cubie_benchmarks", [])
     return {
         "include_package_data_stays_false": setuptools_cfg.get("include-package-data") is False,
         "qb_cubie_declares_py_typed": isinstance(qb_cubie_data, list) and "py.typed" in qb_cubie_data,
         "no_hyphenated_qb_cubie_typo_key": "qb-cubie" not in package_data,
-        "preserves_cubie_benchmarks_data": isinstance(bench_data, list) and "data/**/*" in bench_data,
         "declares_typing_typed_classifier": isinstance(classifiers, list) and "Typing :: Typed" in classifiers,
     }
 
@@ -306,7 +304,6 @@ def test_ebt_mp2_pyproject_declares_pep561_package_data_and_classifier() -> None
                 "include_package_data_stays_false": True,
                 "qb_cubie_declares_py_typed": True,
                 "no_hyphenated_qb_cubie_typo_key": True,
-                "preserves_cubie_benchmarks_data": True,
                 "declares_typing_typed_classifier": True,
             }
         ),

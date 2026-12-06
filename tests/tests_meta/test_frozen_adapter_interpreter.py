@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import ntpath
 import shutil
 import subprocess
@@ -11,11 +12,33 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-import ollama_agents  # type: ignore[import-not-found]
 import pytest
-from cubie_benchmarks.adapters._transport import JsonlProcess  # type: ignore[import-not-found]
-from cubie_benchmarks.execution import _process as benchmark_process  # type: ignore[import-not-found]
-from cubie_benchmarks.measurement._adapters import archive_adapters  # type: ignore[import-not-found]
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+EXPERIMENTS_PATHS = (
+    PROJECT_ROOT / "experiments" / "benchmarks",
+    PROJECT_ROOT / "experiments" / "ollama-agents",
+)
+
+
+def _ensure_experiments_on_sys_path() -> None:
+    """Ensure local experiment package roots are importable without site-packages installation."""
+    for path in EXPERIMENTS_PATHS:
+        resolved = str(path)
+        if resolved not in sys.path:
+            sys.path.insert(0, resolved)
+
+
+def _import_experiment_module(module_name: str) -> Any:
+    """Import a local experiment module after bootstrapping experiments/ onto sys.path."""
+    _ensure_experiments_on_sys_path()
+    return importlib.import_module(module_name)
+
+
+ollama_agents = _import_experiment_module("ollama_agents")
+JsonlProcess = _import_experiment_module("cubie_benchmarks.adapters._transport").JsonlProcess
+benchmark_process = _import_experiment_module("cubie_benchmarks.execution._process")
+archive_adapters = _import_experiment_module("cubie_benchmarks.measurement._adapters").archive_adapters
 
 AGENT_SCRIPT = """import json
 import sys

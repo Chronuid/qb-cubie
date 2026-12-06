@@ -1,14 +1,40 @@
 """Regression tests for subprocess diagnostics when pytest JUnit XML is missing or invalid."""
 
+from __future__ import annotations
+
+import importlib
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
-from cubie_benchmarks.execution import _pytest as benchmark_pytest  # type: ignore[import-not-found]
-from cubie_benchmarks.execution._process import ExecutionError  # type: ignore[import-not-found]
-from ollama_agents.developer import tools as developer_tools  # type: ignore[import-not-found]
-from ollama_agents.errors import AdapterError  # type: ignore[import-not-found]
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+EXPERIMENTS_PATHS = (
+    PROJECT_ROOT / "experiments" / "benchmarks",
+    PROJECT_ROOT / "experiments" / "ollama-agents",
+)
+
+
+def _ensure_experiments_on_sys_path() -> None:
+    """Ensure local experiment package roots are importable without site-packages installation."""
+    for path in EXPERIMENTS_PATHS:
+        resolved = str(path)
+        if resolved not in sys.path:
+            sys.path.insert(0, resolved)
+
+
+def _import_experiment_module(module_name: str) -> Any:
+    """Import a local experiment module after bootstrapping experiments/ onto sys.path."""
+    _ensure_experiments_on_sys_path()
+    return importlib.import_module(module_name)
+
+
+benchmark_pytest = _import_experiment_module("cubie_benchmarks.execution._pytest")
+ExecutionError = _import_experiment_module("cubie_benchmarks.execution._process").ExecutionError
+developer_tools = _import_experiment_module("ollama_agents.developer.tools")
+AdapterError = _import_experiment_module("ollama_agents.errors").AdapterError
 
 
 def test_developer_observe_surfaces_bounded_subprocess_diagnostics_on_missing_junit(
