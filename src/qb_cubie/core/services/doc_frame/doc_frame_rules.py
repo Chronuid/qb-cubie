@@ -5,20 +5,18 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-import re
 from typing import Any, Final
 
 from ...protocols import Diagnostic, validate_severity
 from ...service_core.rules import FileContextCache, WorkspaceCheckRuleProtocol
 from ...service_core.workspace import FileSource
 from ._catalog_scanner import parse_frame_spans
+from ._markdown_links import iter_markdown_links
 from .adapters import prepare_docframe_workspace
 from .frame_blocks import ProvenanceBlock, resolve_banner_rel_path
 from .presets import FramePattern, validate_foot_span_mode
 from .protocols import DocumentCatalog, FrameRenderContext, FrameSpan
 
-_LINK_TARGET_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
-_STANDARD_MD_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\([^)]+\)")
 _DocFrameContext = tuple[DocumentCatalog, dict[str, FramePattern]]
 _ParsedSpans = tuple[list[FrameSpan], list[int]]
 
@@ -106,11 +104,13 @@ def _find_broken_banner(span: FrameSpan, root: Path, workspace: Any) -> str | No
 
 
 def _find_broken_link_in_content(file_path: Path, content: str, workspace: Any) -> str | None:
-    """Return the first local Markdown link target in content that is missing from the workspace."""
-    for raw_target in _LINK_TARGET_RE.findall(content):
-        clean = raw_target.split("#", 1)[0].split("?", 1)[0].strip()
+    """Return the first local Markdown link target in content that is missing or unclosed."""
+    for link in iter_markdown_links(content):
+        clean = link.target.split("#", 1)[0].split("?", 1)[0].strip()
         if not clean or clean.startswith(("http://", "https://", "mailto:")):
             continue
+        if not link.closed:
+            return clean
         if not workspace.has_path((file_path.resolve().parent / clean).resolve()):
             return clean
     return None
@@ -352,8 +352,11 @@ class DocFrameOutdated(_DocFrameRuleBase):
 
 
 def _has_markdown_links(content: str) -> bool:
-    """Return True when content contains at least one standard Markdown link."""
-    return bool(_STANDARD_MD_LINK_RE.search(content))
+    """Return True when content contains at least one closed standard Markdown link."""
+    return any(
+        not link.is_image and bool(link.label.strip()) and bool(link.target.strip()) and link.closed
+        for link in iter_markdown_links(content)
+    )
 
 
 @dataclass(frozen=True)

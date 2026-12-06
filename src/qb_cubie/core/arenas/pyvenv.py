@@ -1,7 +1,6 @@
 import locale
 import os
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -12,6 +11,7 @@ from typing import Any, List, Optional
 from .._execution import CapturedResult, RemoteException
 from ..protocols import IPCC, WorldState
 from .hydration import hydrate_workspace
+from ._cleanup import remove_readonly as _remove_readonly
 from ._process import run_process, validate_limits
 from ._requirements import _environment_python, _requirements_satisfied
 from ._relocation import relocate_scripts
@@ -45,17 +45,6 @@ def _cache_root() -> Path:
         return Path.home() / "Library" / "Caches"
     else:
         return Path.home() / ".cache"
-
-
-def _remove_readonly(func: Any, path: str, exc: BaseException) -> None:
-    """Clear read-only bits during tree deletion so Windows and POSIX clones clean up."""
-    if not isinstance(exc, PermissionError):
-        raise exc
-    os.chmod(path, stat.S_IMODE(os.lstat(path).st_mode) | stat.S_IWUSR)
-    parent = os.path.dirname(path)
-    if func in (os.unlink, os.rmdir) and parent:
-        os.chmod(parent, stat.S_IMODE(os.lstat(parent).st_mode) | stat.S_IWUSR | stat.S_IXUSR)
-    func(path)
 
 
 class _ArenaState:

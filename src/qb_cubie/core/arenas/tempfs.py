@@ -1,8 +1,6 @@
 import multiprocessing
-import os
 import pickle
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -15,18 +13,8 @@ import cloudpickle  # type: ignore[import-untyped]
 
 from ..protocols import WorldState
 from .hydration import hydrate_workspace
+from ._cleanup import remove_readonly as _remove_readonly
 from ._process import run_process, validate_limits
-
-
-def _remove_readonly(func: Any, path: str, exc: BaseException) -> None:
-    """Clear read-only bits on files and parent directories during tree removal."""
-    if not isinstance(exc, PermissionError):
-        raise exc
-    os.chmod(path, stat.S_IMODE(os.lstat(path).st_mode) | stat.S_IWUSR)
-    parent = os.path.dirname(path)
-    if func in (os.unlink, os.rmdir) and parent:
-        os.chmod(parent, stat.S_IMODE(os.lstat(parent).st_mode) | stat.S_IWUSR | stat.S_IXUSR)
-    func(path)
 
 
 class TempFS:

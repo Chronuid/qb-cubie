@@ -1,6 +1,8 @@
 """Stateless step evaluation, pattern matching, and filesystem diff helpers for EBT."""
 
-from pathlib import Path
+from collections import deque
+import os
+from pathlib import Path, PureWindowsPath
 import re
 import time
 import types
@@ -9,6 +11,8 @@ from typing import Any, Callable, Optional, Set, Union, get_args, get_origin
 from ._execution import RemoteException, exception_details, qualified_name
 from ._files import same_contents
 from .protocols import EvaluationTrace, ExceptionExpectation, UNSPECIFIED, WorldState
+
+_MAX_SYMLINK_DEPTH = 40
 
 
 def evaluate_step(
@@ -122,14 +126,94 @@ def arena_diff(host: Path, actual: Path, ignores: Set[str]) -> dict[str, Any] | 
     )
 
 
+def validate_fs_key(relative: Any, field: str = "post.fs") -> str:
+    """Validate that a filesystem expectation key is a confined relative path string."""
+    __tracebackhide__ = True
+    if not isinstance(relative, (str, os.PathLike)):
+        raise ValueError(f"STATE-GUARD: Invalid {field} path {relative!r}: expected a relative path string.")
+    raw = os.fspath(relative)
+    if not isinstance(raw, str):
+        raise ValueError(f"STATE-GUARD: Invalid {field} path {relative!r}: expected a relative path string.")
+    if not raw or "\x00" in raw:
+        raise ValueError(f"STATE-GUARD: Invalid {field} path {raw!r}: empty or NUL-containing path is forbidden.")
+    if Path(raw).anchor or PureWindowsPath(raw).anchor:
+        raise ValueError(f"STATE-GUARD: Invalid {field} path '{raw}': expected a relative filesystem path.")
+    _check_lexical_depth(Path(raw).parts, raw, field)
+    _check_lexical_depth(PureWindowsPath(raw).parts, raw, field)
+    return raw
+
+
+def _check_lexical_depth(parts: tuple[str, ...], raw: str, field: str) -> None:
+    """Reject relative path segments that lexically step above the workspace root."""
+    depth = 0
+    for part in parts:
+        if part == "..":
+            depth -= 1
+            if depth < 0:
+                raise ValueError(f"STATE-GUARD: Invalid {field} path '{raw}': path escapes workspace.")
+        elif part and part != ".":
+            depth += 1
+
+
+def _confine_fs_path(outcome_root: Path, root_resolved: Path, relative: Any) -> Path:
+    """Walk path components, symlinks, and junctions to ensure confinement without dereferencing."""
+    raw = validate_fs_key(relative, "post.fs")
+    pending = deque(Path(raw).parts)
+    current = root_resolved
+    followed = 0
+    while pending:
+        part = pending.popleft()
+        if not part or part == ".":
+            continue
+        candidate = current.parent if part == ".." else current / part
+        if not candidate.is_relative_to(root_resolved):
+            raise ValueError(f"STATE-GUARD: Invalid post.fs path '{raw}': path escapes workspace.")
+        if candidate.is_symlink():
+            current, followed = _follow_confined_link(candidate, current, root_resolved, raw, pending, followed)
+        else:
+            current = _resolve_confined_junction(candidate, root_resolved, raw)
+    return outcome_root / raw
+
+
+def _follow_confined_link(
+    candidate: Path, current: Path, root_resolved: Path, raw: str, pending: deque[str], followed: int,
+) -> tuple[Path, int]:
+    """Expand one workspace symlink into pending segments while enforcing confinement and loop limits."""
+    followed += 1
+    if followed > _MAX_SYMLINK_DEPTH:
+        raise ValueError(f"STATE-GUARD: Invalid post.fs path '{raw}': symlink loop or excessive link depth.")
+    link = candidate.readlink()
+    if link.anchor:
+        if not link.is_absolute() or not link.is_relative_to(root_resolved):
+            raise ValueError(f"STATE-GUARD: Invalid post.fs path '{raw}': symlink escapes workspace.")
+        current = root_resolved
+        parts = link.relative_to(root_resolved).parts
+    else:
+        parts = link.parts
+    pending.extendleft(reversed(parts))
+    return current, followed
+
+
+def _resolve_confined_junction(candidate: Path, root_resolved: Path, raw: str) -> Path:
+    """Resolve a Windows junction and reject any target outside root_resolved."""
+    resolved = candidate.resolve() if candidate.is_junction() else candidate
+    if not resolved.is_relative_to(root_resolved):
+        raise ValueError(f"STATE-GUARD: Invalid post.fs path '{raw}': junction escapes workspace.")
+    return resolved
+
+
 def evaluate_fs(expected_fs: dict[str, Any], outcome_fs: Optional[str], fs_ignores: Set[str]) -> Optional[dict[str, Any]]:
     """Compare each declared filesystem scope or callable predicate."""
     __tracebackhide__ = True
+    for relative in expected_fs:
+        validate_fs_key(relative, "post.fs")
     if not outcome_fs:
         return {"error": "Outcome FS is missing."}
+    outcome_root = Path(outcome_fs)
+    root_resolved = outcome_root.resolve()
     diffs: dict[str, Any] = {}
     for relative, expected in expected_fs.items():
-        actual = Path(outcome_fs) / relative
+        actual = _confine_fs_path(outcome_root, root_resolved, relative)
         diff = filesystem_entry(actual, expected, fs_ignores)
         if diff:
             diffs[relative] = diff

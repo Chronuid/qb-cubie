@@ -172,11 +172,16 @@ class EBT:
         self._post_reassigned = False
 
     def _normalized_states(self) -> list[tuple[WorldState, dict]]:
-        return [
-            (state, self._normalize_fs(state.fs, f"{field}[{index}].fs"))
+        normalized = [
+            (field, index, state, self._normalize_fs(state.fs, f"{field}[{index}].fs"))
             for field, states in (("pre", self.pre), ("post", self.post))
             for index, state in enumerate(states)
         ]
+        for field, index, _, fs in normalized:
+            if field == "post":
+                for key in fs:
+                    _ebt_evaluation.validate_fs_key(key, f"post[{index}].fs")
+        return [(state, fs) for _, _, state, fs in normalized]
 
     def _validate(self) -> None:
         """Execute the pre-states and evaluate the outcome against post-states under their quantifiers."""
