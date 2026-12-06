@@ -63,6 +63,16 @@ Leere Zustandslisten werden als Konfigurationsfehler abgelehnt. Jeder Lauf setzt
 
 `FS_IGNORES` startet mit `{""}` und filtert Pfadsegmente samt Teilbaum im rekursiven Scan. `ARENA_IGNORES` enthält unter anderem `bin`, `Scripts`, `pyvenv.cfg` und `__pycache__`; der Arena-Scan ignoriert zusätzlich `.pyc` und `.dist-info`. Diese Ausschlüsse verändern den Prüfbereich und garantieren weder Reproduzierbarkeit noch semantische Gleichheit. Der Scan erfasst Dateien und Verzeichnisse einschließlich leerer Unterverzeichnisse; verschachtelte Datei-/Verzeichniswechsel zählen als `modified`.
 
+## Interne Modulstruktur
+
+`src/qb_cubie/core/ebt.py` konzentriert sich auf `EBTContext` (nativ in `qb_cubie.core.ebt` für Pickle-Identität) sowie die `EBT`-Orchestrierung und lagert zustandslose Hilfslogik zyklenfrei in drei private Submodule unter `src/qb_cubie/core/` aus:
+
+- `_ebt_snapshot.py`: Proxy-sicheres historisches Deep-Copying (`_ProcessResourceReference`, `_Snapshot`, `snapshot()`).
+- `_ebt_validation.py`: Zustandslose Vertragsvalidierung und Argument-Normalisierung (`parse_state_config`, `validate_state_expects`, `parse_quantor_wrapper`, `validate_wrapper_keys`, `validate_quantor`, `validate_states`, `normalize_args`, `normalize_kwargs`).
+- `_ebt_evaluation.py`: Zustandslose Step-Auswertung, Mustervergleiche sowie FS-/Arena-Topologie-Diffs (`evaluate_step`, `calculate_diffs`, `evaluate_arena`, `evaluate_fs`, `compare_paths`, `compare`, `generate_diff`, `collect_topology` u. a.).
+
+Die bestehenden `EBT._*`-Einstiegspunkte bleiben über dünne Kompatibilitäts-Delegaten auf `EBT` unverändert nutzbar (inklusive `_evaluate_step` und `_calculate_diffs` als Kontext-Wrapper); es entstehen keine neuen öffentlichen API-Symbole.
+
 <!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->
 
 ---

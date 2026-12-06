@@ -29,7 +29,7 @@ Um einen einheitlichen, testbaren und pflegbaren Code im gesamten Projekt zu hab
 ### Automatisierte Prüfung
 
 `tests/test_styleguide.py` prüft sämtliche Python-Dateien unter `src/` aktiv auf maximal
-777 physische Modulzeilen (Zielrichtwert für neue Module: 500 Zeilen), maximal 12 Codezeilen pro Funktionskörper und einzeilige
+500 physische Modulzeilen (`MODULE_LIMIT = 500`), maximal 20 Codezeilen pro Funktionskörper (`FUNCTION_LIMIT = 20`) und einzeilige
 Docstring-Beschreibungen. Signaturen, der eigene Docstring, Leerzeilen und Kommentare
 zählen nicht zum Funktionskörper; mehrzeilige Ausdrücke und verschachtelte Definitionen
 zählen mit. Bei Docstrings wird der mit `ast.get_docstring` bereinigte Text geprüft;
@@ -69,11 +69,11 @@ Bezeichner für Funktionen und Variablen sind auf das Wesentliche zu reduzieren.
 ### Docstring-Beschreibungen als Einzeiler
 Docstrings bestehen aus exakt einem Satz und erklären ausschließlich das Was, niemals das Wie. Die korrekte Bedienung einer Funktion muss zwingend aus ihrem Interface und ihrer Signatur hervorgehen, anstatt im Docstring erklärt zu werden. Lässt sich eine Funktion nicht in einem einzigen, simplen Satz beschreiben, ist das ein starkes Indiz für eine zu hohe Komplexität. In diesem Fall ist die Funktion in eine Kompositionsfunktion und kleinere Hilfsfunktionen zu zerlegen.
  
-### Maximal 7-12 Zeilen pro Funktion
-Funktionskörper dürfen maximal 7 bis 12 Zeilen lang sein (Interfaces und Docstrings werden nicht mitgezählt). Um dieses Limit zu halten, müssen interne Logikzweige (Schleifen, komplexe Bedingungen) zwingend als eigenständige Blöcke in separate Hilfsfunktionen ausgelagert werden. Die Hauptfunktion fungiert anschließend als reine Kompositionsfunktion, die diese Blöcke lediglich aufruft und orchestriert.
+### Richtwert 7–15 Zeilen pro Funktion (Hartes Gate: 20 Zeilen)
+Als Richtwert für gut lesbare, fokussierte Funktionen gelten 7 bis 15 Codezeilen pro Funktionskörper (Signaturen, Docstrings, Leerzeilen und Kommentare zählen nicht mit). Das pragmatische harte Gate in `tests/test_styleguide.py` liegt bei `FUNCTION_LIMIT = 20` Codezeilen, um künstliches Micro-Splitting (z. B. bei mehrzeiligen `STATE-GUARD`-Fehlermeldungen oder Guard-Clauses) zu vermeiden, echte Monolith-Funktionen aber zuverlässig zu stoppen. Werden interne Logikzweige (Schleifen, komplexe Bedingungen) größer, sind sie als eigenständige Blöcke in separate Hilfsfunktionen auszulagern, während die Hauptfunktion als reine Kompositionsfunktion orchestriert.
 
-### Maximal 300-500 Zeilen pro Modul
-Die aktuelle Code-Basis ist modular aufgebaut und wächst organisch. Das harte Limit für Dateigrößen liegt bei 500 Zeilen. Wird dieses Limit erreicht, diktiert die Logik des Codes die Aufspaltung in neue logische Sub-Module.
+### Maximal 300–500 Zeilen pro Modul (Hartes Gate: 500 Zeilen)
+Die aktuelle Code-Basis ist modular aufgebaut und wächst organisch. Das einheitliche harte Limit für Dateigrößen unter `src/` liegt durchgehend bei `MODULE_LIMIT = 500` physischen Zeilen (konsistent zum Service-Architektur-Gate). Wird dieses Limit erreicht, diktiert die Logik des Codes die Aufspaltung in neue logische Sub-Module.
 
 ### Narrative Programming (Top-Down-Lesbarkeit)
 Beim Lesen vom Code sollte man schnell das Wichtigste erfassen und sich leicht zurechtfinden können. Die Haupt-Funktionen einer Klasse (Services) stehen immer ganz oben in der Datei oder Klasse und agieren als Kompositionsfunktionen (das "Inhaltsverzeichnis", um den Code wie eine logische Geschichte von oben nach unten zu lesen) von Hilfs-Funktionen. 

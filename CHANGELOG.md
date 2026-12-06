@@ -5,6 +5,9 @@ Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert
 ## [Unreleased]
 
 ### Changed
+- **`ebt.py`-Modularisierung & Styleguide-Kalibrierung (`E7` / `M7`):**
+  - [`src/qb_cubie/core/ebt.py`](./src/qb_cubie/core/ebt.py) (`403` LOC) in drei zyklenfreie private Hilfsmodule unter `src/qb_cubie/core/` aufgeteilt: [`_ebt_snapshot.py`](./src/qb_cubie/core/_ebt_snapshot.py), [`_ebt_validation.py`](./src/qb_cubie/core/_ebt_validation.py) und [`_ebt_evaluation.py`](./src/qb_cubie/core/_ebt_evaluation.py); `EBTContext`, alle `EBT._*`-Delegaten sowie bestehende Modul-Imports bleiben rückwärtskompatibel erhalten.
+  - [`tests/test_styleguide.py`](./tests/test_styleguide.py) einheitlich auf `MODULE_LIMIT = 500` (statt `777`) und pragmatisches `FUNCTION_LIMIT = 20` (statt `12`, mit selbstkalibrierter `test_body_counter`-Gegenprobe) kalibriert; neue Modularisierungs-Vertragstests in [`tests/tests_meta/test_ebt_modularization_contract.py`](./tests/tests_meta/test_ebt_modularization_contract.py) ergänzt.
 - **Core-Wheel-Entschlackung & Auslagerung experimenteller Pakete (`E4` / `M3`):**
   - [`pyproject.toml`](./pyproject.toml), [`MANIFEST.in`](./MANIFEST.in) und [`uv.lock`](./uv.lock) liefern im `qb-cubie`-Core-Wheel ausschließlich `qb_cubie` (samt `py.typed`), den CLI-Einstiegspunkt `qb-cubie` und das optionale Extra `linters` aus; `ollama_agents`, `cubie_benchmarks`, `cubie-bench` sowie die Extras `benchmarks` und `swebench` wurden aus der Core-Distribution entfernt.
   - Neues separates lokales Paket `qb-cubie-experiments` in [`experiments/pyproject.toml`](./experiments/pyproject.toml) bündelt `cubie_benchmarks` (inkl. `data/**/*`), `ollama_agents`, den CLI-Einstiegspunkt `cubie-bench` und das optionale Extra `swebench` (`uv pip install -e ./experiments` bzw. `pip install -e ./experiments`).
@@ -12,6 +15,7 @@ Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert
   - [`.github/workflows/benchmarks.yml`](./.github/workflows/benchmarks.yml) installiert das lokale Experimentierpaket explizit via `uv pip install --python .venv/bin/python --no-deps -e ./experiments` vor dem `cubie-bench`-Lauf; neue Packaging-Verträge in [`tests/tests_meta/test_wheel_slimming_contract.py`](./tests/tests_meta/test_wheel_slimming_contract.py) sowie erweiterte Core-Isolationsprüfungen in [`tests/wheel/smoke_installed.py`](./tests/wheel/smoke_installed.py) sichern den Vertrag ab.
 
 ### Documentation
+- [`Style-Guide.md`](./docs/dev/Style-Guide.md) (500-vs.-777-Widerspruch aufgelöst; Richtwert `7–15` vs. hartes Gate `FUNCTION_LIMIT = 20` und `MODULE_LIMIT = 500`), [`DEV-GUIDE_TGD-Workflow.md`](./docs/dev/DEV-GUIDE_TGD-Workflow.md) (`PM8`) und [`DEV-GUIDE_2-1_EBT-Class.md`](./docs/dev/core/DEV-GUIDE_2-1_EBT-Class.md) (Architektur-Hinweis auf `_ebt_snapshot.py`, `_ebt_validation.py`, `_ebt_evaluation.py`) synchronisiert.
 - [`README.md`](./README.md), [`DEV-GUIDE_Release-Preparation.md`](./docs/dev/DEV-GUIDE_Release-Preparation.md) und [`GUIDE_Benchmarks.md`](./docs/feature-drafts/GUIDE_Benchmarks.md) auf das reine `qb_cubie`-Core-Wheel, das lokale Paket `qb-cubie-experiments` (`experiments/pyproject.toml`) und die geschärfte `scripts/check_wheel.py`-Prüfung (`verify_wheel_manifest`, Profile `core`/`linters`) synchronisiert.
 
 ## [0.1.5] - 2026-12-03
