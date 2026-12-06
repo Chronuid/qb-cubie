@@ -81,13 +81,32 @@ Die Analysewerkzeuge LibCST, MyPy und Pylint sind über das Extra `linters` erh�
 
 ## Experimentelle Benchmarks außerhalb des Core
 
+Das Core-Wheel von `qb-cubie` liefert ausschließlich das Kernpaket `qb_cubie` samt
+CLI `qb-cubie` und dem optionalen Extra `linters` aus. Der gesamte experimentelle
+Bereich (`cubie_benchmarks`, `ollama_agents`, CLI `cubie-bench`, Adapter, Datensätze,
+Messfunktionen sowie das Extra `swebench`) gehört nicht zum `qb-cubie`-Core-Wheel,
+sondern ist als separates lokales Paket `qb-cubie-experiments` in
+[`experiments/pyproject.toml`](./experiments/pyproject.toml) ausgegliedert.
+
+Für die lokale Nutzung im Repository-Checkout wird das Experimentierpaket ergänzend
+installiert (mit optionalem `swebench`-Extra via `./experiments[swebench]`):
+
+```bash
+uv pip install -e ./experiments
+```
+
+Alternativ mit `pip`:
+
+```bash
+pip install -e ./experiments
+```
+
 Der [Benchmark-Guide](docs/feature-drafts/GUIDE_Benchmarks.md) bündelt Schnellstart, eigene
 JSONL-Agenten und Szenarien, Ergebnisvergleich, SWE-bench und CI-Messbetrieb.
 Er beschreibt auch gespiegelte Developer-Aufgaben mit getrennten
 Cubie-/Pytest-Agenten und einem Cubie-freien Vergleichscontainer.
-`cubie-bench guide` zeigt denselben Guide aus dem installierten Paket.
-Der gesamte Bereich einschließlich Adapter, Datensätzen und Messfunktionen
-gehört nicht zum qb-cubie Core.
+Nach der Installation von `qb-cubie-experiments` zeigt `cubie-bench guide`
+denselben Guide aus dem lokalen Paket `experiments/`.
 
 ## Testguided-Vergleichsstudie (`experiments/testguided-study`)
 

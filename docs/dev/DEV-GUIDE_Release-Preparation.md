@@ -170,11 +170,11 @@ Folgende **aktiven** Referenzen werden bei einem Release auf `X.Y.Z` aktualisier
 
 | Datei | Zu aktualisierende Stelle |
 | :--- | :--- |
-| [`README.md`](../../README.md) | Wheel-Installationsbeispiel (`dist/qb_cubie-X.Y.Z-py3-none-any.whl[linters]`) |
+| [`experiments/pyproject.toml`](../../experiments/pyproject.toml) | Lokale Paketversion (`version = "X.Y.Z"`) und Core-Abhängigkeit (`qb-cubie>=X.Y.Z`) des separaten Pakets `qb-cubie-experiments` |
 | [`docs/core/GUIDE_Contract-Semantics.md`](../core/GUIDE_Contract-Semantics.md) | Aktuell beschriebene Implementierungsversion (`Cubie X.Y.Z`) |
-| [`experiments/benchmarks/cubie_benchmarks/data/GUIDE_Ollama-Agents.md`](../../experiments/benchmarks/cubie_benchmarks/data/GUIDE_Ollama-Agents.md) | Wheel-Installationspfad (`qb_cubie-X.Y.Z-py3-none-any.whl[benchmarks]`) |
-| [`experiments/ollama-agents/README.md`](../../experiments/ollama-agents/README.md) | Wheel-Installationspfad (`qb_cubie-X.Y.Z-py3-none-any.whl[benchmarks]`) |
-| [`experiments/ollama-agents/swebench/Dockerfile`](../../experiments/ollama-agents/swebench/Dockerfile) | `ARG CUBIE_WHEEL=dist/qb_cubie-X.Y.Z-py3-none-any.whl` |
+| [`experiments/benchmarks/cubie_benchmarks/data/GUIDE_Ollama-Agents.md`](../../experiments/benchmarks/cubie_benchmarks/data/GUIDE_Ollama-Agents.md) | Core-Wheel-Installationspfad (`qb_cubie-X.Y.Z-py3-none-any.whl`; experimentelle Pakete kommen aus `./experiments`, nicht aus einem Core-Extra) |
+| [`experiments/ollama-agents/README.md`](../../experiments/ollama-agents/README.md) | Core-Wheel-Installationspfad (`qb_cubie-X.Y.Z-py3-none-any.whl`; experimentelle Pakete kommen aus `./experiments`, nicht aus einem Core-Extra) |
+| [`experiments/ollama-agents/swebench/Dockerfile`](../../experiments/ollama-agents/swebench/Dockerfile) | `ARG CUBIE_WHEEL=dist/qb_cubie-X.Y.Z-py3-none-any.whl` (Core-Wheel) |
 
 **Nicht ändern:** Historische Verweise auf frühere Stände in älteren `CHANGELOG.md`-Abschnitten, in eingefrorenen Studienartefakten (`experiments/testguided-study/`) sowie Versionspins fremder Pakete (z. B. `annotated-doc`).
 
@@ -231,9 +231,10 @@ uv build --python .venv/bin/python
 Der Check verifiziert das gebaute Wheel mehrstufig in einer isolierten Umgebung außerhalb des Checkouts:
 
 * **PEP-561-Marker-Check (`verify_wheel_typing_marker`):** Prüft fail-fast noch vor der Venv-Erstellung per `zipfile`, dass `qb_cubie/py.typed` als leere 0-Byte-Datei im `.whl`-Archiv enthalten ist.
-* **Core-Profil & öffentliche Basis-Exports (`verify_installed_public_exports`):** Installiert das Wheel im frischen `venv`, führt `pip check` sowie die Core-Isolationsprüfung aus und verifiziert gegen `REQUIRED_PUBLIC_BASE_EXPORTS`, dass alle 30 erwarteten öffentlichen Basis-Exports in `qb_cubie.__all__` geführt, als Attribute auf `qb_cubie` auflösbar und in einem minimalen `EBT`-Lauf nutzbar sind.
+* **Core-Manifest-Check (`verify_wheel_manifest`):** Prüft unmittelbar danach und ebenfalls fail-fast vor der Venv-Erstellung per Standardbibliothek (`zipfile`, `configparser`, `email`), dass das Wheel genau ein `*.dist-info`-Verzeichnis und ausschließlich das Top-Level-Paket `qb_cubie` enthält (`top_level.txt == {"qb_cubie"}`, falls vorhanden), `entry_points.txt` exakt `console_scripts == {"qb-cubie"}` deklariert (kein `cubie-bench`) und `METADATA` unter `Provides-Extra` das Extra `linters` führt, aber weder `benchmarks` noch `swebench` ausliefert.
+* **Core-Profil & öffentliche Basis-Exports (`verify_installed_public_exports`):** Installiert das Wheel im frischen `venv`, führt `pip check` sowie die Core-Isolationsprüfung aus (inklusive Nachweis, dass `cubie`, `ollama_agents`, `cubie_benchmarks` sowie `cubie-bench` nicht vorhanden sind) und verifiziert gegen `REQUIRED_PUBLIC_BASE_EXPORTS`, dass alle 30 erwarteten öffentlichen Basis-Exports in `qb_cubie.__all__` geführt, als Attribute auf `qb_cubie` auflösbar und in einem minimalen `EBT`-Lauf nutzbar sind.
 * **Consumer-`mypy`-Check im `[linters]`-Profil (`verify_consumer_mypy`):** Nach der Installation von `qb_cubie-*.whl[linters]` und `pip check` erzeugt der Check im temporären Arbeitsverzeichnis eine minimale, plattformübergreifende `consumer_mypy.ini` (`[mypy]`) und prüft mit isoliertem Cache (`--no-incremental`, ohne geerbte `MYPY*`-Variablen) drei Fälle: `import qb_cubie` (Exit `0`, kein `[import-untyped]`), typisierte Nutzung öffentlicher Basis-Exports (Exit `0`) sowie eine Negativ-Gegenprobe (`bad: int = case` $\to$ Exit `1` mit `[assignment]`).
-* **Profil-Smoke-Suiten (`core`, `linters`, `benchmarks`):** Installiert `pytest==9.2.0` sowie die optionalen Extras `linters` und `benchmarks` schrittweise nach und führt die jeweiligen Installations- und Benchmark-Smoke-Tests aus.
+* **Profil-Smoke-Suiten (`core`, `linters`):** Installiert `pytest==9.2.0` sowie das optionale Extra `linters` schrittweise nach und führt für beide Profile `smoke_installed.py` (zusammen mit `tk_contract.py`) aus. Das lokale Experimentierpaket `qb-cubie-experiments` (`experiments/pyproject.toml`) ist bewusst vom Core-Wheel-Check entkoppelt.
 
 ---
 

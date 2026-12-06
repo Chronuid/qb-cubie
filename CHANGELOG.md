@@ -2,6 +2,18 @@
 
 Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert.
 
+## [Unreleased]
+
+### Changed
+- **Core-Wheel-Entschlackung & Auslagerung experimenteller Pakete (`E4` / `M3`):**
+  - [`pyproject.toml`](./pyproject.toml), [`MANIFEST.in`](./MANIFEST.in) und [`uv.lock`](./uv.lock) liefern im `qb-cubie`-Core-Wheel ausschließlich `qb_cubie` (samt `py.typed`), den CLI-Einstiegspunkt `qb-cubie` und das optionale Extra `linters` aus; `ollama_agents`, `cubie_benchmarks`, `cubie-bench` sowie die Extras `benchmarks` und `swebench` wurden aus der Core-Distribution entfernt.
+  - Neues separates lokales Paket `qb-cubie-experiments` in [`experiments/pyproject.toml`](./experiments/pyproject.toml) bündelt `cubie_benchmarks` (inkl. `data/**/*`), `ollama_agents`, den CLI-Einstiegspunkt `cubie-bench` und das optionale Extra `swebench` (`uv pip install -e ./experiments` bzw. `pip install -e ./experiments`).
+  - [`scripts/check_wheel.py`](./scripts/check_wheel.py) ergänzt die stdlib-basierte Fail-Fast-Prüfung `verify_wheel_manifest()` (Top-Level exklusiv `qb_cubie`, genau ein `*.dist-info`, `top_level.txt`, `console_scripts == {"qb-cubie"}`, `Provides-Extra` mit `linters` und ohne `benchmarks`/`swebench`), erweitert die Core-Venv-Isolationsprüfung auf `ollama_agents`, `cubie_benchmarks` und `cubie-bench` und fokussiert die Wheel-Profilmatrix auf `("core", "linters")`.
+  - [`.github/workflows/benchmarks.yml`](./.github/workflows/benchmarks.yml) installiert das lokale Experimentierpaket explizit via `uv pip install --python .venv/bin/python --no-deps -e ./experiments` vor dem `cubie-bench`-Lauf; neue Packaging-Verträge in [`tests/tests_meta/test_wheel_slimming_contract.py`](./tests/tests_meta/test_wheel_slimming_contract.py) sowie erweiterte Core-Isolationsprüfungen in [`tests/wheel/smoke_installed.py`](./tests/wheel/smoke_installed.py) sichern den Vertrag ab.
+
+### Documentation
+- [`README.md`](./README.md), [`DEV-GUIDE_Release-Preparation.md`](./docs/dev/DEV-GUIDE_Release-Preparation.md) und [`GUIDE_Benchmarks.md`](./docs/feature-drafts/GUIDE_Benchmarks.md) auf das reine `qb_cubie`-Core-Wheel, das lokale Paket `qb-cubie-experiments` (`experiments/pyproject.toml`) und die geschärfte `scripts/check_wheel.py`-Prüfung (`verify_wheel_manifest`, Profile `core`/`linters`) synchronisiert.
+
 ## [0.1.5] - 2026-12-03
 
 ### Added

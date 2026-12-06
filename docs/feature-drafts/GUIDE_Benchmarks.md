@@ -7,7 +7,7 @@
 
 ---
 
-> [!Note]  
+> [!NOTE]  
 > qb-cubie anerkennt explizit unsere **erkenntnistheoretischen Grenzen** im Sinne von Karl Poppers kritischem Rationalismus. Jede Aussage über ein System (und damit auch jeder Testfall als formalisierte Soll-Spezifikation) ist grundsätzlich **fehlbar** (*Fallibilismus*).  
 >
 > **Ein Test ist kein unfehlbares Dogma, sondern eine vorläufig bewährte Falsifikationshypothese.**  
@@ -26,7 +26,7 @@
 
 
 
-Das Dokument spezifiziert den separaten, experimentellen Benchmark-Bereich (`cubie_benchmarks`, CLI `cubie-bench`, Extras `benchmarks` und `swebench`), der der Konfiguration, Ausführung und Auswertung von Agenten-Benchmarks dient.
+Das Dokument spezifiziert den separaten, experimentellen Benchmark-Bereich (`cubie_benchmarks` und `ollama_agents`, CLI `cubie-bench`), der als eigenständiges lokales Paket `qb-cubie-experiments` in [`experiments/pyproject.toml`](../../experiments/pyproject.toml) (inkl. optionalem Extra `swebench`) außerhalb des `qb-cubie`-Core-Wheels gepflegt wird und der Konfiguration, Ausführung und Auswertung von Agenten-Benchmarks dient. Die lokale Installation im Repository-Checkout erfolgt über `uv pip install -e ./experiments` (bzw. `pip install -e ./experiments`; mit SWE-bench-Extra via `./experiments[swebench]`).
 
 * **Domänenmodell:** Die Architektur gliedert Messungen in **Szenarien** (sichtbarer Arbeitsauftrag plus private Bewertungsreferenz), **Pakete** (versionierte Szenariobündel), **Sets/Suites** (Auswahl von Paketen, Agenten, Wiederholungen und Budgets), **Pläne** (Aufschlüsselung in Einzelversuche) und **Ergebnisarchive** (Antworten, Bewertungen und Nachweise).
 
@@ -65,8 +65,10 @@ Das Dokument spezifiziert den separaten, experimentellen Benchmark-Bereich (`cub
 [↦ | Erwartungssteuerung & Safety (`expect`-Flags) | ↤](../GUIDE_Expect-Flags.md)  
 [↦ | Qualitätssicherung mit Cubie | ↤](../GUIDE_Quality-Assurance.md)  
 [↦ | Fortgeschrittene Quantoren (`all` vs. `exists`) | ↤](../GUIDE_Quantifiers.md)  
+[↦ | Quick-Start unter Windows | ↤](../GUIDE_Quick-Start-on-Windows.md)  
 [↦ | Test-Guided Development (TGD) | ↤](../GUIDE_TGD.md)  
 
+[↦ | Service-Core | ↤](../services/GUIDE_Service-Core.md)  
 [↦ | GUIDE: `DocEnsurance` – Lebende und verifizierte Dokumentation | ↤](../services/GUIDE_DocEnsurance.md)  
 [↦ | DocFrame (Prototyp) | ↤](../services/GUIDE_DocFrame.md)  
 
