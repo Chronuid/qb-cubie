@@ -16,6 +16,13 @@ from ..service_core.guards import validate_str_sequence
 
 # ------- PYLINT -------------------------------------------------------------------------------------------------------
 
+_PYLINT_REGEX_META = frozenset(".+*?(){}|$")
+
+
+def _escape_pylint_path_pattern(pattern: str) -> str:
+    """Escape regex metacharacters without backslashes for Pylint ignore-paths."""
+    return "".join(f"[{char}]" if char in _PYLINT_REGEX_META else char for char in pattern)
+
 
 class Pylint:
     """Implements the Linter protocol to execute Pylint and parse its output."""
@@ -55,7 +62,7 @@ class Pylint:
         if self._disable:
             cmd.append(f"--disable={','.join(self._disable)}")
         if self._excludes and isinstance(target, Path):
-            patterns = [f".*{excl}.*" for excl in sorted(self._excludes)]
+            patterns = [f".*{_escape_pylint_path_pattern(excl)}.*" for excl in sorted(self._excludes)]
             cmd.append(f"--ignore-paths={','.join(patterns)}")
         cmd.extend(self._extra_args)
         return cmd

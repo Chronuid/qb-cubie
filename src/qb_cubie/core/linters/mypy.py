@@ -84,7 +84,7 @@ class MyPy:
         cmd.extend(self._option_flags())
         if self._excludes and isinstance(target, Path):
             for excl in sorted(self._excludes):
-                cmd.extend(["--exclude", f"(?i){excl}"])
+                cmd.extend(["--exclude", f"(?i){re.escape(excl)}"])
         cmd.extend(self._extra_args)
         return cmd
 

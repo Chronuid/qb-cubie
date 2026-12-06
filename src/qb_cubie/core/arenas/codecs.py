@@ -166,7 +166,7 @@ class CloudpickleCodec:
 
     @staticmethod
     def _serialize_payload(target, args, kwargs, decontams, capture, path) -> None:
-        import cloudpickle  # type: ignore[import-untyped]
+        import cloudpickle
 
         payload = {"target": target, "args": args, "kwargs": kwargs,
                    "decontams": decontams, "capture_exception": capture}
@@ -175,7 +175,7 @@ class CloudpickleCodec:
 
     @classmethod
     def _register_modules(cls, items):
-        import cloudpickle  # type: ignore[import-untyped]
+        import cloudpickle
 
         modules = set()
         for item in items:
@@ -201,7 +201,7 @@ class CloudpickleCodec:
 
     @staticmethod
     def _unregister_modules(modules) -> None:
-        import cloudpickle  # type: ignore[import-untyped]
+        import cloudpickle
 
         for module in modules:
             cloudpickle.unregister_pickle_by_value(module)
