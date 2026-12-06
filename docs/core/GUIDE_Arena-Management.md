@@ -34,6 +34,48 @@ EBT prüft den Workspace vor dem Aufräumen. IPC-Dateien liegen außerhalb diese
 
 Target-Exceptions werden mit einem Hinweis auf den Kindprozess-Traceback weitergegeben. Beendet sich der Kindprozess ohne vollständiges Ergebnis, meldet TempFS einen `RuntimeError`. EBT versucht auch bei Ausnahmen aufzuräumen. Das beseitigt den temporären Workspace, aber keine Seiteneffekte außerhalb dieses Verzeichnisses.
 
+### `cwd`-Semantik: Kindprozess-Workspace vs. unverändertes Host-`cwd` in `post`-Prädikaten
+
+> [!IMPORTANT]
+> **Häufige Mentales-Modell-Falle (`TempFS`):** `TempFS` setzt ausschließlich das Arbeitsverzeichnis des **Kindprozesses** auf `workspace_path` (`cwd=self.workspace_path`). Das Arbeitsverzeichnis des aufrufenden **Host-/Elternprozesses** (`Path.cwd()`) wird niemals geändert — und **alle `post`-Prädikate sowie Host-seitigen Nachprüfungen laufen im Elternprozess**.
+
+* **Im Target (Kindprozess):** Relative Pfade wie `Path("report.txt")` zeigen in den isolierten `TempFS`-Workspace.
+* **In `post.returns`-Prädikaten oder nach `.run()` (Elternprozess):** Ein relatives `Path("report.txt")` sucht im **unveränderten Host-`cwd`**, nicht im temporären Workspace — es schlägt dort fehl oder liest versehentlich eine Host-Datei.
+* **Korrektes Muster (`post.fs`):** Dateiprüfungen gehören deklarativ in **`post.fs`** mit relativem Workspace-Schlüssel (z. B. `post=WorldState(fs={"report.txt": lambda p: ...})`). `EBT` löst jeden Schlüssel pfad-eingegrenzt auf `workspace_path / key` auf und übergibt dem Prädikat den echten Workspace-`Path`, **bevor** `teardown()` den Ordner entfernt.
+
+Das folgende ausführbare Beispiel zeigt, dass das Target in einem abweichenden Kindprozess-`cwd` schreibt, das Host-`cwd` frei von `report.txt` bleibt und `post.fs` die erzeugte Datei im Workspace prüft:
+
+```python
+from pathlib import Path
+from qb_cubie import EBT, TempFS, WorldState
+
+host_cwd = Path.cwd().resolve()
+
+
+def write_in_arena() -> bool:
+    Path("report.txt").write_text("arena-ok", encoding="utf-8")
+    return Path.cwd().resolve() != host_cwd
+
+
+trace = EBT(
+    target=write_in_arena,
+    arena=TempFS(),
+    post=WorldState(
+        returns=True,
+        fs={"report.txt": lambda p: p.read_text(encoding="utf-8") == "arena-ok"},
+    ),
+).run()
+print(f"passed={trace.evaluation} | host_has_report={Path('report.txt').exists()}")
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+passed=True | host_has_report=False
+```
+</details>
+
 ## Pfadgrenzen der Hydrierung
 
 `TempFS` und `PyVenv` erlauben für `pre.fs` relative Ziele innerhalb des Workspace,

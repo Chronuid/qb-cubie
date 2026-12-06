@@ -114,6 +114,14 @@ Ein LLM-Reviewer wäre ebenfalls eine eigene Implementierung dieses Protokolls. 
 
 `HeadlessReviewer(answer=True)` beziehungsweise `answer=False` liefert eine vorgegebene Entscheidung für technische Integrationen. Dabei wird keine fachliche Prüfung durchgeführt. CI benötigt einen ausdrücklich ausgewählten Reviewer ohne interaktive Eingabe.
 
+### Abgrenzung: `RBT` / `agent_review` vs. `EBT` & Linter (`M10`)
+
+> [!CAUTION]
+> **Kein getarntes semantisches Review:** Das obige `NonEmptyFileReviewer`-Beispiel demonstriert bewusst nur die technische `Reviewer`-Schnittstelle. Im Produktiveinsatz gehören deterministische Marker-, Substring-, Regex-, Zeilen- oder Strukturprüfungen (z. B. ob ein Ausgabetext bestimmte Backtick-Tokens enthält und keinen Traceback ausgibt) in **`EBT`** beziehungsweise in **`AstLinter` / `SourceLinter`** — **niemals** unter das Etikett `RBT` oder `@pytest.mark.agent_review`.
+
+* **Warum diese Grenze zählt:** `RBT` validiert technisch nur `ReviewData(passed=bool)`. Ein Reviewer-Adapter, der ohne echte Urteilsprüfung nur Substrings zählt (und bei leeren Marker-Listen tautologisch `passed=True` liefert), tarnt ein einfaches `assert marker in text` als semantisches Review und erzeugt Scheinsicherheit.
+* **Faustregel:** Alles, was deterministisch über Gleichheit, Regex, AST/CST oder Dateisystem-Diff entscheidbar ist $\to$ **`EBT`** / **`AstLinter`** / **`SourceLinter`**. Alles, was echtes menschliches oder modellgestütztes Urteilsvermögen erfordert (z. B. Verständlichkeit, fachliche Angemessenheit, API-Ergonomie) $\to$ **`RBT`** mit nachvollziehbarem Befund im `report`.
+
 ## Reporting und Metadaten
 
 `ReviewData` enthält `passed: bool`, ein offenes `report`-Dictionary und `tags: TagMetadata = None`. Der Standardreporter `PytestReporter` formatiert den Bericht und löst bei `passed=False` eine `AssertionError` aus. Ein anderer Reporter kann injiziert werden; `reporter=None` unterdrückt die Ausgabe und Assertion, aber nicht den Review-Aufruf oder dessen Exceptions.

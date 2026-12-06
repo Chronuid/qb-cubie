@@ -189,7 +189,7 @@ tests/
 | **`tests/test_quality_linters.py`** | **Produktionscode-Linter auf `src/`** *(strikt getrennt von `tests_tests/`)*: Erzwingt Stil-, Typ- und Dead-Code-Hygiene im Anwendungscode (und bei Bedarf in einem separaten Gate für `tests/`). | `AstLinter(Ruff(...), MyPy(warn_unreachable=True, check_untyped_defs=True), Pylint(...), keep_default_excludes=True)` — schützt `.venv`, `__pycache__` und `.git` auch bei vorhandener `pyproject.toml`. |
 | **`<layer>/tests_protocols/`** | **Vertrags- & Typgrenzen:** Prüft Protokolle, Dataclasses, `STATE-GUARD`-Validierungen und Serialisierungs-Schemata eines Fach-Layers. | `EBT` mit `WorldState(raises=ExceptionExpectation(...))`, Typ- und Schema-Prüfungen. |
 | **`<layer>/tests_elements/`** | **Funktionale Soll-Spezifikationen ($Q_{\text{Soll}}$):** Prüft das beobachtbare Fachverhalten inklusive Isolation und Fehlerpfaden. | `EBT`, `WorldState`, `TempFS` / `PyVenv`, `JsonReporter`. |
-| **`<layer>/tests_user/`** | **Semantische Abnahme-Reviews:** Bewertet qualitative, fachliche oder sprachliche Kriterien, die sich nicht rein syntaktisch prüfen lassen. | `RBT` aus `qb_cubie.core.rbt` mit `HumanReviewer`, `HeadlessReviewer` oder eigenen `Reviewer`-Implementierungen. |
+| **`<layer>/tests_user/`** | **Semantische Abnahme-Reviews:** Bewertet qualitative, fachliche oder sprachliche Kriterien, die sich nicht rein syntaktisch prüfen lassen. | `RBT` (`from qb_cubie import RBT, HeadlessReviewer, HumanReviewer`) oder eigene `Reviewer`-Implementierungen. |
 
 👉 **Details zu `AstLinter`, `SourceLinter`, `Ruff`, `MyPy`, `Pylint` und allen vier Built-in Meta-Gate-Regeln:** [Linter-Handbuch](core/GUIDE_Linter.md)
 
@@ -210,8 +210,11 @@ Durchgesetzt wird diese Taxonomie statisch in `tests/tests_tests/` über **`TagC
 
 In `tests_user/` trennst du interaktive menschliche Abnahmen und automatisierte Reviews sauber über zwei in `pyproject.toml` registrierte `pytest`-Marker:
 
-1. **`@pytest.mark.user_review` (Menschliche Abnahme):** Nutzt `HumanReviewer` (Tkinter-GUI) oder interaktives `HeadlessReviewer()` (`pytest -s`), jeweils aus `qb_cubie.core.rbt`. In unbeaufsichtigter CI werden diese Tests gezielt ausgeklammert (`pytest -m "not user_review"`).
+1. **`@pytest.mark.user_review` (Menschliche Abnahme):** Nutzt `HumanReviewer` (Tkinter-GUI) oder interaktives `HeadlessReviewer()` (`pytest -s`), direkt importierbar über `from qb_cubie import HumanReviewer, HeadlessReviewer`. In unbeaufsichtigter CI werden diese Tests gezielt ausgeklammert (`pytest -m "not user_review"`).
 2. **`@pytest.mark.agent_review` (Automatisierte / KI-gestützte Reviews):** Nutzt eine projektspezifische Implementierung des `Reviewer`-Protokolls (`qb_cubie.core.protocols.Reviewer` mit `review(target: str | None, check: str) -> ReviewData`) oder `HeadlessReviewer(answer=...)` für deterministische Integrations- und CI-Pfade. `qb-cubie` liefert bewusst keine eigene LLM-/Agenten-Reviewer-Klasse mit — Modellaufruf, Prompt-Struktur und Bewertungsnachweise bleiben sauber im jeweiligen Projekt gekapselt.
+
+> [!CAUTION]
+> **Leitplanke `RBT` / `agent_review` vs. `EBT` (`M10`):** Deterministische Marker-, Substring-, Regex-, Zeilen- oder Strukturprüfungen (etwa das Extrahieren von Backtick-Tokens aus einem `check`-String und `marker in output` ohne Traceback) gehören in **`EBT`** (bzw. in `AstLinter` / `SourceLinter`) — und dürfen **niemals** unter dem Etikett `RBT` oder `@pytest.mark.agent_review` als scheinbares semantisches Review getarnt werden. `RBT` prüft technisch nur `ReviewData(passed=bool)` und bleibt echten qualitativen bzw. semantischen Urteilsfragen vorbehalten, die sich nicht deterministisch durch String-Vergleich oder Syntax-Analyse entscheiden lassen.
 
 Beide Pfade münden in **dieselbe Audit-Pipeline**: `RBT.run()` liefert ein typisiertes **`ReviewTrace`** (`from qb_cubie import ReviewTrace`, zusätzlich unter `rbt.review_trace` verfügbar), und **`JsonReporter`** (`from qb_cubie import JsonReporter`, setzt `accepts_review_trace = True`) persistiert es atomar als versioniertes UTF-8-JSON (`schema_version: 1`, `kind: "review"`, inkl. `tags`, `reviewer_name`, `target`, `check`, `passed`, `report` und `duration`) — analog zu `EBT`-`RunTrace`s und `ServiceReportProtocol`-Berichten.
 

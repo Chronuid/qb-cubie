@@ -29,9 +29,9 @@ Hinweise zum Eintragen und Pflegen neuer Bugs stehen im [DEV-GUIDE: Bugs dokumen
 
 ### [BUG-004] `DocFrame.update()` aktualisiert keine verstreuten relativen Links außerhalb generierter Router-/Footer-Blöcke bei Doku-Umbauten
 
-- **Status:** Offen
+- **Status:** Offen *(bewusst eingefroren im Rahmen des `DocFrame`-Fokus-Schutzes `E9`)*
 - **Schweregrad:** Mittel
-- **Bereich:** `src/qb_cubie/services/doc_frame/doc_frame.py` (`DocFrame.update`, `_render_file_frames`) & `src/qb_cubie/services/doc_frame/doc_frame_rules.py` (`DocFrameBrokenRoute`)
+- **Bereich:** `src/qb_cubie/core/services/doc_frame/doc_frame.py` (`DocFrame.update`, `_render_file_frames`) & `src/qb_cubie/core/services/doc_frame/doc_frame_rules.py` (`DocFrameBrokenRoute`)
 - **Umgebung / Version:** `v0.0.9` / Commit `561338af`, Python `3.13`, Linux (plattformunabhängig)
 
 **Ist-Verhalten:**  
@@ -47,7 +47,7 @@ Wenn Markdown-Dokumente in einen neuen Unterordner verschoben werden (z. B. `doc
 1. Beliebiges Dokument mit eingehenden Fließtext-Links in ein Unterverzeichnis verschieben (z. B. `git mv docs/GUIDE_Linter.md docs/core/GUIDE_Linter.md`).
 2. `DocFrame.update()` ausführen:
 ```bash
-.venv/bin/python -c "from qb_cubie.services import DocFrame; DocFrame.update()"
+.venv/bin/python -c "from qb_cubie.core.services import DocFrame; DocFrame.update()"
 ```
 3. Ergebnis: Footer-Routen werden aktualisiert, alle relativen Fließtext- und Intro-Links auf `GUIDE_Linter.md` in anderen Dokumenten sowie ausgehende relative Links in der verschobenen Datei zeigen weiterhin auf den alten, nun ungültigen Pfad.
 
@@ -55,7 +55,10 @@ Wenn Markdown-Dokumente in einen neuen Unterordner verschoben werden (z. B. `doc
 Nach dem Verschieben von Dokumenten alle verstreuten Links im Repository per Suche/Skript manuell umschreiben und anschließend `DocFrame.update()` sowie einen eigenen Broken-Link-Check über den Dokumentkörper ausführen.
 
 **Hinweise / Ursache:**  
-`DocFrame._render_file_frames()` fasst per Design ausschließlich `<!-- qb:frame ... -->`-Spans an und lässt `HeaderContentSlot`-Fließtext sowie den Dokumentkörper unangetastet; `DocFrameBrokenRoute` prüft zudem nur Links innerhalb von `FrameSpan.inner_content`. Da `DocumentCatalog` in Pass 1 bereits alle Markdown-Dateien im Repository kennt, ließe sich ein optionaler Link-Healer (z. B. auf Basis eindeutiger Basenames oder eines expliziten Rename-Mappings) sauber in Pass 2 integrieren.
+`DocFrame._render_file_frames()` fasst per Design ausschließlich `<!-- qb:frame ... -->`-Spans an und lässt `HeaderContentSlot`-Fließtext sowie den Dokumentkörper unangetastet; `DocFrameBrokenRoute` prüft zudem nur Links innerhalb von `FrameSpan.inner_content`. Da `DocumentCatalog` in Pass 1 bereits alle Markdown-Dateien im Repository kennt, ließe sich ein optionaler Link-Healer (z. B. auf Basis eindeutiger Basenames oder eines expliziten Rename-Mappings) technisch in Pass 2 integrieren.
+
+**Freeze-Hinweis (`E9` — Fokus-Schutz):**  
+`DocFrame` bleibt bis auf Weiteres bewusst als **interner/experimenteller Prototyp eingefroren** (kein `DocSync`-Ausbau im Core, kein Top-Level-Export in `qb_cubie.__init__`, `ask-the-docs` bleibt lose gekoppelt — siehe [`GUIDE_DocFrame.md`](./docs/services/GUIDE_DocFrame.md)). `BUG-004` wird daher nicht still geschlossen, sondern transparent als offene Einschränkung weitergeführt.
 
 ---
 

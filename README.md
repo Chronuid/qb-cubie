@@ -5,9 +5,8 @@
 
 ![Cubie](./docs/.assets/cubie-banner.png)
 
-**qb-cubie bietet einfache Teststrukturen und Datei-Workflows auf Basis von pytest.**  
-Eingaben, Rückgabemuster und erwartete Dateien werden gemeinsam beschrieben.  
-Reviewer können zusätzliche, ausdrücklich formulierte Kriterien beurteilen.
+**`qb-cubie` ist ein strukturiertes Vertrags-, Isolations-, Meta-Gate- und Living-Docs-Toolkit für Python (≥ 3.13) auf Basis von `pytest`.**  
+Es ergänzt `pytest` um deklarative Verhaltensverträge (`EBT`), isolierte Datei- und Venv-Arenen (`TempFS`, `PyVenv`), einheitliche Linter-/Meta-Gates (`AstLinter`, `SourceLinter`), ausführbare Markdown-Beispiele (`DocEnsurance`) und strukturierte Reviews (`RBT`).
 
 ---
 
@@ -34,38 +33,82 @@ uv pip install qb-cubie
 
 Für Windows-Systeme steht zusätzlich der [Quick-Start unter Windows](./docs/GUIDE_Quick-Start-on-Windows.md) bereit – mit Schritt-für-Schritt-Anleitung für `winget` und `uv`, PyCharm-Einrichtung, PowerShell-Troubleshooting sowie Hinweisen zu Windows-Internals und Cubie-Arenen.
 
-## Einstieg
+## 5-Minuten-Einstieg (ohne TGD- oder `DocFrame`-Pflicht)
 
-Voraussetzung ist Python ≥ 3.13. Der öffentliche Distributionsname lautet `qb-cubie`, der Python-Importname `qb_cubie`. In den internen Handbüchern wird weiterhin „cubie“ verwendet. Frühere Importe aus `cubie` müssen auf `qb_cubie` umgestellt werden.
+Voraussetzung ist Python ≥ 3.13. Der öffentliche Distributionsname lautet `qb-cubie`, der Python-Importname `qb_cubie` (ältere Importe aus `cubie` müssen auf `qb_cubie` umgestellt werden). Alle Bausteine lassen sich einzeln in bestehenden `pytest`-Projekten einsetzen — **ohne** einen TGD-Prozess oder `DocFrame` übernehmen zu müssen.
+
+### 1. Isolierter Datei-Vertrag (`EBT` + `TempFS`)
+
+`TempFS` führt das Target in einem frischen Kindprozess mit temporärem Arbeitsverzeichnis aus, lässt das Host-`cwd` unberührt und prüft erzeugte Dateien vor dem Aufräumen über `post.fs`:
 
 ```python
-from qb_cubie import EBT, WorldState
+from pathlib import Path
+from qb_cubie import EBT, TempFS, WorldState
 
 
-def your_function(input_a, input_b):
-    result = input_a * (100 + input_b) // 100
-    return result
+def write_summary(name: str) -> str:
+    Path("summary.txt").write_text(f"ok:{name}", encoding="utf-8")
+    return f"ok:{name}"
 
 
-def test_your_function():
-    result = EBT(
-        target=your_function,
-        pre=WorldState(args=(100, 19)),
-        post=WorldState(returns=119),
-    ).run()
-    return result.evaluation
-
-if __name__ == "__main__":
-    print(test_your_function())
+trace = EBT(
+    target=write_summary,
+    arena=TempFS(timeout=5),
+    pre=WorldState(args=("cubie",)),
+    post=WorldState(
+        returns="ok:cubie",
+        fs={"summary.txt": lambda p: p.read_text(encoding="utf-8") == "ok:cubie"},
+    ),
+).run()
+print(f"Bestanden: {trace.evaluation} | Host-Datei angelegt: {Path('summary.txt').exists()}")
 ```
 
 <details>
 <summary>Ergebnis</summary>
 
 ```text
-True
+Bestanden: True | Host-Datei angelegt: False
 ```
 </details>
+
+### 2. Sofortiges Meta-Gate mit der Standardbibliothek (`AstLinter` + `SourceLinter`)
+
+Ohne zusätzliche Linter-Abhängigkeiten (`libcst` nicht nötig) prüft `SourceLinter` mit den eingebauten Regeln z. B. auf stille Inline-Suppressions (`NoInlineSuppressionRule`):
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from qb_cubie import AstLinter, NoInlineSuppressionRule, SourceLinter
+
+gate = AstLinter(SourceLinter([NoInlineSuppressionRule()]))
+with TemporaryDirectory() as tmp:
+    sample = Path(tmp) / "example.py"
+    sample.write_text("x: int = 'bad'  # type: ignore\n", encoding="utf-8")
+    print([(Path(d.file_path).name, d.rule_id) for d in gate.check(sample)])
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+[('example.py', 'META-NO-INLINE-SUPPRESSION')]
+```
+</details>
+
+**Weiterführend nach Bedarf:** [EBT-Nutzungsmuster](./docs/core/GUIDE_EBT-Usage-Pattern.md) • [Arena-Management](./docs/core/GUIDE_Arena-Management.md) • [Linter & Meta-Gates](./docs/core/GUIDE_Linter.md) • [DocEnsurance](./docs/services/GUIDE_DocEnsurance.md) *(lazy über `from qb_cubie import DocEnsurance`)* • optionaler Prozess-Leitfaden: [Test-Guided Development (TGD)](./docs/GUIDE_TGD.md).
+
+## Positionierung: Wofür `qb-cubie` stark ist — und wann `pytest` pur genügt
+
+`qb-cubie` versteht sich sachlich als **strukturiertes Vertrags-, Isolations-, Meta-Gate- und Living-Docs-Toolkit** und **nicht** als pauschaler Ersatz für klassische `pytest`-Assertions. Solange keine kontrollierte A/B-Studie mit identischem Prozess-Rahmen eine isolierte Überlegenheit reiner `EBT`-Verträge gegenüber idiomatischem `pytest` belegt, gilt eine nüchterne Aufgabenteilung:
+
+| Anwendungsfall | Empfohlenes Werkzeug | Einordnung |
+| :--- | :--- | :--- |
+| **Datei- & Umgebungs-Isolation** (`cwd`, Kindprozess, Timeouts, geklonte Venvs, FS-Diffs) | `EBT` + `TempFS` / `PyVenv` | Spart fehleranfällige manuelle `subprocess`-/Cleanup-Fixtures; Host-`cwd` bleibt unverändert. |
+| **Statische Analyse & Test-Meta-Gates** (Inline-Suppressions, Kreuzprodukte, Tag-Verträge) | `AstLinter` + `SourceLinter` / `Ruff` / `MyPy` / `Pylint` | Einheitliche Diagnosen für `src/` und `tests/`; die 4 Built-in-Regeln laufen ohne Extra-Dependencies. |
+| **Maschinenlesbare Prüf- & Audit-Spuren** | `RunTrace`, `ReviewTrace`, `JsonReporter` | Versioniertes JSON-Schema (`schema_version: 1`) für automatisierte QA- und Agenten-Pipelines. |
+| **Ausführbare Markdown-Dokumentation** | `DocEnsurance` (`from qb_cubie import DocEnsurance`) | Führt Code-Beispiele isoliert in `TempFS` aus und prüft ihre `<details>`-Ausgaben gegen Drift. |
+| **Einfache Funktions-Unit-Tests** (1–3 `assert`-Zeilen) | **`pytest` pur** (+ `@pytest.mark.parametrize`) | `EBT` erzeugt hier unnötigen Boilerplate und bietet keine paarweise `pre[i] -> post[i]`-Zuordnung. |
+| **Eingaberaum-Exploration & Shrinking** | **`Hypothesis`** (komplementär) | `EBT` prüft endliche Punktbeispiele und ersetzt kein Property-Based Testing. |
 
 ## Lizenz und Abhängigkeiten
 

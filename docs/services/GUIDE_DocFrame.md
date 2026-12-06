@@ -11,10 +11,11 @@ Wenn ein Projekt wächst, veralten manuell gepflegte Kopf- und Fußzeilen, relat
 
 > [!WARNING]
 >
-> **Status: Prototyp – noch nicht evaluiert und gehärtet:**  
-> `DocFrame` (`qb_cubie.core.services.doc_frame` / `qb_cubie.core.services.docframe`, einschließlich `CUBIE_DOC_FRAME_1..3` und `CUBIE_DOCFRAME_RULES`) ist derzeit ein **experimenteller Prototyp**, der vor einer produktiven Stabilitätszusage noch systematisch evaluiert und gehärtet werden muss:
-> * **Unstabile Schnittstellen & Heuristiken:** Öffentliche Signaturen, Preset-Strukturen, Scanner-Heuristiken (`_catalog_scanner`) und Regelverhalten können sich in kommenden Releases noch ändern.
-> * **Vorläufige Absicherung:** Die bisherigen Unit- und Integrationstests belegen nur die geprüften Szenarien im eigenen Checkout; vor dem Einsatz auf fremden oder größeren Repositories sollten Backups angelegt und eigene Verifikationsläufe durchgeführt werden.
+> **Status: Bewusst eingefrorener interner / experimenteller Prototyp (`E9`):**  
+> `DocFrame` (`qb_cubie.core.services.doc_frame` / `qb_cubie.core.services.docframe`, einschließlich `CUBIE_DOC_FRAME_1..3` und `CUBIE_DOCFRAME_RULES`) ist bis auf Weiteres als **interner, experimenteller Prototyp eingefroren** und wird nicht als allgemeines Produkt-Feature im Core ausgebaut:
+> * **Kein `DocSync`-Ausbau im Core:** Es erfolgt kein Ausbau zu einer allgemeinen Link-Healer- oder `DocSync`-Engine; der bekannte Umzugs-Bug [`BUG-004`](../../KNOWN_ISSUES.md) bleibt bewusst dokumentiert offen.
+> * **Kein Top-Level-Export in `qb_cubie.__init__`:** Während `DocEnsurance` lazy auf Top-Level (`from qb_cubie import DocEnsurance`) exportiert wird, bleibt `DocFrame` bewusst ausschließlich über `qb_cubie.core.services` bzw. die CLI (`qb-cubie docframe ...`) zugänglich.
+> * **Lose Kopplung & vorläufige Absicherung:** Externe Doku-Werkzeuge wie `ask-the-docs` bleiben lose gekoppelt (keine harte Runtime-Abhängigkeit im Core). Vor dem Einsatz auf fremden Repositories sollten Backups angelegt und eigene Verifikationsläufe durchgeführt werden.
 
 > [!NOTE]
 >
@@ -39,6 +40,17 @@ Wenn ein Projekt wächst, veralten manuell gepflegte Kopf- und Fußzeilen, relat
 
 </div>
 <!-- /qb:frame -->
+
+## 0. Freeze-Status & Fokus-Grenze (`E9`)
+
+`DocFrame` automatisiert die Rahmen-, Provenance- und Router-Pflege der eigenen `qb-cubie`-Dokumentation, bleibt jedoch im Sinne eines klaren Fokus-Schutzes auf den Test- und Verifikationskern bewusst **eingefroren**:
+
+* **Interner / experimenteller Prototyp:** Keine allgemeine Stabilitätszusage für Fremd-Repositories; Cubie-spezifische Presets (`CUBIE_DOC_FRAME_1..3`) bleiben projektspezifisch.
+* **Kein `DocSync`-Ausbau im Core:** Automatische Link-Umschreibung außerhalb von `<!-- qb:frame ... -->`-Zonen wird nicht im Core ausgebaut; [`BUG-004`](../../KNOWN_ISSUES.md) bleibt transparent dokumentiert offen.
+* **Bewusst kein Top-Level-Export:** `qb_cubie.__init__` exportiert `DocEnsurance` lazy auf Top-Level, schließt `DocFrame` jedoch ausdrücklich aus (`from qb_cubie.core.services import DocFrame` bleibt interner Service-Pfad).
+* **Lose Kopplung zu `ask-the-docs`:** Ergänzende Dokumentations- oder Abfrage-Werkzeuge wie `ask-the-docs` werden nicht fest in `DocFrame` oder den `qb-cubie`-Core verdrahtet.
+
+---
 
 ## 1. Schnelleinstieg (Minimal-Setup für Synchronisation & Test-Suite)
 

@@ -54,6 +54,44 @@ git status --short && git log -n 1 --oneline
 * **F2 (SSOT-Konstanten-Import gegen `BUG-007`):** Normtexte, Exclude-Listen und Preset-IDs direkt importieren — z. B. `EPISTEMIC_NOTICE_TEXT` aus `qb_cubie.core.services.doc_frame.presets` oder `DOC_EXCLUDES` aus `tests.test_doc_ensurance` — statt mehrzeilige Prosa in Tests zu duplizieren.
 * **F3 (Statische Test-Hygiene):** `.venv/bin/ruff check` und `MYPYPATH=src .venv/bin/mypy --warn-unused-ignores` zwingend vor dem Freeze-Commit auf allen neuen/geänderten Testdateien ausführen (für Top-Level-Tests `tests/test_*.py` greift zudem das Dogfooding-Gate `.venv/bin/python -m pytest -q -o addopts= tests/test_lint.py` mit `Ruff`, `Pylint`, `MyPy --warn-unused-ignores` und `SourceLinter`/`NoInlineSuppressionRule`).
 
+### `PHASE_RED`-Importmuster für noch nicht existierende `src/`-Symbole (`F3`-kompatibel ohne `# type: ignore`)
+
+Werden in `PHASE_RED` Verträge für neue Module, Klassen oder Parameter geschrieben, die erst in `PHASE_GREEN` unter `src/` entstehen, führt ein statischer Top-Level-Import (`from qb_cubie.core.new_mod import NewSymbol`) in eine Doppel-Falle: Entweder bricht `pytest` schon bei der Collection mit `ImportError` ab, oder es werden `# type: ignore[import-not-found]` / `# type: ignore[attr-defined]` gesetzt, die gegen `NoInlineSuppressionRule` verstoßen und nach `PHASE_GREEN` unter `mypy --warn-unused-ignores` als tote Suppressions brechen.
+
+Statt `# type: ignore` werden noch nicht existierende Symbole in `PHASE_RED` sauber über eine kleine dynamische Loader-Hilfsfunktion mit **`importlib.import_module` + `getattr` / `inspect.signature`** (oder bei Paketierungs-/Lazy-Import-Verträgen über eine isolierte **Subprozess-Probe** `subprocess.run([sys.executable, "-c", ...])`) aufgelöst:
+
+```python
+import importlib
+import inspect
+from typing import Any
+
+
+def _load_symbol(module_name: str, symbol_name: str) -> Any:
+    module = importlib.import_module(module_name)
+    if not hasattr(module, symbol_name):
+        raise AssertionError(f"Expected symbol '{symbol_name}' in '{module_name}'.")
+    return getattr(module, symbol_name)
+
+
+ebt_cls = _load_symbol("qb_cubie", "EBT")
+params = tuple(inspect.signature(ebt_cls.__init__).parameters)
+try:
+    _load_symbol("qb_cubie", "NotYetImplementedSymbol")
+except AssertionError as exc:
+    print(f"Found EBT (params={len(params)}) | RED-Signal: {exc}")
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+Found EBT (params=12) | RED-Signal: Expected symbol 'NotYetImplementedSymbol' in 'qb_cubie'.
+```
+</details>
+
+* **Wirkung in `PHASE_RED`:** `pytest` sammelt alle Testfälle sauber ein, `ruff check` und `mypy --warn-unused-ignores` bestehen ohne eine einzige Inline-Suppression, und jeder Vertrag scheitert deterministisch zur Laufzeit mit einem klaren `AssertionError` / `ModuleNotFoundError`.
+* **Wirkung in `PHASE_GREEN`:** Sobald `src/` das Symbol bzw. die Signatur bereitstellt, läuft derselbe Test ohne Anpassung und ohne zurückbleibende tote `# type: ignore`-Kommentare grün.
+
 ---
 
 ## 2. Plattformunabhängiges Minimal-Run-Dokument (`RUN-*.md` — SSOT-Verweis)
@@ -69,6 +107,9 @@ Arbeitsaufträge für einzelne Durchläufe heißen **`RUN-*.md`** (z. B. `RUN-01
 2. **Consent-by-Exception statt Bürokratie:** Offene Entscheidungspunkte (`E1..En`) aus `HYPOTHESIS` tragen dort eine eindeutig markierte Standard-Empfehlung; im Folge-Run genügt **`EMPFEHLUNGEN: ALLE`** plus eventuelle konkrete Abweichungen (ein ungebundenes `"ok."` führt im Pre-Flight zur Rückfrage).
 3. **Pre-Flight-Stopp bei Widerspruch:** Widerspricht `## 1. Ziel` dem angegebenen `Knoten-Handbuch` oder fehlen bei offenen Alternativen eindeutige Freigaben, stoppt der Lauf vor der ersten Dateiänderung.
 4. **Werkzeugneutralität:** Im kanonischen Format und in `DocFrame`-Zonen werden ausschließlich Standard-Markdown-Links verwendet.
+5. **Leichtgewichtige *Verifiability* (`H-D1` & `H-D3`):**
+   * **1 Knoten = 1 Commit (`H-D1`):** Jeder produktive Knoten-Übergang (`test:` für `PHASE_RED`, `feat:`/`fix:` für `PHASE_GREEN`, `docs:` für `LIVING_DOCS`) wird als eigener, schreibgrenzen-reiner Commit abgelegt (kein Squash über Phasengrenzen), damit Phasenreinheit auch ohne externe Session-Telemetrie per `git diff --name-only` falsifizierbar bleibt.
+   * **Kompakter Entscheidungsblock (*Decision Record*, `H-D3`):** Vorgelagerte Scope-Entscheidungen, verworfene Alternativen oder Kontext-Transfers als kurzen 5–10-Zeilen-Block direkt im `RUN-*.md` oder Commit-Body festhalten statt in ephemeren Transfer-Dateien außerhalb von Git.
 
 ---
 
