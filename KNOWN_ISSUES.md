@@ -55,31 +55,6 @@ In `src/qb_cubie/` fehlt die Datei `py.typed`, und in `pyproject.toml` ist `[too
 
 ---
 
-### [BUG-011] Release- und PyPI-Publikations-Workflow läuft bei Tag-Push parallel zur CI-Matrix ohne auf alle Checks zu warten
-
-- **Status:** Offen
-- **Schweregrad:** Hoch
-- **Bereich:** `.github/workflows/release.yml` & `.github/workflows/ci.yml`
-- **Umgebung / Version:** `v0.1.5` / Commit `76129529`, GitHub Actions
-
-**Ist-Verhalten:**  
-Beim Push eines Release-Tags (`v*`) starten `.github/workflows/release.yml` (`on: push: tags: ['v*']`) und `.github/workflows/ci.yml` (`on: push:`) unabhängig und parallel. Der Job `release` in `release.yml` baut sdist/wheel, führt lediglich `python scripts/check_wheel.py dist` auf `ubuntu-latest` aus und erstellt direkt das GitHub Release; unmittelbar danach (`needs: release`) veröffentlicht `pypi-publish` das Paket auf PyPI. Weder `release` noch `pypi-publish` wartet auf den Abschluss der CI-Matrix (`docs`, `wheel` und `tests` über `ubuntu-24.04`, `macos-15`, `windows-2022` und Python `3.13`/`3.14` in `ci.yml`). Dadurch können ein GitHub Release und ein PyPI-Upload erfolgen, bevor alle CI-Checks durchgelaufen sind – und auch dann, wenn die CI-Matrix später fehlschlägt.
-
-**Soll-Verhalten:**  
-Release-Erstellung und PyPI-Publikation dürfen erst starten, wenn alle erforderlichen CI-Checks (insbesondere die vollständige OS-/Python-Matrix aus `.github/workflows/ci.yml` bzw. ein vorgeschalteter Gate-/Workflow-Check für den getaggten Commit) erfolgreich abgeschlossen sind.
-
-**Reproduktion:**  
-1. Einen Release-Tag `v*` auf einen Commit pushen (`git push origin v0.1.5`).
-2. In GitHub Actions beobachten, dass `Release and Publish to PyPI` (`release.yml`) und `CI` (`ci.yml`) gleichzeitig starten und `pypi-publish` bereits abschließt, während die `Repository`-/`Wheel`-Matrix-Jobs in `ci.yml` noch laufen.
-
-**Workaround:**  
-Vor dem Setzen und Pushen des `v*`-Tags warten, bis der `CI`-Workflow auf dem Ziel-Commit vollständig grün ist, oder den Release-Workflow manuell erst nach erfolgreichem CI-Lauf über `workflow_dispatch` anstoßen (und bei Bedarf `publish_pypi` zunächst deaktivieren).
-
-**Hinweise / Ursache:**  
-`.github/workflows/release.yml` besitzt keine Abhängigkeit auf `.github/workflows/ci.yml` (weder via `workflow_call` / eingebetteter Test-Matrix noch über eine GitHub-Actions-API-/Status-Prüfung auf den getaggten `GITHUB_SHA` oder ein Environment mit Deployment Protection Rules).
-
----
-
 ### [BUG-010] `DocFrameBrokenRoute` (`_LINK_TARGET_RE`) schneidet Markdown-Linkziele bei Dateinamen mit Klammern ab
 
 - **Status:** Offen

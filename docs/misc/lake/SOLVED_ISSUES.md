@@ -35,6 +35,20 @@ Sobald ein Bug-Fix vollständig in einem veröffentlichten Release im [`CHANGELO
 
 ## Archivierte Bug-Fixes
 
+### [BUG-011] Release- und PyPI-Publikations-Workflow läuft bei Tag-Push parallel zur CI-Matrix ohne auf alle Checks zu warten
+
+- **Status:** Behoben *(Unreleased / nach `v0.1.5` — Zyklus `run_004_gutachten/RUN-1`, Test-Commit `5505580b`, Fix-Commit `76926e4b`)*
+- **Schweregrad:** Hoch
+- **Bereich:** `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `tests/tests_meta/test_release_workflow_ci_gate.py`
+
+**Ursache & Lösung:**  
+- **Natives `workflow_call`-Gating in `.github/workflows/ci.yml` (`76926e4b`):** `ci.yml` ergänzt `on.workflow_call.inputs.force_full_ci` (`type: boolean`, `required: false`, `default: true`) und erweitert die Job-Bedingungen von `docs`, `wheel` und `tests` auf `inputs.force_full_ci == true || needs.changes.outputs.<flag> == 'true'`. Im Release-Fall laufen dadurch stets alle 13 CI-Jobs (`docs` + 6× `wheel` + 6× `tests` über `ubuntu-24.04`, `macos-15`, `windows-2022` × Python `3.13`/`3.14`), während direkte Branch-Pushes und Pull Requests unverändert das `BUG-009`-Docs-Only-Routing über `scripts/classify_ci_changes.py` nutzen.
+- **Tag-Deduplizierung ohne Branch-Ausschluss (`.github/workflows/ci.yml`):** `on.push` ist auf `branches: ['**']` begrenzt, sodass sämtliche Branch-Pushes weiterhin CI auslösen, `v*`-Tags jedoch nicht mehr parallel doppelt in `ci.yml` und `release.yml` laufen.
+- **Harte 3-Job-Kette mit Least-Privilege in `.github/workflows/release.yml` (`76926e4b`):** Der vorgeschaltete Job `ci` (`Full CI Gate (Matrix & Docs)`, `uses: ./.github/workflows/ci.yml`, `with: force_full_ci: true`, `permissions: contents: read`) schaltet sich vor `release` (`needs: ci`, `permissions: contents: write`) und `pypi-publish` (`needs: [ci, release]`, `permissions: id-token: write`, weiterhin mit `if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_pypi }}`).
+- **Stdlib-Vertragstests (`tests/tests_meta/test_release_workflow_ci_gate.py`, `5505580b`):** Neun `EBT`-/`meta`-Verträge (`M-R1`–`M-R9`) mit kommentar- und einrückungssensitivem Stdlib-YAML-Parser sichern DAG-Kette, `workflow_call`/`force_full_ci`-Vertrag, Tag-Deduplizierung, Least-Privilege-Rechte, `${{`-Hygiene in `run:`-Blöcken sowie Parser-Mutanten-Selbsttests dauerhaft ab.
+
+---
+
 ### [BUG-008] `DocFrame`: `foot`-Zone-Kopplung, `update()`-Überschreibung kuratierter Footer & 1-Tupel-Regelübergabe
 
 - **Status:** Behoben *(Unreleased / nach `v0.1.3` — Zyklus `orchestrator_attempt_2`, Fix-Commit `3f8c697e`)*
