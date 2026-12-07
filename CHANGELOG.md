@@ -2,14 +2,18 @@
 
 Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert.
 
-## [Unreleased]
+## [0.1.6] - 2026-12-07
 
 ### Added
+- **Zentrale symbolgebundene `LintWaiver`-API (`RUN-007`):**
+  - Neues Modul [`src/qb_cubie/core/linters/waivers.py`](./src/qb_cubie/core/linters/waivers.py) ergänzt symbolgebundene `LintWaiver` als zentrale, nachvollziehbare Alternative zu Inline-Suppressions (re-exportiert über `qb_cubie`, `qb_cubie.core` und `qb_cubie.core.linters`; abgesichert in [`test_lint_waivers.py`](./tests/tests_core/tests_linters/test_lint_waivers.py)).
 - **Top-Level-Exports inkl. lazy `DocEnsurance` & `Pylint(extra_args=...)` (`E5` / `H-G2`):**
   - [`src/qb_cubie/__init__.py`](./src/qb_cubie/__init__.py) ergänzt 6 öffentliche Top-Level-Exports in `__all__`: `RBT`, `HeadlessReviewer`, `HumanReviewer`, `RunTrace`, `ArenaBuilder` (eager) sowie `DocEnsurance` (strikt lazy via PEP-562 `__getattr__` + `if TYPE_CHECKING:`, ohne Service-Module bei `import qb_cubie` zu laden; `DocFrame` bleibt bewusst ausgeschlossen); [`src/qb_cubie/core/__init__.py`](./src/qb_cubie/core/__init__.py) exportiert die 5 Core-Symbole symmetrisch. [`scripts/check_wheel.py`](./scripts/check_wheel.py) erweitert `REQUIRED_PUBLIC_BASE_EXPORTS` und `_CONSUMER_EXPORTS_SNIPPET` entsprechend; abgesichert in [`test_public_exports_contract.py`](./tests/tests_meta/test_public_exports_contract.py) und [`test_pep561_packaging_contract.py`](./tests/tests_meta/test_pep561_packaging_contract.py).
   - [`src/qb_cubie/core/linters/pylint.py`](./src/qb_cubie/core/linters/pylint.py) unterstützt das neue keyword-only Argument `extra_args: Optional[Sequence[str]] = None` (am Ende von `_build_command()` vor dem Target angehängt, z. B. für `Pylint(disable=["all"], extra_args=["--enable=unreachable"])`).
 
 ### Changed
+- **Strikte Suppressions-Freiheit in `src/qb_cubie` über zentrale `LintWaiver` (`RUN-007`):**
+  - Verbleibende Inline-Suppressions in `src/qb_cubie` (u. a. in [`linter.py`](./src/qb_cubie/core/linter.py), [`service_core/rules.py`](./src/qb_cubie/core/service_core/rules.py) und [`docframe.py`](./src/qb_cubie/core/services/docframe.py)) entfernt und über zentrale `LintWaiver`-Einträge ersetzt; [`tests/test_lint.py`](./tests/test_lint.py) erzwingt das strikte Suppressions-Verbot.
 - **Eigen-Dogfooding des internen Lint-Gates via `qb_cubie.AstLinter` & `SourceLinter` (`E8` / `M4` / `H-G2`):**
   - [`tests/test_lint.py`](./tests/test_lint.py) ersetzt direkte `subprocess.run`-Aufrufe vollständig durch öffentliche `qb_cubie`-Exports (`AstLinter`, `Ruff`, `Pylint`, `MyPy`, `SourceLinter`, `NoInlineSuppressionRule`) und prüft `src/qb_cubie` sowie alle Top-Level-Tests `tests/test_*.py` ohne externe `MYPYPATH`-Abhängigkeit (`mypy_path` in isolierter `mypy.ini`, `--warn-unused-ignores`, kombinierte Multi-Backend-Aggregation und `pyvenv.py`/`.venv`-Ausschlussprobe).
   - Zweistufige `@pytest.mark.fast`-Suppressions-Policy über `AstLinter(SourceLinter([NoInlineSuppressionRule(...)]))`: strikt `0` Inline-Suppressions in `tests/test_*.py` sowie `0` Blanket-Suppressions (`# type: ignore` ohne Code, `# noqa` ohne Code), `# pylint: disable` und `# pyright: ignore` in `src/qb_cubie`.
@@ -26,6 +30,8 @@ Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert
   - [`.github/workflows/benchmarks.yml`](./.github/workflows/benchmarks.yml) installiert das lokale Experimentierpaket explizit via `uv pip install --python .venv/bin/python --no-deps -e ./experiments` vor dem `cubie-bench`-Lauf; neue Packaging-Verträge in [`tests/tests_meta/test_wheel_slimming_contract.py`](./tests/tests_meta/test_wheel_slimming_contract.py) sowie erweiterte Core-Isolationsprüfungen in [`tests/wheel/smoke_installed.py`](./tests/wheel/smoke_installed.py) sichern den Vertrag ab.
 
 ### Fixed
+- **`Pylint`-Pfad-Normalisierung für Punktsegmente unter `PYTHONPATH` (`RUN-007`):**
+  - [`src/qb_cubie/core/linters/pylint.py`](./src/qb_cubie/core/linters/pylint.py) normalisiert Punktsegment-Zielpfade für IDE-/CLI-Parität unter `PYTHONPATH`; abgesichert in [`test_pylint_options.py`](./tests/tests_core/tests_linters/test_pylint_options.py).
 - **Regex-Escaping für `excludes` in `MyPy` und `Pylint` (`E8` / `H-G2`):**
   - [`src/qb_cubie/core/linters/mypy.py`](./src/qb_cubie/core/linters/mypy.py) schützt Ausschlussmuster in `_build_command()` über `re.escape(excl)` (`--exclude (?i)\.venv`), sodass reguläre Dateien wie `pyvenv.py` oder `digit.py` durch `DEFAULT_EXCLUDES` (`.venv`, `.git`) nicht mehr still ausgeschlossen werden; abgesichert in [`test_mypy_options.py`](./tests/tests_core/tests_linters/test_mypy_options.py).
   - [`src/qb_cubie/core/linters/pylint.py`](./src/qb_cubie/core/linters/pylint.py) maskiert Regex-Metazeichen (`_PYLINT_REGEX_META = frozenset(".+*?(){}|$")`) über `_escape_pylint_path_pattern()` **Backslash-frei per Zeichenklassen-Escaping** (`--ignore-paths=.*[.]venv.*`), weil Pylints `--ignore-paths`-Parser Muster intern über `PureWindowsPath` transformiert und Backslashes aus `re.escape` relative Pfade (`Path(".")`) sowie 1-Zeichen-Präfixe (`xvenv.py`) brechen würden; abgesichert in [`test_pylint_options.py`](./tests/tests_core/tests_linters/test_pylint_options.py).
@@ -49,6 +55,11 @@ Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert
   - [`src/qb_cubie/core/arenas/codecs.py`](./src/qb_cubie/core/arenas/codecs.py) entfernt `__init__(self, isolation: int = 1)` und die leere No-op-Methode `_apply_dependency_isolation()` aus `CloudpickleCodec`; `CloudpickleCodec()` ist damit einheitlich parameterlos wie `PickleCodec()` und `MSGspecCodec()`, und `CloudpickleCodec(isolation=...)` wird fail-fast per `TypeError` abgewiesen.
 
 ### Documentation
+- **Einstieg, Audio-Explainer & `LintWaiver`/`TGD`-Handbücher (`RUN-006` / `RUN-007`):**
+  - [`README.md`](./README.md) mit neuem Struktur-Einstieg, eingebettetem Audio-Explainer ([`qb-cubie-explainer.mp3`](./docs/.assets/qb-cubie-explainer.mp3)) samt bereinigtem Transkript sowie korrigiertem `RBT`-Beispiel (`review.passed`) und `DocFrame`/`DocEnsurance`-Konformität überarbeitet.
+  - [`GUIDE_Linter.md`](./docs/core/GUIDE_Linter.md) und [`DEV-GUIDE_TGD-Workflow.md`](./docs/dev/DEV-GUIDE_TGD-Workflow.md) dokumentieren die `Pylint`-Punktpfad-Normalisierung, die zentrale `LintWaiver`-API und strikte Suppressions-Gates (`RUN-007`).
+  - [`GUIDE_TGD.md`](./docs/GUIDE_TGD.md) und [`docs/tgd/README.md`](./docs/tgd/README.md) zum neutralen TGD-Werkzeugkasten verfeinert (`RUN-006`).
+  - Aktive Versions- und Wheel-Referenzen auf `0.1.6` angehoben.
 - **`RUN-8`-Einsteiger-Doku, Fokus-Schutz & Verifiability-Hygiene (`E9` / `E10` / `M10` / `H-D1` / `H-D3` / `H-G3`):**
   - [`README.md`](./README.md) um einen `DocEnsurance`-verifizierten 5-Minuten-Einstieg ohne TGD- oder `DocFrame`-Pflicht (`EBT` + `TempFS` sowie stdlib-only `AstLinter` + `SourceLinter` + `NoInlineSuppressionRule`) und eine nüchterne Positionierung (`qb-cubie` vs. `pytest` pur / `Hypothesis`) ergänzt (`E10` / `H-G3`).
   - [`DEV-GUIDE_TGD-Workflow.md`](./docs/dev/DEV-GUIDE_TGD-Workflow.md) dokumentiert das `F3`-kompatible `PHASE_RED`-Importmuster ohne `# type: ignore` (`importlib.import_module` + `getattr` / `inspect.signature` bzw. Subprozess-Probe) sowie leichtgewichtige *Verifiability*-Gewohnheiten (1 Knoten = 1 Commit `H-D1`, kompakter Decision-Block `H-D3`); [`GUIDE_Arena-Management.md`](./docs/core/GUIDE_Arena-Management.md) dokumentiert die reale `TempFS`-`cwd`-Semantik (Kindprozess-Workspace vs. unverändertes Host-`cwd` in `post`-Prädikaten mit `post.fs`-Beispiel, `E10`).

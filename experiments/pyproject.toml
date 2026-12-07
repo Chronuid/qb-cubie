@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qb-cubie-experiments"
-version = "0.1.5"
+version = "0.1.6"
 description = "Experimental benchmarks and Ollama agents for qb-cubie (separate from the qb-cubie core wheel)"
 requires-python = ">=3.13"
 dependencies = [
-    "qb-cubie>=0.1.5",
+    "qb-cubie>=0.1.6",
     "pytest>=9.2,<10",
 ]
 

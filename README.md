@@ -5,8 +5,57 @@
 
 ![Cubie](./docs/.assets/cubie-banner.png)
 
-**`qb-cubie` ist ein strukturiertes Vertrags-, Isolations-, Meta-Gate- und Living-Docs-Toolkit für Python (≥ 3.13) auf Basis von `pytest`.**  
-Es ergänzt `pytest` um deklarative Verhaltensverträge (`EBT`), isolierte Datei- und Venv-Arenen (`TempFS`, `PyVenv`), einheitliche Linter-/Meta-Gates (`AstLinter`, `SourceLinter`), ausführbare Markdown-Beispiele (`DocEnsurance`) und strukturierte Reviews (`RBT`).
+**`qb-cubie` bietet einfache Teststrukturen und Datei-Workflows auf Basis von pytest.**  
+Ein strukturiertes Vertrags-, Isolations-, Meta-Gate- und Living-Docs-Toolkit für Python.  
+
+Liefert deklarative Verhaltensverträge (`EBT`),  
+isolierte Datei- und Venv-Arenen (`TempFS`, `PyVenv`),  
+einheitliche Linter-/Meta-Gates (`AstLinter`, `SourceLinter`),  
+Absicherung für Code-Beispiele in den Docs (`DocEnsurance`),  
+strukturierte Reviews (`RBT`), TGD und Kekse.
+
+
+**Dieses Projekt ist experimentell und in einer frühen Entwicklungs-Phase.**  
+
+[♬ | ~5 min Audio-Explainer: qb-cubie in a nutshell | ♬](./docs/.assets/qb-cubie-explainer.mp3) 
+
+<details>
+<summary>Transkript</summary>
+
+Welcome to your quality engineering workbench! `qb-cubie`.
+
+If you write Python for a living, care about software quality, or spend your days pairing with AI coding agents, you know that quiet sense of relief when a test suite finishes, and every single check turns green. It feels good. You ship, you move on, and you trust the signal. Until, every now and then, you discover that the green checkmark was only telling part of the story.
+
+Now, if you already rely on `pytest`, your first instinct is completely fair: why bring another tool onto the bench?
+
+Let us be honest right from the start.
+
+If you are writing quick unit tests with one to three lines of `assert` statements, stick to pure `pytest`. It is faster, shorter, and carries far less ceremony than an `EBT` contract. We do that too. `qb-cubie` is not here to replace `pytest`, but to assist with specific challenges and to provide thinking structures.
+
+We start at the code level with Example-Based Testing, or `EBT`. Instead of writing repetitive setup loops, manually wiring temporary folders, and chaining fragile `assert` statements, an `EBT` contract separates your test into three clear, declarative parts:
+- A function you want to target!
+- A starting world state called `pre`!
+- And a resulting world state called `post`!
+
+If you enjoy computer science, you will recognize the shape of a classic Hoare triple—precondition, execution, postcondition. In `qb-cubie`, it is used as a practical structural analogy! You declare the inputs in `pre`, point to your target function, and specify the expected return in `post`.
+
+That declarative contract really comes alive when you pair it with an execution arena. `qb-cubie` gives you two main arenas: `TempFS` and `PyVenv`. When you attach `TempFS` to a contract, `qb-cubie` spawns a fresh child process inside a temporary directory, copies in only the files declared in your `pre` state, runs your function, compares the generated files against your `post` state, and finally cleans the whole workspace up. Only the temporary directory in the arena gets touched. And when you need even more, `PyVenv` provisions a dedicated virtual environment for the run. Still, it is worth being completely transparent about the boundary here: both arenas run with the operating system permissions of the calling user. Our current arenas give you rock-solid hygiene isolation for trusted code, not a hardened security sandbox for running untrusted or malicious scripts yet.
+
+Beyond `EBT` contracts, the real backbone of `qb-cubie` is how it connects multiple layers together. On the static side, `AstLinter` orchestrates Ruff, MyPy, and Pylint behind one unified protocol, and it can even inspect raw code strings directly in memory before an AI agent writes a single file to disk. Cubie also provides built-in meta-gates as well as building blocks for meta-gates to deterministically write and enforce rules and laws.
+
+Then there is `DocEnsurance`—with an E—for your documentation. It extracts Python blocks straight from your Markdown files, runs them inside an arena, and checks whether their actual outputs match what your guide promises.
+
+Of course, great tools only go as far as they are utilized, and their impact is only as deep as the workflow around them integrates them. That is where `qb-cubie`'s optional methodology, Test-Guided Development, or `TGD`, steps in. Its core idea comes straight from Karl Popper's fallibilism: a test is never an infallible dogma but a provisionally accepted falsification hypothesis. Quality Assurance makes mistakes too. Because both production code and tests are fallible, `TGD` treats the development process pragmatically as a modular toolkit of operational roles, rather than a rigid assembly line. You can use and adapt it exactly as the specific situation requires.
+
+At the heart of `TGD` sits a three-node core: Phase Red, Phase Green, and Green Audit. In Phase Red, you sharpen your requirements into failing contracts and freeze the test files. In Phase Green, you implement the solution while the test suite stays strictly off-limits. And if something uncovers a contradiction in a test, you do not quietly fudge the assertion—you escalate cleanly through Green Audit, a controlled backdoor.
+
+Flanking that core on demand are two optional support nodes: Analysis and Hypothesis—Analysis to measure the current system, and Hypothesis to formalize the ideas. Running across every node and perfecting the cycle is Living Docs, documenting the facts and keeping them up to date. Because each node is self-contained and tool-agnostic, you can use them as modular blocks just as you need them.
+
+And you never have to adopt everything at once. Every technical module works independently: with or without `TGD`, without or with `EBT`, and so on—just as you desire.
+
+To try it today, just run `uv pip install qb-cubie`, pick a single blind spot and cover it with `EBT`—or maybe run `DocEnsurance` on your README, alongside all of your docs. Use good old `pytest` and give your workbench the extra pair of eyes it deserves when the stakes get higher.
+
+</details>
 
 ---
 
@@ -25,19 +74,61 @@ Es ergänzt `pytest` um deklarative Verhaltensverträge (`EBT`), isolierte Datei
 </div>
 <!-- /qb:frame -->
 
+
+
+
 ## Installation
 
 ```bash
 uv pip install qb-cubie
 ```
 
-Für Windows-Systeme steht zusätzlich der [Quick-Start unter Windows](./docs/GUIDE_Quick-Start-on-Windows.md) bereit – mit Schritt-für-Schritt-Anleitung für `winget` und `uv`, PyCharm-Einrichtung, PowerShell-Troubleshooting sowie Hinweisen zu Windows-Internals und Cubie-Arenen.
-
-## 5-Minuten-Einstieg (ohne TGD- oder `DocFrame`-Pflicht)
 
 Voraussetzung ist Python ≥ 3.13. Der öffentliche Distributionsname lautet `qb-cubie`, der Python-Importname `qb_cubie` (ältere Importe aus `cubie` müssen auf `qb_cubie` umgestellt werden). Alle Bausteine lassen sich einzeln in bestehenden `pytest`-Projekten einsetzen — **ohne** einen TGD-Prozess oder `DocFrame` übernehmen zu müssen.
 
-### 1. Isolierter Datei-Vertrag (`EBT` + `TempFS`)
+
+Für Windows-Systeme steht zusätzlich der [Quick-Start unter Windows](./docs/GUIDE_Quick-Start-on-Windows.md) bereit – mit Schritt-für-Schritt-Anleitung für `winget` und `uv`, PyCharm-Einrichtung, PowerShell-Troubleshooting sowie Hinweisen zu Windows-Internals und Cubie-Arenen.
+
+---
+
+
+## Einstieg
+
+### 1. Minimal-Beispiel für das Struktur-Verständnis
+
+Ein einfacher `EBT`-Vertrag verknüpft Ziel-Funktion (`target`), Eingaben (`pre`) und erwarteten Rückgabewert (`post`):
+
+```python
+from qb_cubie import EBT, WorldState
+
+
+def your_function(input_a, input_b):
+    result = input_a * (100 + input_b) // 100
+    return result
+
+
+def test_your_function():
+    result = EBT(
+        target=your_function,
+        pre=WorldState(args=(100, 19)),
+        post=WorldState(returns=119),
+    ).run()
+    return result.evaluation
+
+
+if __name__ == "__main__":
+    print(test_your_function())
+```
+
+<details>
+<summary>Ergebnis</summary>
+
+```text
+True
+```
+</details>
+
+### 2. Isolierter Datei-Vertrag (`EBT` + `TempFS`)
 
 `TempFS` führt das Target in einem frischen Kindprozess mit temporärem Arbeitsverzeichnis aus, lässt das Host-`cwd` unberührt und prüft erzeugte Dateien vor dem Aufräumen über `post.fs`:
 
@@ -54,24 +145,26 @@ def write_summary(name: str) -> str:
 trace = EBT(
     target=write_summary,
     arena=TempFS(timeout=5),
-    pre=WorldState(args=("cubie",)),
+    pre=WorldState(args="cubie"),
     post=WorldState(
         returns="ok:cubie",
         fs={"summary.txt": lambda p: p.read_text(encoding="utf-8") == "ok:cubie"},
     ),
 ).run()
-print(f"Bestanden: {trace.evaluation} | Host-Datei angelegt: {Path('summary.txt').exists()}")
+
+
+print(f"Bestanden: {trace.evaluation} | Host-System verunreinigt: {Path('summary.txt').exists()}")
 ```
 
 <details>
 <summary>Ergebnis</summary>
 
 ```text
-Bestanden: True | Host-Datei angelegt: False
+Bestanden: True | Host-System verunreinigt: False
 ```
 </details>
 
-### 2. Sofortiges Meta-Gate mit der Standardbibliothek (`AstLinter` + `SourceLinter`)
+### 3. Sofortiges Meta-Gate mit der Standardbibliothek (`AstLinter` + `SourceLinter`)
 
 Ohne zusätzliche Linter-Abhängigkeiten (`libcst` nicht nötig) prüft `SourceLinter` mit den eingebauten Regeln z. B. auf stille Inline-Suppressions (`NoInlineSuppressionRule`):
 
@@ -95,7 +188,12 @@ with TemporaryDirectory() as tmp:
 ```
 </details>
 
-**Weiterführend nach Bedarf:** [EBT-Nutzungsmuster](./docs/core/GUIDE_EBT-Usage-Pattern.md) • [Arena-Management](./docs/core/GUIDE_Arena-Management.md) • [Linter & Meta-Gates](./docs/core/GUIDE_Linter.md) • [DocEnsurance](./docs/services/GUIDE_DocEnsurance.md) *(lazy über `from qb_cubie import DocEnsurance`)* • optionaler Prozess-Leitfaden: [Test-Guided Development (TGD)](./docs/GUIDE_TGD.md).
+**Weiterführend nach Bedarf:**  
+* [EBT-Nutzungsmuster](./docs/core/GUIDE_EBT-Usage-Pattern.md) • [Arena-Management](./docs/core/GUIDE_Arena-Management.md) • [Linter & Meta-Gates](./docs/core/GUIDE_Linter.md)  
+* [DocEnsurance](./docs/services/GUIDE_DocEnsurance.md) *(lazy über `from qb_cubie import DocEnsurance`)* 
+* optionaler Prozess-Leitfaden: [Test-Guided Development (TGD)](./docs/GUIDE_TGD.md).
+
+---
 
 ## Positionierung: Wofür `qb-cubie` stark ist — und wann `pytest` pur genügt
 
@@ -105,154 +203,79 @@ with TemporaryDirectory() as tmp:
 | :--- | :--- | :--- |
 | **Datei- & Umgebungs-Isolation** (`cwd`, Kindprozess, Timeouts, geklonte Venvs, FS-Diffs) | `EBT` + `TempFS` / `PyVenv` | Spart fehleranfällige manuelle `subprocess`-/Cleanup-Fixtures; Host-`cwd` bleibt unverändert. |
 | **Statische Analyse & Test-Meta-Gates** (Inline-Suppressions, Kreuzprodukte, Tag-Verträge) | `AstLinter` + `SourceLinter` / `Ruff` / `MyPy` / `Pylint` | Einheitliche Diagnosen für `src/` und `tests/`; die 4 Built-in-Regeln laufen ohne Extra-Dependencies. |
-| **Maschinenlesbare Prüf- & Audit-Spuren** | `RunTrace`, `ReviewTrace`, `JsonReporter` | Versioniertes JSON-Schema (`schema_version: 1`) für automatisierte QA- und Agenten-Pipelines. |
+| **Maschinenlesbare Prüf- & Audit-Spuren** | `RunTrace`, `ReviewTrace` | Versioniertes JSON-Schema (`schema_version: 1`) für automatisierte QA- und Agenten-Pipelines. |
 | **Ausführbare Markdown-Dokumentation** | `DocEnsurance` (`from qb_cubie import DocEnsurance`) | Führt Code-Beispiele isoliert in `TempFS` aus und prüft ihre `<details>`-Ausgaben gegen Drift. |
 | **Einfache Funktions-Unit-Tests** (1–3 `assert`-Zeilen) | **`pytest` pur** (+ `@pytest.mark.parametrize`) | `EBT` erzeugt hier unnötigen Boilerplate und bietet keine paarweise `pre[i] -> post[i]`-Zuordnung. |
-| **Eingaberaum-Exploration & Shrinking** | **`Hypothesis`** (komplementär) | `EBT` prüft endliche Punktbeispiele und ersetzt kein Property-Based Testing. |
-
-## Lizenz und Abhängigkeiten
-
-qb-cubie steht unter der [MIT-Lizenz](./LICENSE), Copyright © 2026 Dominick Wirzba. Lizenztext, SPDX-Kennung `MIT` und Autor werden in Quelldistribution und Wheel mitgeliefert.
-
-Der Laufzeitkern benötigt `cloudpickle` für TempFS und Serialisierung, `msgspec` für den Standardcodec von PyVenv, `loky` für parallele Auswertungen mit dynamischen Prädikaten und `packaging` für Anforderungsprüfungen. Die ungenutzten Pakete `fsspec` und `path` gehören nicht zu den Abhängigkeiten. pytest wird vom aufrufenden Testprojekt bereitgestellt; der Paketimport und direkte `.run()`-Aufrufe benötigen es nicht.
-
-Die Analysewerkzeuge LibCST, MyPy und Pylint sind über das Extra `linters` erhältlich. Für eine lokale Installation mit diesen Werkzeugen:
-
-```bash
-.venv/bin/python -m pip install -e '.[linters]' pytest
-```
-
-Der optionale `Ruff`-Adapter (`from qb_cubie import Ruff`) ist bewusst **nicht** im Core-Wheel oder im Extra `linters` enthalten und wird bei Bedarf separat installiert (z. B. `pip install ruff`, `uv pip install ruff` oder `uv add ruff`; siehe [Linter-Handbuch](./docs/core/GUIDE_Linter.md)).
-
-## Experimentelle Benchmarks außerhalb des Core
-
-Das Core-Wheel von `qb-cubie` liefert ausschließlich das Kernpaket `qb_cubie` samt
-CLI `qb-cubie` und dem optionalen Extra `linters` aus. Der gesamte experimentelle
-Bereich (`cubie_benchmarks`, `ollama_agents`, CLI `cubie-bench`, Adapter, Datensätze,
-Messfunktionen sowie das Extra `swebench`) gehört nicht zum `qb-cubie`-Core-Wheel,
-sondern ist als separates lokales Paket `qb-cubie-experiments` in
-[`experiments/pyproject.toml`](./experiments/pyproject.toml) ausgegliedert.
-
-Für die lokale Nutzung im Repository-Checkout wird das Experimentierpaket ergänzend
-installiert (mit optionalem `swebench`-Extra via `./experiments[swebench]`):
-
-```bash
-uv pip install -e ./experiments
-```
-
-Alternativ mit `pip`:
-
-```bash
-pip install -e ./experiments
-```
-
-Der [Benchmark-Guide](docs/feature-drafts/GUIDE_Benchmarks.md) bündelt Schnellstart, eigene
-JSONL-Agenten und Szenarien, Ergebnisvergleich, SWE-bench und CI-Messbetrieb.
-Er beschreibt auch gespiegelte Developer-Aufgaben mit getrennten
-Cubie-/Pytest-Agenten und einem Cubie-freien Vergleichscontainer.
-Nach der Installation von `qb-cubie-experiments` zeigt `cubie-bench guide`
-denselben Guide aus dem lokalen Paket `experiments/`.
-
-## Testguided-Vergleichsstudie (`experiments/testguided-study`)
-
-Im Verzeichnis [`experiments/testguided-study`](./experiments/testguided-study/README.md) befindet sich eine unabhängige empirische A/B-Vergleichsstudie (eingereicht im *Google Gemma 4 Developer Agent Competition – Paper Track*). Die Studie untersucht, ob der Zugang zu **qb-cubie** und dessen deklarativen EBT-Verträgen (Example-Based Testing) die Lösungsquote eines lokalen, testgeführten Programmieragenten gegenüber regulärem **pytest** auf realen Software-Engineering-Aufgaben steigert.
-
-### Forschungsfrage und Versuchsaufbau
-
-- **Zentrale Fragestellung:** Verbessert das Angebot von `qb-cubie` (Version 0.0.3) samt strukturierter Anleitung die unabhängig evaluierte Lösungsquote eines mit `gemma4:12b` (Ollama, Consumer-Hardware) betriebenen Coding-Agenten unter identischen Ressourcen- und Zeitbudgets gegenüber der Standard-Kontrollbedingung mit `pytest`?
-- **Zero-Leakage-Evaluationsharness:** Beide Agentenarme starten mit identischen Repository-Snapshots und dürfen während der Bearbeitung sichtbare Testdateien im Workspace frei erstellen und modifizieren. Nach Abschluss extrahiert ein separater, Cubie-freier Evaluator-Container ausschließlich den veränderten Produktionscode (`production.patch`), verwirft alle Teständerungen des Agenten und bewertet die Reparatur gegen private, dem Modell verborgene `FAIL_TO_PASS`- und `PASS_TO_PASS`-Testsuiten.
-- **Aufgabenbasis:** 129 SWE-bench-kompatible Aufgaben aus 4 realen Python-Repositories (FastAPI, Requests, Rich, HTTPX). Ein Katalog von 39 manuell auditierten Aufgaben ([KANDIDATEN.md](./experiments/testguided-study/KANDIDATEN.md)) bildet die Basis; die iterativen Piloten verwenden standardmäßig 3 fest gefrorene Referenzaufgaben (FastAPI `#9425`, Requests `#6589`, Rich `#3278`, Seed 42).
-
-### Wichtige Dokumente und Artefakte
-
-| Dokument | Inhalt |
-| :--- | :--- |
-| [experiments/testguided-study/README.md](./experiments/testguided-study/README.md) | Vollständige Dokumentation zu Studienaufbau, Starter-CLI, Profilen und Container-Images |
-| [G4DA Paper Submission](./experiments/testguided-study/g4da_paper_submission_qb_cubie_and_floor_effect_analysis.md) | Wettbewerbs-Paper: *qb-cubie and Floor-Effect Analysis* (v1–v9 A/B-Evaluation) |
-| [PAPER.md](./experiments/testguided-study/PAPER.md) | Ursprünglicher Studienbericht und Methodik der Single-Agent-Reihen (v1–v5) |
-| [PROTOKOLL.md](./experiments/testguided-study/PROTOKOLL.md) | Verbindliches Studienprotokoll, Messgrößen und Hypothesendefinitionen |
-| [ANALYSE-GENERATIONEN-V6-V9.md](./experiments/testguided-study/ANALYSE-GENERATIONEN-V6-V9.md) | Detaillierte Telemetrie- und Ursachenanalyse der Multi-Agenten-Generationen v6 bis v9 |
-| [DATEN.md](./experiments/testguided-study/DATEN.md) / [KANDIDATEN.md](./experiments/testguided-study/KANDIDATEN.md) | SWE-bench-Aufgabenpool, Audit-Befunde und reproduzierbare Aufgabenselektion |
-| [AGENTENDESIGN-V9.md](./experiments/testguided-study/AGENTENDESIGN-V9.md) | Architektur und Spezifikation der Multi-Agenten-Generation v9 |
-| [HYPOTHESEN-URSACHENANALYSE.md](./experiments/testguided-study/HYPOTHESEN-URSACHENANALYSE-20261111.md) | Ursachenanalyse zu Inferenzengpässen und Floor-Effekten (Antigravity & Codex) |
 
 ---
 
----
+## Kernbausteine im Überblick
 
-## Example-Based Testing (EBT)
+### Example-Based Testing (`EBT`)
 
-Ein `WorldState` ist ein veränderlicher Datensatz für konkrete Eingaben oder ein erwartetes Ergebnismuster. EBT ruft das Target für jeden angegebenen Eingang einmal auf und vergleicht die beobachteten Ergebnisse.
+`WorldState` beschreibt Eingaben (`pre`) und erwartete Rückgaben, Exceptions oder Dateizustände (`post`). Standardmäßig wirkt `pre` als Allquantor (`"all"`) und `post` als Existenzquantor (`"exists"`); neben festen Werten lassen sich Typen, Unions, Regex-Muster und Prädikate prüfen.
 
-Standardmäßig wirkt `pre` als reiner Allquantor (`"all"`, jeder Eingang muss bestehen) und `post` als reiner Existenzquantor (`"exists"`, mindestens ein Zielmuster muss passen); über `{"quantor": "all" | "exists", "states": ...}` lassen sich beide Quantoren explizit steuern, wobei Verbote (`WorldState(..., expect=False)`) ausschließlich unter `post={"quantor": "all", ...}` zulässig sind. Bei mehreren Eingängen gilt dieselbe Zielmenge für jeden Eingang; es gibt keine automatische paarweise Zuordnung zwischen `pre[i]` und `post[i]`. Zusammengehörige Ein-/Ausgabepaare benötigen getrennte EBT-Verträge. Eine Liste erlaubter Würfelergebnisse prüft nur die beobachtete Ausgabe; auch ein konstanter Generator kann bestehen. Zufälligkeit und Verteilung werden damit nicht geprüft.
+→ Details & Quantoren-Semantik: [Contract-Semantics](./docs/core/GUIDE_Contract-Semantics.md) • [EBT-Nutzungsmuster](./docs/core/GUIDE_EBT-Usage-Pattern.md)
 
-Typen, Unions, reguläre Ausdrücke und Prädikate können anstelle fester Rückgabewerte verwendet werden. Die genaue Bedeutung aller Felder und Vergleiche steht in der [verbindlichen Semantikreferenz](./docs/core/GUIDE_Contract-Semantics.md).
+### Datei-Workflows & Arenen (`TempFS`, `PyVenv`)
 
-## Datei-Workflows und Arenen
+Für `fs`-Prüfungen kapseln `TempFS` (temporäres Verzeichnis) und `PyVenv` (kopierte virtuelle Umgebung) den Lauf in einem Kindprozess mit den Rechten des aufrufenden Benutzers (keine OS-Sandbox für nicht vertrauenswürdigen Code).
 
-`TempFS` führt Targets mit dem Host-Interpreter in einem Kindprozess mit temporärem Arbeitsverzeichnis aus. `PyVenv` verwendet eine kopierte virtuelle Umgebung. Beide Prozesse besitzen weiterhin die Rechte des aufrufenden Benutzers und bieten **keine OS-Sicherheitsgrenze**. Sie eignen sich für vertrauenswürdigen Code. `DockerArena` und `VmArena` sind [Entwürfe](./docs/feature-drafts/virtualization/README.md) und gehören nicht zur öffentlichen API.
+→ Details & Pfadgrenzen: [Arena-Management](./docs/core/GUIDE_Arena-Management.md)
 
-Die Hydrierung von `pre.fs` begrenzt Schreibziele auf den Workspace und weist
-absolute Ziele, Pfadausbrüche und nach außen führende Links mit `ValueError` ab.
-Hostquellen, Konfigurationen, Targets und Rückgaben müssen dennoch vertrauenswürdig
-sein. Die [Pfadprüfung](./docs/core/GUIDE_Arena-Management.md#pfadgrenzen-der-hydrierung)
-ersetzt keine Sicherheitsgrenze für nicht vertrauenswürdigen Code.
+### Review-Based Testing (`RBT`)
 
-Ein vollständiges Beispiel für eine Dateitransformation steht im [EBT-Nutzungshandbuch](./docs/core/GUIDE_EBT-Usage-Pattern.md). Für `fs`-Prüfungen muss eine Arena explizit angegeben werden.
-
-## Review-Based Testing (RBT)
-
-RBT übergibt eine Zielbezeichnung und eine Prüfregel an einen Reviewer (`RBT`, `HeadlessReviewer` und `HumanReviewer` sind direkt über `from qb_cubie import ...` importierbar). Es führt das Target nicht aus und liest eine als String übergebene Quelldatei nicht automatisch ein. Standardmäßig wartet `HeadlessReviewer` am Terminal auf eine Entscheidung; interaktive pytest-Läufe benötigen `-s`.
+`RBT` verbindet formale Testläufe mit menschlichen (`HumanReviewer`) oder automatisierten Prüfschritten (`HeadlessReviewer`):
 
 ```python
 from qb_cubie import HeadlessReviewer, RBT
 
 
-def test_logging_review():
-    RBT(
-        target="auth_module.py",
-        check="Prüfe die Datei: Werden Passwörter im Klartext geloggt?",
-    ).run()
-
-
-demo = RBT(
+review = RBT(
     target="auth_module.py",
-    check="Prüfe die Datei: Werden Passwörter im Klartext geloggt?",
+    check="Werden Passwörter im Klartext geloggt?",
     reviewer=HeadlessReviewer(answer=True),
-)
-demo.run()
-print(f"Target: {demo.target} | Reviewer: {type(demo.reviewer).__name__}")
+).run()
+
+
+print(f"{review.target}: {review.passed}")
 ```
 
 <details>
 <summary>Ergebnis</summary>
 
 ```text
-Target: auth_module.py | Reviewer: HeadlessReviewer
+auth_module.py: True
 ```
 </details>
 
-Die Datei muss vom Reviewer selbst geöffnet und beurteilt werden. Ein positives Review bleibt eine Beurteilung unter den jeweiligen Bedingungen. Eigene automatisierte Reviewer lassen sich injizieren; ein fertiger LLM-Adapter wird nicht mitgeliefert.
+Ohne expliziten `reviewer` fragt `HeadlessReviewer` interaktiv am Terminal nach (`pytest -s`).
 
-Speichere das Beispiel als `test_logging_review.py` und starte es mit freigegebener Terminaleingabe:
+---
 
-```bash
-.venv/bin/python -m pytest -q -s test_logging_review.py
-```
+## Installation von Extras, Lizenz & Status
 
-Antworte nach der Prüfung mit `y` oder `n` und gib optional einen Bericht ein. Eine Ablehnung lässt den Test fehlschlagen.
 
-Die Python-Beispiele und Dokumentrahmen dieser README und der Dokumentation werden durch `DocFrame` und `DocEnsurance` nach dem `CUBIE_DOC_STYLE` direkt ausgeführt und gegen ihre erwarteten `<details>`-Ergebnisse geprüft:
+* qb-cubie steht unter der [MIT-Lizenz](./LICENSE), Copyright © 2026 Dominick Wirzba. Lizenztext, SPDX-Kennung `MIT` und Autor werden in Quelldistribution und Wheel mitgeliefert.
 
-```bash
-.venv/bin/python -m pytest -q tests/test_doc_frame.py tests/test_doc_ensurance.py
-```
+* Die Analysewerkzeuge LibCST, MyPy und Pylint sind über das Extra `linters` erhältlich. Für eine lokale Installation mit diesen Werkzeugen:
+    ```bash
+    .venv/bin/python -m pip install -e '.[linters]' pytest
+    ```
+
+* Der optionale `Ruff`-Adapter (`from qb_cubie import Ruff`) ist bewusst **nicht** im Core-Wheel oder im Extra `linters` enthalten und wird bei Bedarf separat installiert (z. B. `pip install ruff`, `uv pip install ruff` oder `uv add ruff`; siehe [Linter-Handbuch](./docs/core/GUIDE_Linter.md)).
+
+* Der Laufzeitkern benötigt `cloudpickle` für TempFS und Serialisierung, `msgspec` für den Standardcodec von PyVenv, `loky` für parallele Auswertungen mit dynamischen Prädikaten und `packaging` für Anforderungsprüfungen.  
+Pytest wird vom aufrufenden Testprojekt bereitgestellt; der Paketimport und direkte `.run()`-Aufrufe benötigen es nicht.
+
+
+---
 
 ## Bekannte Fehler und Einschränkungen
 
 Offene Bugs, dokumentierte Einschränkungen sowie plattformspezifische Hinweise (einschließlich des aktuellen Windows-CI-Status) werden zentral in [`KNOWN_ISSUES.md`](./KNOWN_ISSUES.md) gepflegt. Hinweise zum Erfassen neuer Bugs stehen im [DEV-GUIDE: Bugs dokumentieren](./docs/dev/DEV-GUIDE_Write-down-the-bugs.md).
 
-Für den historischen Prüfstand siehe außerdem [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md).
+Für den historischen Prüfstand siehe außerdem [CI_PLATFORM_STATUS.md](./CI_PLATFORM_STATUS.md).
 
 <!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->
 

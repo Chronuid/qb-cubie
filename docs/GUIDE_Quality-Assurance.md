@@ -61,6 +61,7 @@ trace = EBT(
     post=WorldState(returns=6),
 ).run()
 
+
 print(f"Vertrag erfüllt: {trace.evaluation}")
 ```
 
