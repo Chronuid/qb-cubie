@@ -89,7 +89,7 @@ Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert
 
 ### Documentation
 - Umfangreiche Vertragstest-Erweiterungen unter [`tests/tests_core/`](./tests/tests_core/) sowie Synchronisation der Handbücher unter `docs/`.
-- Bereinigung älterer `lake/`- und `RUN`-Altlasten; Archivierung der `ask_the_docs_feedback`-Serie (`RUN-1`–`RUN-5`) unter [`docs/misc/runs/ask_the_docs_feedback/`](./docs/misc/runs/ask_the_docs_feedback/SERIES_SUMMARY.md); aktive Versions- und Wheel-Referenzen auf `0.1.5` angehoben.
+- Bereinigung älterer `lake/`- und `RUN`-Altlasten; Archivierung der `ask_the_docs_feedback`-Serie (`RUN-1`–`RUN-5`) unter [`docs/misc/lake/run_history/gen_42_(propably)/ask_the_docs_feedback`](docs/misc/lake/run_history/gen_42_(propably)/ask_the_docs_feedback/SERIES_SUMMARY.md); aktive Versions- und Wheel-Referenzen auf `0.1.5` angehoben.
 
 ## [0.1.4] - 2026-11-29
 
