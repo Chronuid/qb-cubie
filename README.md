@@ -17,7 +17,7 @@ strukturierte Reviews (`RBT`), TGD und Kekse.
 
 **Dieses Projekt ist experimentell und in einer frühen Entwicklungs-Phase.**  
 
-[♬ | ~5 min Audio-Explainer: qb-cubie in a nutshell | ♬](./docs/.assets/qb-cubie-explainer.mp3) 
+[♬ | ~5 min Audio-Explainer: qb-cubie in a nutshell | ♬](https://drive.google.com/file/d/1bWMdaL7GuwzV5O6MR5-r2H_4JzhN4ZgE/view?usp=sharing) 
 
 <details>
 <summary>Transkript</summary>

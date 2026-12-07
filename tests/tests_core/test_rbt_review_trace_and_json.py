@@ -133,7 +133,7 @@ class _PropertyTraceReporter:
 
 
 class _BrokenRepr:
-    """Object whose __repr__ raises unconditionally to test diagnostic resilience."""
+    """Object whose __repr__ raises on every call to test diagnostic resilience."""
 
     def __repr__(self) -> str:
         raise RuntimeError("repr exploded")
@@ -244,7 +244,7 @@ def _configure_mock_tk_session(
     reviewer: HumanReviewer,
     *sessions: tuple[str, str],
 ) -> None:
-    """Replace Tkinter widgets so HumanReviewer executes deterministically without a display."""
+    """Replace Tkinter widgets so HumanReviewer can execute without a display."""
     pending = deque(sessions)
 
     def create_window() -> SimpleNamespace:
@@ -294,7 +294,7 @@ def _strict_json_loads(raw: str) -> dict[str, Any]:
 
 
 def test_m1_review_trace_and_reporter_protocol_exports_and_all(tmp_path: Path) -> None:
-    """M1: ReviewTrace and ReviewTraceReporter are SSOT in protocols and re-exported in core and top-level."""
+    """M1: ReviewTrace and ReviewTraceReporter should be SSOT in protocols and re-exported in core and top-level."""
     protocols_mod: Any = importlib.import_module("qb_cubie.core.protocols")
     core_mod: Any = importlib.import_module("qb_cubie.core")
     root_mod: Any = importlib.import_module("qb_cubie")
@@ -331,7 +331,7 @@ def test_m1_review_trace_and_reporter_protocol_exports_and_all(tmp_path: Path) -
 
 
 def test_m1_mypy_accepts_review_trace_return_and_valid_reporters(tmp_path: Path) -> None:
-    """M1 (positive probe): MyPy accepts ReviewTrace return, JsonReporter, PytestReporter, and custom reporters."""
+    """M1 (positive probe): MyPy should accept ReviewTrace return, JsonReporter, PytestReporter, and custom reporters."""
     snippet = """\
 from pathlib import Path
 from typing import ClassVar
@@ -396,7 +396,7 @@ _ = (stored_trace, trace_json, trace_legacy, trace_class, trace_prop, json_as_pr
 
 
 def test_m1_mypy_rejects_unopted_trace_reporter_and_invalid_reporter_calls(tmp_path: Path) -> None:
-    """M1 (negative probe): MyPy emits line-exact [arg-type] for unopted trace reporters and invalid payloads."""
+    """M1 (negative probe): MyPy should emit line-exact [arg-type] for unopted trace reporters and invalid payloads."""
     header = [
         "from pathlib import Path",
         "from qb_cubie import JsonReporter, PytestReporter, ReviewTrace",
@@ -525,13 +525,13 @@ def test_m2_review_trace_state_guards_reject_invalid_fields(
     overrides: dict[str, Any],
     expected_exc: type[Exception],
 ) -> None:
-    """M2: ReviewTrace.__post_init__ enforces STATE-GUARDs across all fields."""
+    """M2: Check whether ReviewTrace.__post_init__ applies STATE-GUARDs across all fields."""
     with pytest.raises(expected_exc, match=r"STATE-GUARD:"):
         _build_review_trace(**overrides)
 
 
 def test_m2_review_trace_accepts_valid_edge_values_and_shallow_copies_containers() -> None:
-    """M2 (positive edge probe): valid boundary values pass and report/tags are shallow-copied."""
+    """M2 (positive edge probe): valid boundary values should pass and report/tags should be shallow-copied."""
     source_report = {"text": "Initial"}
     source_tags = {"origin": "core"}
     minimal = _build_review_trace(
@@ -572,7 +572,7 @@ def test_m2_review_trace_accepts_valid_edge_values_and_shallow_copies_containers
 
 @pytest.mark.parametrize("passed", [True, False], ids=["pass", "fail"])
 def test_m3_rbt_run_returns_review_trace_for_headless_reviewer(passed: bool) -> None:
-    """M3: RBT.run() with HeadlessReviewer returns ReviewTrace and updates rbt.review_trace."""
+    """M3: RBT.run() with HeadlessReviewer should return ReviewTrace and update rbt.review_trace."""
     trace_cls = _get_review_trace_cls()
     rbt = _make_rbt(
         check="Headless quality check",
@@ -610,7 +610,7 @@ def test_m3_rbt_run_returns_review_trace_for_human_reviewer(
     expected_passed: bool,
     expected_report: dict[str, Any],
 ) -> None:
-    """M3: RBT.run() with HumanReviewer returns ReviewTrace with reviewer_name='HumanReviewer'."""
+    """M3: RBT.run() with HumanReviewer should return ReviewTrace with reviewer_name='HumanReviewer'."""
     trace_cls = _get_review_trace_cls()
     reviewer = HumanReviewer()
     _configure_mock_tk_session(monkeypatch, reviewer, (decision, note))
@@ -648,7 +648,7 @@ def test_m3_rbt_run_normalizes_target_and_enforces_reviewer_tag_precedence(
     raw_target: Any,
     expected_target: str | None,
 ) -> None:
-    """M3: ReviewTrace records normalized target and preserves reviewer tag precedence."""
+    """M3: ReviewTrace should record normalized target and preserve reviewer tag precedence."""
     trace_cls = _get_review_trace_cls()
     reviewer = _StubReviewer(
         ReviewData(passed=True, report={"text": "Detailed", "score": 10}, tags=["reviewer-wins"])
@@ -671,7 +671,7 @@ def test_m3_rbt_run_normalizes_target_and_enforces_reviewer_tag_precedence(
 
 
 def test_m3_repeated_rbt_runs_generate_distinct_run_ids() -> None:
-    """M3: Consecutive RBT.run() executions produce distinct ReviewTrace objects and run_ids."""
+    """M3: Consecutive RBT.run() executions should produce distinct ReviewTrace objects and run_ids."""
     rbt = _make_rbt(
         check="Repeat check",
         target="Spec",
@@ -702,7 +702,7 @@ def test_m4_review_trace_resets_before_failed_rerun(
     failure_mode: str,
     expected_exc: type[Exception],
 ) -> None:
-    """M4: rbt.review_trace starts as None and resets to None when a subsequent run fails pre-report."""
+    """M4: rbt.review_trace should start as None and reset to None when a subsequent run fails pre-report."""
     reviewer = _StubReviewer(ReviewData(passed=True, report={"text": "Run 1"}))
     rbt = _make_rbt(check="Lifecycle check", target="Target", reviewer=reviewer, reporter=None)
     assert _read_review_trace(rbt) is None
@@ -726,7 +726,7 @@ def test_m4_review_trace_resets_before_failed_rerun(
 
 
 def test_m4_review_trace_remains_inspectable_after_pytest_reporter_assertion() -> None:
-    """M4: Failed default PytestReporter run raises AssertionError while keeping rbt.review_trace populated."""
+    """M4: Failed default PytestReporter run should raise AssertionError while keeping rbt.review_trace populated."""
     trace_cls = _get_review_trace_cls()
     reviewer = _StubReviewer(ReviewData(passed=False, report={"text": "Failed gate"}))
     rbt = _make_rbt(
@@ -760,7 +760,7 @@ def test_m4_review_trace_isolates_report_and_tags_from_post_run_mutations(
     initial_tags: Any,
     mutate_tags: Callable[[Any], None],
 ) -> None:
-    """M4: Mutating rbt.tags or rbt._result after run() does not alter the returned ReviewTrace."""
+    """M4: Mutating rbt.tags or rbt._result after run() should not alter the returned ReviewTrace."""
     original_tags_snapshot = dict(initial_tags) if isinstance(initial_tags, dict) else list(initial_tags)
     reviewer = _StubReviewer(ReviewData(passed=True, report={"text": "Frozen"}))
     rbt = _make_rbt(
@@ -782,7 +782,7 @@ def test_m4_review_trace_isolates_report_and_tags_from_post_run_mutations(
 
 
 def test_m4_direct_pipeline_report_without_start_run_generates_defensive_run_id() -> None:
-    """M4: Manual _arrange/_review/_report invocation still produces a valid ReviewTrace with run_id."""
+    """M4: Manual _arrange/_review/_report invocation should still produce a valid ReviewTrace with run_id."""
     trace_cls = _get_review_trace_cls()
     rbt = _make_rbt(
         check="Manual pipe",
@@ -805,7 +805,7 @@ def test_m4_direct_pipeline_report_without_start_run_generates_defensive_run_id(
 
 @pytest.mark.parametrize("passed", [True, False], ids=["pass", "fail"])
 def test_m5_legacy_reporter_gets_review_data_while_trace_reporters_get_review_trace(passed: bool) -> None:
-    """M5: Legacy Reporter[ReviewData] keeps identity; ReviewTraceReporter receives ReviewTrace."""
+    """M5: Legacy Reporter[ReviewData] should keep identity; ReviewTraceReporter should receive ReviewTrace."""
     trace_cls = _get_review_trace_cls()
 
     # Legacy Reporter[ReviewData]
@@ -849,7 +849,7 @@ def test_m5_legacy_reporter_gets_review_data_while_trace_reporters_get_review_tr
 def test_m5_invalid_accepts_review_trace_triggers_state_guard_without_calling_report(
     bad_flag: Any,
 ) -> None:
-    """M5: Any accepts_review_trace value other than True triggers STATE-GUARD TypeError without reporting."""
+    """M5: Any accepts_review_trace value other than True should trigger STATE-GUARD TypeError without reporting."""
     calls: list[Any] = []
 
     class _BadOptInReporter:
@@ -874,7 +874,7 @@ def test_m5_invalid_accepts_review_trace_triggers_state_guard_without_calling_re
 
 
 def test_m6_pytest_reporter_accepts_passing_review_trace_without_error() -> None:
-    """M6: PytestReporter().report(ReviewTrace(passed=True)) succeeds without raising."""
+    """M6: PytestReporter().report(ReviewTrace(passed=True)) should succeed without raising."""
     trace = _build_review_trace(passed=True, report={"text": "Clean"}, tags={"origin": "core"})
     _report_with(PytestReporter(), trace)
 
@@ -920,7 +920,7 @@ def test_m6_pytest_reporter_delayed_review_trace_renders_exact_failure_report(
     report: dict[str, Any],
     expected_message: str,
 ) -> None:
-    """M6: Delayed PytestReporter().report(trace) formats failed ReviewTrace identically to ReviewData."""
+    """M6: Delayed PytestReporter().report(trace) should format failed ReviewTrace identically to ReviewData."""
     rbt = _make_rbt(
         check="Delayed check",
         target="Spec",
@@ -938,7 +938,7 @@ def test_m6_pytest_reporter_delayed_review_trace_renders_exact_failure_report(
 
 @pytest.mark.parametrize("passed", [False, True], ids=["fail-under-O", "pass-under-O"])
 def test_m6_pytest_reporter_enforces_review_trace_assertions_under_python_optimize(passed: bool) -> None:
-    """M6: PytestReporter().report(ReviewTrace) stays effective under python -O."""
+    """M6: PytestReporter().report(ReviewTrace) should stay effective under python -O."""
     script = (
         f"import sys\nsys.path.insert(0, {SRC_PATH!r})\n"
         "if __debug__:\n    raise RuntimeError('Optimization mode not active')\n"
@@ -990,7 +990,7 @@ def test_m7_json_reporter_persists_rbt_review_trace_schema_v1(
     raw_target: Any,
     expected_target: str | None,
 ) -> None:
-    """M7: JsonReporter writes schema_version=1 / kind='review' JSON directly and delayed without asserting."""
+    """M7: JsonReporter should write schema_version=1 / kind='review' JSON directly and delayed without asserting."""
     out_path = tmp_path / "review.json"
     reviewer = _StubReviewer(ReviewData(passed=passed, report={"text": "Audit verdict", "score": 4}))
     reporter: Any = JsonReporter(out_path) if mode == "direct" else None
@@ -1025,7 +1025,7 @@ def test_m7_json_reporter_persists_rbt_review_trace_schema_v1(
 
 
 def test_m7_json_reporter_review_trace_readable_in_isolated_python_process(tmp_path: Path) -> None:
-    """M7: Persisted RBT JSON artifact is self-contained and readable via stdlib-only python -I."""
+    """M7: Persisted RBT JSON artifact should be self-contained and readable via stdlib-only python -I."""
     out_path = tmp_path / "isolated_review.json"
     reviewer = _StubReviewer(
         ReviewData(
@@ -1070,7 +1070,7 @@ def test_m7_json_reporter_review_trace_readable_in_isolated_python_process(tmp_p
 
 
 def test_m8_json_reporter_persists_standalone_review_data_with_null_context(tmp_path: Path) -> None:
-    """M8: JsonReporter persists standalone ReviewData in schema_version=1 / kind='review' with null context."""
+    """M8: JsonReporter should persist standalone ReviewData in schema_version=1 / kind='review' with null context."""
     out_path = tmp_path / "standalone_review.json"
     review_data = ReviewData(
         passed=False,
@@ -1094,7 +1094,7 @@ def test_m8_json_reporter_persists_standalone_review_data_with_null_context(tmp_
 
 
 def test_m8_json_reporter_serializes_non_json_values_cycles_and_broken_repr(tmp_path: Path) -> None:
-    """M8: JsonReporter safely encodes Path, NaN, inf, set, cycles, and broken __repr__ under allow_nan=False."""
+    """M8: JsonReporter should encode Path, NaN, inf, set, cycles, and broken __repr__ under allow_nan=False."""
     out_path = tmp_path / "complex_review.json"
     cyclic: dict[str, Any] = {"label": "loop"}
     cyclic["self"] = cyclic
@@ -1169,7 +1169,7 @@ def test_m8_json_reporter_rejects_tampered_review_data_without_creating_file(
     bad_value: Any,
     expected_exc: type[Exception],
 ) -> None:
-    """M8: Tampered ReviewData triggers STATE-GUARD error in JsonReporter without creating a file."""
+    """M8: Tampered ReviewData should trigger STATE-GUARD error in JsonReporter without creating a file."""
     out_path = tmp_path / "tampered_review_data.json"
     tampered: Any = ReviewData(passed=True, report={"text": "ok"}, tags={"origin": "core"})
     setattr(tampered, field_name, bad_value)
@@ -1198,7 +1198,7 @@ def test_m8_json_reporter_rejects_tampered_review_trace_without_creating_file(
     bad_value: Any,
     expected_exc: type[Exception],
 ) -> None:
-    """M8: Tampered ReviewTrace triggers STATE-GUARD error in JsonReporter without creating a file."""
+    """M8: Tampered ReviewTrace should trigger STATE-GUARD error in JsonReporter without creating a file."""
     out_path = tmp_path / "tampered_review_trace.json"
     tampered = _build_review_trace()
     setattr(tampered, field_name, bad_value)
@@ -1212,7 +1212,7 @@ def test_m8_json_reporter_rejects_tampered_review_trace_without_creating_file(
 def test_m8_json_reporter_routes_review_subclass_with_diagnostics_attr_as_review_and_rejects_unknown(
     tmp_path: Path,
 ) -> None:
-    """M8: ReviewData/ReviewTrace dispatch precedes ServiceReportProtocol; unknown payloads write nothing."""
+    """M8: ReviewData/ReviewTrace dispatch should precede ServiceReportProtocol; unknown payloads should write nothing."""
 
     class _ReviewDataWithDiagnostics(ReviewData):
         target: str = "shadow"
@@ -1238,7 +1238,7 @@ def test_m9_json_reporter_atomic_replace_preserves_previous_file_on_failure(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """M9: Failed os.replace preserves previous RBT JSON bytes and leaves zero temporary files behind."""
+    """M9: Failed os.replace should preserve previous RBT JSON bytes and leave zero temporary files behind."""
     out_path = tmp_path / "report.json"
     reporter = JsonReporter(out_path)
     rbt = _make_rbt(
@@ -1263,7 +1263,7 @@ def test_m9_json_reporter_atomic_replace_preserves_previous_file_on_failure(
 
 
 def test_m9_json_reporter_propagates_oserror_when_target_is_directory(tmp_path: Path) -> None:
-    """M9: Writing an RBT JSON report onto a directory path raises OSError instead of succeeding."""
+    """M9: Writing an RBT JSON report onto a directory path should raise OSError instead of succeeding."""
     dir_path = tmp_path / "existing_dir"
     dir_path.mkdir()
     rbt = _make_rbt(
@@ -1277,7 +1277,7 @@ def test_m9_json_reporter_propagates_oserror_when_target_is_directory(tmp_path: 
 
 
 def test_m9_reused_rbt_with_distinct_json_paths_preserves_earlier_report(tmp_path: Path) -> None:
-    """M9: Reusing one RBT across distinct JsonReporter paths preserves the first artifact unchanged."""
+    """M9: Reusing one RBT across distinct JsonReporter paths should preserve the first artifact unchanged."""
     first_path = tmp_path / "first.json"
     second_path = tmp_path / "second.json"
     rbt = _make_rbt(
@@ -1313,7 +1313,7 @@ def test_m9_reused_rbt_with_distinct_json_paths_preserves_earlier_report(tmp_pat
 def test_m10_json_reporter_preserves_run_trace_and_service_report_schemas_alongside_review_trace(
     tmp_path: Path,
 ) -> None:
-    """M10: RunTrace and ServiceReportProtocol schema_version=1 keys remain untouched alongside ReviewTrace."""
+    """M10: RunTrace and ServiceReportProtocol schema_version=1 keys should remain untouched alongside ReviewTrace."""
     ebt_path = tmp_path / "ebt.json"
     service_path = tmp_path / "service.json"
     review_path = tmp_path / "review.json"

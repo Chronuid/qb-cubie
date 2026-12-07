@@ -1,4 +1,4 @@
-"""Meta-Gate 4: Enforce service architecture, strict isolation, and core-promotion contracts."""
+"""Meta-Gate 4: Check service architecture, strict isolation, and core-promotion contracts."""
 
 from __future__ import annotations
 
@@ -393,7 +393,7 @@ def build_cli_lazy_import_linter() -> CstLinter:
     ],
 )
 def test_service_isolation_rule_accepts_clean_probes(clean_source: str) -> None:
-    """Clean probe: stdlib, core, same-service, and string-only sources yield zero diagnostics."""
+    """Clean probe: stdlib, core, same-service, and string-only sources should yield zero diagnostics."""
     linter = build_service_isolation_linter("doc_frame")
     EBT(
         target=linter.check,
@@ -464,7 +464,7 @@ def test_service_isolation_rule_detects_fault_probes(
     expected_line: int,
     expected_node: str,
 ) -> None:
-    """Fault probe: any cross-service import triggers META-SERVICE-ISOLATION with exact line."""
+    """Fault probe: any cross-service import should trigger META-SERVICE-ISOLATION with exact line."""
     service_name = "doc_ensurance" if "doc_frame" in bad_source else "doc_frame"
     linter = build_service_isolation_linter(service_name)
 
@@ -486,7 +486,7 @@ def test_service_isolation_rule_detects_fault_probes(
 
 
 def test_service_isolation_rule_reports_file_path_on_disk(tmp_path: Path) -> None:
-    """File probe: diagnostics report the concrete file path and line on disk."""
+    """File probe: diagnostics should report the concrete file path and line on disk."""
     bad_file = tmp_path / "broken_service_module.py"
     bad_file.write_text(
         "import re\nfrom ..doc_ensurance.protocols import DocDiagnostic\n",
@@ -518,7 +518,7 @@ def test_service_isolation_rule_reports_file_path_on_disk(tmp_path: Path) -> Non
     ],
 )
 def test_pure_domain_io_rule_accepts_clean_probes(clean_source: str) -> None:
-    """Clean probe: pure path logic, dataclasses, strings, and WorkspaceView port yield zero diagnostics."""
+    """Clean probe: pure path logic, dataclasses, strings, and WorkspaceView port should yield zero diagnostics."""
     linter = build_pure_domain_io_linter()
     EBT(
         target=linter.check,
@@ -564,7 +564,7 @@ def test_pure_domain_io_rule_detects_fault_probes(
     expected_line: int,
     expected_symbol: str,
 ) -> None:
-    """Fault probe: forbidden I/O and filesystem probes trigger META-SERVICE-PURE-DOMAIN-IO."""
+    """Fault probe: forbidden I/O and filesystem probes should trigger META-SERVICE-PURE-DOMAIN-IO."""
     linter = build_pure_domain_io_linter()
 
     def has_expected_diagnostic(diagnostics: list[LinterDiagnostic]) -> bool:
@@ -603,7 +603,7 @@ def test_pure_domain_io_rule_detects_fault_probes(
     ],
 )
 def test_service_core_neutrality_rule_accepts_clean_probes(clean_source: str) -> None:
-    """Clean probe: stdlib, core, and string-only sources in service_core yield zero diagnostics."""
+    """Clean probe: stdlib, core, and string-only sources in service_core should yield zero diagnostics."""
     linter = build_service_core_neutrality_linter()
     EBT(
         target=linter.check,
@@ -636,7 +636,7 @@ def test_service_core_neutrality_rule_detects_fault_probes(
     expected_line: int,
     expected_node: str,
 ) -> None:
-    """Fault probe: reverse service imports and domain symbols trigger META-SERVICE-CORE-NEUTRALITY."""
+    """Fault probe: reverse service imports and domain symbols should trigger META-SERVICE-CORE-NEUTRALITY."""
     linter = build_service_core_neutrality_linter()
 
     def has_expected_diagnostic(diagnostics: list[LinterDiagnostic]) -> bool:
@@ -655,7 +655,7 @@ def test_service_core_neutrality_rule_detects_fault_probes(
 
 
 def test_service_core_neutrality_rule_reports_file_path_on_disk(tmp_path: Path) -> None:
-    """File probe: reverse service import on disk reports exact file path, rule_id, and line."""
+    """File probe: reverse service import on disk should report exact file path, rule_id, and line."""
     bad_file = tmp_path / "broken_service_core_module.py"
     bad_file.write_text(
         "from pathlib import Path\nfrom ..services.doc_frame import presets\n",
@@ -673,7 +673,7 @@ def test_service_core_neutrality_rule_reports_file_path_on_disk(tmp_path: Path) 
 
 @pytest.mark.parametrize("service_name", _discover_service_packages())
 def test_repository_services_have_no_cross_service_imports(service_name: str) -> None:
-    """Repository gate (Section 1 & 5.1): a service must never import a sibling service."""
+    """Repository gate (Section 1 & 5.1): a service should not import a sibling service."""
     service_dir = SERVICES_ROOT / service_name
     diagnostics = build_service_isolation_linter(service_name).check(service_dir)
     assert diagnostics == [], (
@@ -683,14 +683,14 @@ def test_repository_services_have_no_cross_service_imports(service_name: str) ->
 
 
 def _discover_pure_domain_files(service_dir: Path, service_name: str) -> list[Path]:
-    """Return all non-shell Python modules inside a service that must remain free of filesystem I/O."""
+    """Return all non-shell Python modules inside a service expected to remain free of filesystem I/O."""
     shell_names = IMPERATIVE_SHELL_FILENAMES | {f"{service_name}.py"}
     return [path for path in sorted(service_dir.rglob("*.py")) if path.name not in shell_names]
 
 
 @pytest.mark.parametrize("service_name", _discover_service_packages())
 def test_repository_service_pure_domain_modules_have_no_io(service_name: str) -> None:
-    """Repository gate (Section 2 & 5.1): pure domain modules must not perform I/O or filesystem probes."""
+    """Repository gate (Section 2 & 5.1): pure domain modules should not perform I/O or filesystem probes."""
     service_dir = SERVICES_ROOT / service_name
     pure_files = _discover_pure_domain_files(service_dir, service_name)
     assert pure_files, f"Expected pure domain modules in service '{service_name}'."
@@ -706,7 +706,7 @@ def test_repository_service_pure_domain_modules_have_no_io(service_name: str) ->
 
 @pytest.mark.parametrize("service_name", _discover_service_packages())
 def test_service_imports_in_isolation_with_siblings_blocked(service_name: str) -> None:
-    """Isolation probe (Section 5.2): importing one service must succeed with all siblings blocked."""
+    """Isolation probe (Section 5.2): importing one service should succeed with all siblings blocked."""
     siblings = [name for name in _discover_service_packages() if name != service_name]
     probe_script = (
         "import importlib, sys\n"
@@ -799,7 +799,7 @@ def _find_cycle(graph: dict[str, set[str]]) -> list[str] | None:
 
 @pytest.mark.parametrize("service_name", _discover_service_packages())
 def test_service_internal_import_graph_is_acyclic(service_name: str) -> None:
-    """Layer audit (Section 2 & 5.3): internal module imports inside a service must be acyclic."""
+    """Layer audit (Section 2 & 5.3): internal module imports inside a service should be acyclic."""
     graph = _internal_module_edges(SERVICES_ROOT / service_name, service_name)
     cycle = _find_cycle(graph)
     assert cycle is None, f"Cyclic internal import in service '{service_name}': {' -> '.join(cycle)}"
@@ -807,7 +807,7 @@ def test_service_internal_import_graph_is_acyclic(service_name: str) -> None:
 
 @pytest.mark.parametrize("service_name", _discover_service_packages())
 def test_service_module_size_budget(service_name: str) -> None:
-    """Budget audit (Section 2 & 5.3): service modules must stay within 500 lines."""
+    """Budget audit (Section 2 & 5.3): service modules should stay within 500 lines."""
     service_dir = SERVICES_ROOT / service_name
     violations: list[str] = []
     for path in sorted(service_dir.rglob("*.py")):
@@ -821,7 +821,7 @@ def test_service_module_size_budget(service_name: str) -> None:
 
 
 def test_core_provides_promoted_diagnostic_primitives() -> None:
-    """Core promotion (Section 3 & 4): domain-neutral Diagnostic & validate_severity live in Core."""
+    """Core promotion (Section 3 & 4): domain-neutral Diagnostic & validate_severity should live in Core."""
     from qb_cubie.core import protocols as core_protocols
 
     missing = [
@@ -847,7 +847,7 @@ def test_core_provides_promoted_diagnostic_primitives() -> None:
 
 
 def test_doc_ensurance_has_no_doc_frame_domain_coupling() -> None:
-    """Domain cleanup (Section 4): doc_ensurance must not contain DocFrame/FramePattern special logic."""
+    """Domain cleanup (Section 4): doc_ensurance should not contain DocFrame/FramePattern special logic."""
     doc_ensurance_dir = SERVICES_ROOT / "doc_ensurance"
     hits: list[str] = []
     for path in sorted(doc_ensurance_dir.rglob("*.py")):
@@ -895,14 +895,14 @@ def _service_core_module_edges() -> dict[str, set[str]]:
 
 
 def test_service_core_package_has_cycle_1_modules() -> None:
-    """Repository gate (HYPOTHESIS.md H6/E1): core/service_core provides all Cycle 1 modules."""
+    """Repository gate (HYPOTHESIS.md H6/E1): core/service_core should provide all Cycle 1 modules."""
     assert SERVICE_CORE_ROOT.is_dir(), f"Missing service_core package directory: {SERVICE_CORE_ROOT}"
     missing = [name for name in CYCLE_1_SERVICE_CORE_MODULES if not (SERVICE_CORE_ROOT / name).is_file()]
     assert not missing, f"Missing Cycle 1 modules in core/service_core/: {missing}"
 
 
 def test_service_core_has_no_reverse_service_imports() -> None:
-    """Repository gate (Mutant M8): core/service_core must never import or reference core/services."""
+    """Repository gate (Mutant M8): core/service_core should not import or reference core/services."""
     assert SERVICE_CORE_ROOT.is_dir(), f"Missing service_core package directory: {SERVICE_CORE_ROOT}"
     py_files = sorted(SERVICE_CORE_ROOT.rglob("*.py"))
     assert py_files, f"No Python modules found under {SERVICE_CORE_ROOT}."
@@ -914,7 +914,7 @@ def test_service_core_has_no_reverse_service_imports() -> None:
 
 
 def test_service_core_internal_import_graph_is_acyclic() -> None:
-    """Layer audit (HYPOTHESIS.md H6): internal imports inside core/service_core must form a DAG."""
+    """Layer audit (HYPOTHESIS.md H6): internal imports inside core/service_core should form a DAG."""
     assert SERVICE_CORE_ROOT.is_dir(), f"Missing service_core package directory: {SERVICE_CORE_ROOT}"
     graph = _service_core_module_edges()
     assert graph, f"No internal modules found under {SERVICE_CORE_ROOT}."
@@ -923,7 +923,7 @@ def test_service_core_internal_import_graph_is_acyclic() -> None:
 
 
 def test_service_core_module_size_budget() -> None:
-    """Budget audit (HYPOTHESIS.md H6): every module in core/service_core must stay within 500 lines."""
+    """Budget audit (HYPOTHESIS.md H6): every module in core/service_core should stay within 500 lines."""
     assert SERVICE_CORE_ROOT.is_dir(), f"Missing service_core package directory: {SERVICE_CORE_ROOT}"
     py_files = sorted(SERVICE_CORE_ROOT.rglob("*.py"))
     assert py_files, f"No Python modules found under {SERVICE_CORE_ROOT}."
@@ -939,7 +939,7 @@ def test_service_core_module_size_budget() -> None:
 
 
 def test_service_core_imports_in_isolation_with_services_blocked() -> None:
-    """Isolation probe: importing core.service_core and Cycle 1 submodules succeeds with services blocked."""
+    """Isolation probe: importing core.service_core and Cycle 1 submodules should succeed with services blocked."""
     probe_script = (
         "import importlib, sys\n"
         "BLOCKED = ('qb_cubie.core.services', 'qb_cubie.services')\n"
@@ -998,7 +998,7 @@ def test_service_core_imports_in_isolation_with_services_blocked() -> None:
     ],
 )
 def test_cli_lazy_import_rule_accepts_clean_probes(clean_source: str) -> None:
-    """Clean probe: cli_spec imports and string-based lazy command specs yield zero diagnostics."""
+    """Clean probe: cli_spec imports and string-based lazy command specs should yield zero diagnostics."""
     linter = build_cli_lazy_import_linter()
     EBT(
         target=linter.check,
@@ -1030,7 +1030,7 @@ def test_cli_lazy_import_rule_detects_fault_probes(
     expected_line: int,
     expected_node: str,
 ) -> None:
-    """Fault probe: any static service import in cli.py triggers META-CLI-NO-EAGER-SERVICE-IMPORT."""
+    """Fault probe: any static service import in cli.py should trigger META-CLI-NO-EAGER-SERVICE-IMPORT."""
     linter = build_cli_lazy_import_linter()
 
     def has_expected_diagnostic(diagnostics: list[LinterDiagnostic]) -> bool:
@@ -1049,7 +1049,7 @@ def test_cli_lazy_import_rule_detects_fault_probes(
 
 
 def test_cli_lazy_import_rule_reports_file_path_on_disk(tmp_path: Path) -> None:
-    """File probe: eager service import inside a CLI file on disk reports exact path, rule_id, and line."""
+    """File probe: eager service import inside a CLI file on disk should report exact path, rule_id, and line."""
     bad_cli = tmp_path / "broken_cli.py"
     bad_cli.write_text("import sys\nfrom .core.services.doc_frame import DocFrame\n", encoding="utf-8")
     diagnostics = build_cli_lazy_import_linter().check(bad_cli)
@@ -1060,7 +1060,7 @@ def test_cli_lazy_import_rule_reports_file_path_on_disk(tmp_path: Path) -> None:
 
 
 def test_cli_composition_root_has_no_eager_service_imports() -> None:
-    """Repository gate (Mutant M7 / H5): src/qb_cubie/cli.py must not statically import any service."""
+    """Repository gate (Mutant M7 / H5): src/qb_cubie/cli.py should not statically import any service."""
     diagnostics = build_cli_lazy_import_linter().check(CLI_ENTRY_FILE)
     assert diagnostics == [], (
         "Eager service imports found in src/qb_cubie/cli.py:\n"
@@ -1069,14 +1069,14 @@ def test_cli_composition_root_has_no_eager_service_imports() -> None:
 
 
 def test_service_core_package_has_cycle_2_modules() -> None:
-    """Repository gate (HYPOTHESIS.md H4/H5/E1): core/service_core provides markdown.py and cli_spec.py."""
+    """Repository gate (HYPOTHESIS.md H4/H5/E1): core/service_core should provide markdown.py and cli_spec.py."""
     assert SERVICE_CORE_ROOT.is_dir(), f"Missing service_core package directory: {SERVICE_CORE_ROOT}"
     missing = [name for name in CYCLE_2_SERVICE_CORE_MODULES if not (SERVICE_CORE_ROOT / name).is_file()]
     assert not missing, f"Missing Cycle 2 modules in core/service_core/: {missing}"
 
 
 def test_service_core_cycle_2_imports_in_isolation_with_services_blocked() -> None:
-    """Isolation probe (H4/H5): importing service_core.markdown and cli_spec succeeds with services blocked."""
+    """Isolation probe (H4/H5): importing service_core.markdown and cli_spec should succeed with services blocked."""
     probe_script = (
         "import importlib, sys\n"
         "BLOCKED = ('qb_cubie.core.services', 'qb_cubie.services')\n"
@@ -1117,7 +1117,7 @@ def test_service_core_cycle_2_imports_in_isolation_with_services_blocked() -> No
 
 
 def test_service_core_domain_neutral_modules_do_not_import_markdown() -> None:
-    """Isolation probe (H4(d)): domain-neutral service_core modules never load optional markdown.py."""
+    """Isolation probe (H4(d)): domain-neutral service_core modules should not load optional markdown.py."""
     probe_script = (
         "import importlib, sys\n"
         "BLOCKED = 'qb_cubie.core.service_core.markdown'\n"
@@ -1164,7 +1164,7 @@ def test_service_core_domain_neutral_modules_do_not_import_markdown() -> None:
 
 @pytest.mark.parametrize("service_name", _discover_service_packages())
 def test_repository_services_provide_canonical_adapters_and_cli(service_name: str) -> None:
-    """Layout audit (HYPOTHESIS.md E4 / DEV-GUIDE_Services.md §2): services provide adapters.py and cli.py."""
+    """Layout audit (HYPOTHESIS.md E4 / DEV-GUIDE_Services.md §2): services should provide adapters.py and cli.py."""
     service_dir = SERVICES_ROOT / service_name
     missing = [name for name in ("adapters.py", "cli.py") if not (service_dir / name).is_file()]
     legacy = [name for name in ("_source_loader.py",) if (service_dir / name).is_file()]

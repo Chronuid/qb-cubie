@@ -1,4 +1,4 @@
-"""Only explicit provisioning installs packages; arena setup validates its base."""
+"""Only explicit provisioning should install packages; arena setup checks its base."""
 
 import importlib.util
 import os
@@ -54,7 +54,7 @@ def test_requirements_use_target_metadata(base_env, requirement, satisfied):
 
 
 def test_host_packages_do_not_satisfy_empty_arena(base_env, monkeypatch):
-    # Even a host site-packages entry in PYTHONPATH must not satisfy the arena.
+    # Even a host site-packages entry in PYTHONPATH should not satisfy the arena.
     monkeypatch.setenv("PYTHONPATH", sysconfig.get_path("purelib"))
     assert not _requirements_satisfied(_environment_python(base_env), ["msgspec"])
 
@@ -164,7 +164,7 @@ def test_builder_provisions_selected_codec(base_env, installer_calls, codec):
 
 
 def test_setup_checks_overridden_base_before_creating_workspace(base_env, installer_calls):
-    # The configured path must not hide an incomplete pre.arena override.
+    # The configured path should not hide an incomplete pre.arena override.
     arena = PyVenv(env_path="unused-configured-base")
     with pytest.raises(RuntimeError, match="Arena codec requirements are not satisfied"):
         arena.setup(WorldState(arena=str(base_env)))

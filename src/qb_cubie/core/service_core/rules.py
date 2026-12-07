@@ -38,7 +38,7 @@ class RuleProtocol(Protocol):
 
 
 class FileContextCache:
-    """Per-file memoization cache ensuring expensive parses run once across all rules."""
+    """Per-file memoization cache intended to avoid repeating expensive parses across rules."""
 
     def __init__(self) -> None:
         """Initialize an empty per-file cache."""
@@ -224,7 +224,7 @@ def _invoke_file_rule(
 
 
 class FileCheckRunner:
-    """Domain-neutral multi-file verification host with caching, depends_on, and pluggable reporters."""
+    """Domain-neutral multi-file checking host with caching, depends_on, and pluggable reporters."""
 
     def __init__(
         self,
@@ -237,7 +237,7 @@ class FileCheckRunner:
         service: str = "file_check",
         reporter: Reporter[ServiceReport] | None | _UnsetReporterType = _UNSET_REPORTER,
     ) -> None:
-        """Validate configuration and build the ordered rule registry for multi-file verification."""
+        """Check configuration and build the ordered rule registry for multi-file checks."""
         self.service = validate_non_empty_str(service, "service")
         self.glob = validate_non_empty_str(glob, "glob")
         self.excludes = normalize_excludes(excludes)
@@ -259,7 +259,7 @@ class FileCheckRunner:
 
     @staticmethod
     def _coerce_runner_rules(rules: Sequence[Any]) -> tuple[WorkspaceCheckRuleProtocol | FileCheckProtocol, ...]:
-        """Validate non-empty rule list and ensure every rule supports file checking."""
+        """Check that the rule list is non-empty and each rule supports file checking."""
         registry = RuleRegistry(rules)
         if not registry.rules:
             raise ValueError("STATE-GUARD: FileCheckRunner requires at least one rule.")

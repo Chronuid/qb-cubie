@@ -65,7 +65,7 @@ class PyVenv(_ArenaState):
     """Executes targets in a child process using an ephemeral virtual Python environment."""
 
     # Hydration destinations are confined to the workspace. Targets retain host
-    # OS rights; sources, base environments, targets and IPC results must be trusted.
+    # OS rights; sources, base environments, targets and IPC results are assumed to be trusted.
     #
     # Optional POSIX and Windows limits: timeout in seconds and a shared stdout/stderr
     # budget in bytes. Neither limit includes environment provisioning or cloning.
@@ -125,7 +125,7 @@ class PyVenv(_ArenaState):
         return self._actual_returns
 
     def get_state(self) -> WorldState:
-        """Packages and returns the mutated environment reality as a complete WorldState."""
+        """Package the observed environment state into a WorldState snapshot."""
         __tracebackhide__ = True
         if self._config_state is None:
             raise RuntimeError("STATE-GUARD: Missing config state.")
@@ -140,7 +140,7 @@ class PyVenv(_ArenaState):
         )
 
     def teardown(self) -> None:
-        """Completely destroys the ephemeral clone and restores the original state."""
+        """Attempt to remove the ephemeral clone and reset the recorded arena state."""
         __tracebackhide__ = True
         if self._root_path is None:
             raise RuntimeError("STATE-GUARD: Teardown was started, but 'workspace_path' is missing.")

@@ -40,7 +40,7 @@ recursive_data = st.recursive(
 
 # ========== 3. Wenn wir Sets testen wollen, injizieren wir sie sicher =================================================
 
-safe_sets = st.sets(leaf_strategy, max_size=5) # (Sets bestehen hier garantiert nur aus hashbaren leaves)
+safe_sets = st.sets(leaf_strategy, max_size=5) # (Sets sollten hier nur aus hashbaren leaves bestehen)
 final_strategy = st.one_of(recursive_data, safe_sets) # Wir mischen die Sets mit in die finale Datenstruktur
 @given(
     returns_data=final_strategy,
@@ -53,11 +53,11 @@ def test_state_inspector_traversal_stability(returns_data, fs_data, args_data):
         fs=fs_data,
         args=args_data
     )
-    try: # ACT | Dieser Aufruf darf NIEMALS crashen (kein RecursionError, kein TypeError)
+    try: # ACT | Dieser Aufruf sollte nicht crashen (kein RecursionError, kein TypeError)
         result = StateInspector.has_unpicklable_callables([state], [])
         # ASSERT (Das Prädikat / Gesetz)
-        assert isinstance(result, bool) # Wenn die Daten generiert wurden, muss das Ergebnis ein Boolean sein.
-    except Exception as e: # PBT-Gesetz: Die Traversierung ist exception-sicher.
+        assert isinstance(result, bool) # Wenn die Daten generiert wurden, sollte das Ergebnis ein Boolean sein.
+    except Exception as e: # PBT-Gesetz: Die Traversierung sollte exception-sicher sein.
         pytest.fail(f"Der Inspector ist gecrasht! Exception: {e}")
 
 
@@ -91,7 +91,7 @@ def test_stateinspector_has_upickable_callables():
 def test_stateinspector_safe_callables_allow_fast_path():
     """
     Testet die Gegenprobe: Sichere Callables (Built-ins, globale Funktionen)
-    und primitive Daten dürfen keine False-Positive auslösen.
+    und primitive Daten sollten keine False-Positives auslösen.
     """
     test_ebt = EBT(
         target=StateInspector.has_unpicklable_callables,
@@ -225,7 +225,7 @@ def scalable_fuzzing_batch(draw, max_width: int, max_depth: int):
 @given(data=st.data())
 def test_state_inspector_scalable_matrix(width, depth, data):
     pre_states_list, expected_result = data.draw(scalable_fuzzing_batch(max_width=width, max_depth=depth))
-    # ==========  CUBIE-VALIDIERUNG  |  DYNAMISCH-EXPLORATIVE KARTESISCHE-PRODUKT VERIFIKATIONEN  ======================
+    # ==========  CUBIE-PRÜFUNG  |  DYNAMISCH-EXPLORATIVE KARTESISCHE-PRODUKT HYPOTHESENPRÜFUNG  ==================
     test_ebt = EBT(
         target=StateInspector.has_unpicklable_callables,
         pre=WorldState(args=(pre_states_list, [])),

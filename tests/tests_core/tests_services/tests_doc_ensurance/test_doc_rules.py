@@ -1,4 +1,4 @@
-"""**Tries to** verify CUBIE_DOC_RULES and standard didactic rules (NoOutput, HighComplexity, LargeOutput, RawTraceback)."""
+"""Check CUBIE_DOC_RULES and standard didactic rules (NoOutput, HighComplexity, LargeOutput, RawTraceback)."""
 
 import re
 import warnings
@@ -73,11 +73,11 @@ def _run_preset_with_pytest_reporter(doc: str) -> dict[str, Any]:
 
 def test_ebt_cubie_doc_rules_preset_clean_and_multi_warning_execution() -> None:
     """
-    Gesetz:
+    Erwartung:
     1. Ein kompaktes Code-Beispiel (<= 30 Zeilen) mit dokumentierter Ausgabe (<= 25 Zeilen)
-       besteht `CUBIE_DOC_RULES` komplett ohne Warnungen.
+       sollte `CUBIE_DOC_RULES` komplett ohne Warnungen bestehen.
     2. Triggern `NoOutput` und `LargeOutput` im Standard-Preset `CUBIE_DOC_RULES`,
-       emittiert `PytestReporter` entsprechende `UserWarning`s, ohne den Lauf abzubrechen (`passed=True`).
+       sollte `PytestReporter` entsprechende `UserWarning`s emittieren, ohne den Lauf abzubrechen (`passed=True`).
     """
     clean_doc = _build_doc("value = 21 * 2\nprint(value)", "42")
     noisy_doc = _build_doc("for i in range(26):\n    print(i)", "")
@@ -109,12 +109,12 @@ def test_ebt_cubie_doc_rules_preset_clean_and_multi_warning_execution() -> None:
 # ======================================================================================================================
 def test_ebt_no_output_rule_context_messages_and_severity_override() -> None:
     """
-    Gesetz:
-    1. Erzeugt das Snippet keinen `stdout` und das Ergebnis ist leer, erklärt `NoOutput`,
-       warum der Output fehlt, und verweist auf `print(...)` sowie `session=<id>`.
-    2. Erzeugt das Snippet `stdout`, während der Ergebnis-Block leer gelassen wurde, nennt
-       `NoOutput` den beobachteten Output in der Diagnose und unterdrückt einen harten `DOC-OUT`-Fail.
-    3. Mit `NoOutput(severity='error')` wird ein leerer Ergebnis-Block zum harten Test-Fail (`passed=False`).
+    Erwartung:
+    1. Erzeugt das Snippet keinen `stdout` und das Ergebnis ist leer, sollte `NoOutput` erklären,
+       warum der Output fehlt, und auf `print(...)` sowie `session=<id>` verweisen.
+    2. Erzeugt das Snippet `stdout`, während der Ergebnis-Block leer gelassen wurde, sollte
+       `NoOutput` den beobachteten Output in der Diagnose nennen und einen harten `DOC-OUT`-Fail unterdrücken.
+    3. Mit `NoOutput(severity='error')` sollte ein leerer Ergebnis-Block zum harten Test-Fail (`passed=False`) werden.
     """
     silent_code_doc = _build_doc("x = 21 * 2", "")
     undocumented_stdout_doc = _build_doc("print('computed_42')", "")
@@ -160,7 +160,7 @@ def test_ebt_no_output_rule_context_messages_and_severity_override() -> None:
         custom_id="doc_std_rules_no_output_undocumented_stdout",
     ).run()
 
-    # 2b. Überschreiben von NoOutput auf severity='error' erzwingt passed=False
+    # 2b. Überschreiben von NoOutput auf severity='error' sollte passed=False auslösen
     EBT(
         target=_run_std_rules,
         pre=WorldState(
@@ -185,12 +185,12 @@ def test_ebt_no_output_rule_context_messages_and_severity_override() -> None:
 # ======================================================================================================================
 def test_ebt_high_complexity_boundary_and_custom_limits() -> None:
     """
-    Gesetz:
-    1. Ein Code-Block mit exakt 30 Zeilen besteht `HighComplexity(max_lines=30)` ohne Diagnose.
-    2. Ab 31 Zeilen feuert `DOC-HIGH-COMPLEXITY` im Preset `CUBIE_DOC_RULES` als harter Fehler (`severity='error'`)
-       mit Angabe der Zeilenzahl sowie den Empfehlungen zu `session=<id>` und `pre_state=WorldState(fs=...)`.
+    Erwartung:
+    1. Ein Code-Block mit exakt 30 Zeilen sollte `HighComplexity(max_lines=30)` ohne Diagnose bestehen.
+    2. Ab 31 Zeilen sollte `DOC-HIGH-COMPLEXITY` im Preset `CUBIE_DOC_RULES` als harter Fehler (`severity='error'`)
+       mit Angabe der Zeilenzahl sowie den Empfehlungen zu `session=<id>` und `pre_state=WorldState(fs=...)` feuern.
     3. Eigene Limits und Severities (z. B. `HighComplexity(max_lines=5, severity='warning')`)
-       lassen sich frei konfigurieren.
+       sollten sich frei konfigurieren lassen.
     """
     code_30_lines = "\n".join([*(f"v_{i} = {i}" for i in range(29)), "print(v_28)"])
     code_31_lines = "\n".join([*(f"v_{i} = {i}" for i in range(30)), "print(v_29)"])
@@ -290,9 +290,9 @@ def _run_cubie_doc_service(doc: str) -> None:
 
 def test_ebt_high_complexity_fails_on_oversized_qa_guide_example() -> None:
     """
-    Soll-Gesetz (TGD Red-Phase):
+    Erwartung (TGD Red-Phase):
     Das 153-zeilige Einstiegsbeispiel aus `docs/GUIDE_Quality-Assurance.md` (Abschnitt 1)
-    überschreitet das 30-Zeilen-Limit und muss den `DocEnsurance`-Service mit
+    überschreitet das 30-Zeilen-Limit und sollte den `DocEnsurance`-Service mit
     `CUBIE_DOC_RULES` hart fehlschlagen lassen (`AssertionError` mit `DOC-HIGH-COMPLEXITY`),
     statt stillschweigend grün durchzulaufen.
     """
@@ -311,10 +311,10 @@ def test_ebt_high_complexity_fails_on_oversized_qa_guide_example() -> None:
 # ======================================================================================================================
 def test_ebt_large_output_and_raw_traceback_rules() -> None:
     """
-    Gesetz:
-    1. `LargeOutput` akzeptiert bis zu 25 Ausgabezeilen und warnt ab 26 Zeilen (`DOC-LARGE-OUTPUT`).
-    2. `RawTraceback` erkennt rohe Python-Stacktraces im Ergebnis-Block (`DOC-RAW-TRACEBACK`)
-       und verweist auf `raises=<Exception>`.
+    Erwartung:
+    1. `LargeOutput` sollte bis zu 25 Ausgabezeilen akzeptieren und ab 26 Zeilen warnen (`DOC-LARGE-OUTPUT`).
+    2. `RawTraceback` sollte rohe Python-Stacktraces im Ergebnis-Block erkennen (`DOC-RAW-TRACEBACK`)
+       und auf `raises=<Exception>` verweisen.
     """
     out_25 = "\n".join(str(i) for i in range(25))
     out_26 = "\n".join(str(i) for i in range(26))
@@ -376,8 +376,8 @@ def _instantiate_std_rule(rule_cls: Any, kwargs: dict[str, Any]) -> Any:
 
 def test_ebt_standard_rules_state_guards() -> None:
     """
-    Gesetz: Ungültige `max_lines`-Schwellenwerte (< 1, bool, nicht-int) oder ungültige
-    `severity`-Werte werden sofort beim Instanziieren durch `ValueError('STATE-GUARD: ...')` abgewiesen.
+    Erwartung: Ungültige `max_lines`-Schwellenwerte (< 1, bool, nicht-int) oder ungültige
+    `severity`-Werte sollten sofort beim Instanziieren durch `ValueError('STATE-GUARD: ...')` abgewiesen werden.
     """
     EBT(
         target=_instantiate_std_rule,
@@ -413,7 +413,7 @@ _RAISES_WITH_STD_RULES_DOC = (
 
 
 def test_ebt_standard_rule_classes_and_raises_compatibility() -> None:
-    """Verifies that standard rule classes coerce via type and do not false-alarm on raises= snippets."""
+    """Checks whether standard rule classes coerce via type and avoid false alarms on raises= snippets."""
     rule_classes = (NoOutput, HighComplexity, LargeOutput, RawTraceback)
     EBT(
         target=_run_std_rules,

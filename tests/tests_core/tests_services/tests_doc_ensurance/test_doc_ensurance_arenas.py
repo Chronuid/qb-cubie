@@ -48,7 +48,7 @@ def _hydrated_fs_scenario(leak_assumption: bool) -> dict[str, Any]:
 
 
 def test_ebt_arena_pre_state_rollback_and_leak_alarm() -> None:
-    """Verifies that pre_state files reset between sessions and false leak assumptions trigger DOC-OUT."""
+    """Checks whether pre_state files reset between sessions and false leak assumptions trigger DOC-OUT."""
     EBT(
         target=_hydrated_fs_scenario,
         arena=TempFS(),
@@ -89,7 +89,7 @@ def _pyvenv_decontam_scenario(declare_raises: bool) -> dict[str, Any]:
 
 
 def test_ebt_pyvenv_phantom_hook_alarm_and_catch() -> None:
-    """Verifies that calling a decontaminated module in PyVenv triggers DOC-EXEC unless raises=TypeError is set."""
+    """Checks whether calling a decontaminated module in PyVenv triggers DOC-EXEC unless raises=TypeError is set."""
     EBT(
         target=_pyvenv_decontam_scenario,
         arena=TempFS(),
@@ -116,7 +116,7 @@ def test_ebt_pyvenv_phantom_hook_alarm_and_catch() -> None:
 # SZENARIO 3: DOGFOODING / ARENA-IN-ARENA (EBT-VERTRAG INNERHALB DER DOKU SCHLÄGT FEHL)
 # ======================================================================================================================
 def test_ebt_nested_ebt_failure_inside_documentation_triggers_alarm() -> None:
-    """Verifies that a failing EBT contract documented inside a guide triggers a DOC-EXEC alarm."""
+    """Checks whether a failing EBT contract documented inside a guide triggers a DOC-EXEC alarm."""
     broken_ebt_guide = (
         "Dieses Doku-Beispiel zeigt einen EBT-Lauf, dessen Post-State im Guide veraltet ist.\n\n"
         "```python\n"
@@ -142,7 +142,7 @@ def test_ebt_nested_ebt_failure_inside_documentation_triggers_alarm() -> None:
 # SZENARIO 4: KASKADIERENDER SESSION-BRUCH + KOMBINIERTE STRUKTUR- & LAUFZEIT-ALARME
 # ======================================================================================================================
 def test_ebt_cascading_session_failure_and_multi_diagnostics() -> None:
-    """Verifies that structural errors and cascading session crashes are all reported with exact lines."""
+    """Checks whether structural errors and cascading session crashes are all reported with exact lines."""
     complex_broken_doc = (
         "Kurz.\n\n"
         "```python\nprint('unexplained')\n```\n\n"
@@ -178,7 +178,7 @@ def test_ebt_cascading_session_failure_and_multi_diagnostics() -> None:
 # SZENARIO 5: HARTE POSIX-ARENA-LIMITS (ENDLOSSCHLEIFE & OUTPUT-FLOODING IN DEN DOCS)
 # ======================================================================================================================
 def test_ebt_arena_timeout_and_output_budget_alarms() -> None:
-    """Verifies that infinite loops or output floods in doc snippets are killed by POSIX arena limits."""
+    """Checks whether infinite loops or output floods in doc snippets are killed by POSIX arena limits."""
     infinite_loop_doc = (
         "Dieses Snippet hängt versehentlich in einer Endlosschleife fest.\n\n"
         "```python\nwhile True:\n    pass\n```\n\n"
@@ -225,7 +225,7 @@ _CWD_AND_ENV_ISOLATION_DOC = (
 
 
 def test_ebt_tempfs_cwd_and_environ_isolation_across_sessions() -> None:
-    """Verifies that os.chdir() and os.environ mutations in one session do not leak into the next."""
+    """Checks whether os.chdir() and os.environ mutations in one session avoid leaking into the next."""
     EBT(
         target=_run_with_arena,
         pre=WorldState(args=(_CWD_AND_ENV_ISOLATION_DOC, TempFS())),
@@ -259,7 +259,7 @@ def _run_list_fs_pre_state() -> dict[str, Any]:
 
 
 def test_ebt_pre_state_list_shorthand_hydrates_cleanly() -> None:
-    """Verifies that list-based WorldState.fs shorthand hydrates cleanly into the arena."""
+    """Checks whether list-based WorldState.fs shorthand hydrates into the arena."""
     EBT(
         target=_run_list_fs_pre_state,
         arena=TempFS(),
@@ -310,7 +310,7 @@ _MP_DOGFOOD_LOKY_PASS_DOC = (
 
 
 def test_ebt_multiprocessing_dogfooding_in_docs() -> None:
-    """Verifies that EBT(multiprocessing=True) succeeds inside doc snippets for both lambdas and local functions."""
+    """Checks whether EBT(multiprocessing=True) succeeds inside doc snippets for both lambdas and local functions."""
     EBT(
         target=_run_with_arena,
         pre=[

@@ -141,7 +141,7 @@ class RBT:
 
     @staticmethod
     def _require_trace_opt_in(reporter: ReviewTraceReporter) -> None:
-        """Verify that a ReviewTraceReporter explicitly sets accepts_review_trace to True."""
+        """Check whether a ReviewTraceReporter explicitly sets accepts_review_trace to True."""
         flag: Any = reporter.accepts_review_trace
         if flag is not True:
             raise TypeError(

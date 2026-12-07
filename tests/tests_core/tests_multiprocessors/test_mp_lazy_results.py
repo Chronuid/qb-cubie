@@ -10,7 +10,7 @@ from qb_cubie.core.protocols import WorldState
 
 
 class LazyResultMapper:
-    """Deterministic lazy mapper; errors occur on iteration, never in map()."""
+    """Deterministic lazy mapper; errors occur on iteration rather than in map()."""
 
     def __init__(self, fail_at=None):
         self.fail_at = fail_at
@@ -68,7 +68,7 @@ def make_engine(processors, values):
         multiprocessing=True,
         reporter=None,
     )
-    # Replace the registry so installed backends cannot hide a regression.
+    # Replace the registry so installed backends should not hide a regression.
     engine.MULTIPROCESSORS = processors
     return engine
 
@@ -88,7 +88,7 @@ def assert_complete_trace(run_trace, values):
 @pytest.mark.parametrize("values", [[" A "], [" A ", " B ", " C "]],
                          ids=["single", "multiple"])
 def test_ebt_consumes_lazy_results_before_mapper_exit(values):
-    """Every result and iterator exhaustion belong to the mapper context."""
+    """Every result and iterator exhaustion should belong to the mapper context."""
     processor = LazyResultProcessor()
     engine = make_engine([processor], values)
 
@@ -109,7 +109,7 @@ def test_ebt_consumes_lazy_results_before_mapper_exit(values):
 
 
 def test_ebt_rejects_empty_input_before_mapper_setup():
-    """An emptied input list fails before a processor allocates resources."""
+    """An emptied input list should fail before a processor allocates resources."""
     processor = LazyResultProcessor()
     engine = make_engine([processor], [" A "])
     engine.pre.clear()
@@ -122,7 +122,7 @@ def test_ebt_rejects_empty_input_before_mapper_setup():
 
 @pytest.mark.parametrize("fail_at", [0, 1], ids=["first-result", "after-partial-result"])
 def test_ebt_retries_with_fallback_after_lazy_result_failure(fail_at, recwarn):
-    """Deferred pool loss triggers fallback; partial results do not leak."""
+    """Deferred pool loss should trigger fallback; partial results should not leak."""
     failed = LazyResultProcessor(priority=100, fail_at=fail_at)
     fallback = LazyResultProcessor(priority=10)
     values = [" A ", " B ", " C "]
@@ -145,7 +145,7 @@ def test_ebt_retries_with_fallback_after_lazy_result_failure(fail_at, recwarn):
 
 @pytest.mark.parametrize("fail_at", [0, 1], ids=["first-result", "after-partial-result"])
 def test_ebt_reports_state_guard_when_lazy_processors_are_exhausted(fail_at, recwarn):
-    """An exhausted registry produces the manager's failure, not a raw iterator error."""
+    """An exhausted registry should produce the manager's failure, not a raw iterator error."""
     # Both instances emit the same message from the same manager source line.
     warnings.simplefilter("always", UserWarning)
     processors = [

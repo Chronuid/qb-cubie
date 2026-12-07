@@ -1,4 +1,4 @@
-"""Orchestrator for synchronizing and verifying Markdown document frames via service_core."""
+"""Orchestrator for synchronizing and checking Markdown document frames via service_core."""
 
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ def _normalize_check_rules(rules: Any) -> Sequence[Any]:
 
 # ========== DOC-FRAME SERVICE =========================================================================================
 class DocFrame:
-    """Orchestrator for synchronizing and verifying Markdown frames via service_core."""
+    """Orchestrator for synchronizing and checking Markdown frames via service_core."""
 
     def __init__(
         self,
@@ -135,7 +135,7 @@ class DocFrame:
         excludes: Sequence[str] | None = None,
         reporter: Reporter[ServiceReport] | None = _DEFAULT_CHECK_REPORTER,
     ) -> ServiceReport:
-        """Verifies Markdown document frames natively via FileCheckRunner without DocEnsurance."""
+        """Check Markdown document frames natively via FileCheckRunner without DocEnsurance."""
         __tracebackhide__ = True
         target_path, norm_excludes, options = cls._prepare_check_context(target, pattern, excludes)
         runner = FileCheckRunner(

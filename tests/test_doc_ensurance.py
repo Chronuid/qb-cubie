@@ -1,4 +1,4 @@
-"""Enforce living documentation code example conventions via DocEnsurance."""
+"""Check living documentation code example conventions via DocEnsurance."""
 
 from qb_cubie.core.services import (
     CUBIE_DOC_STYLE,
@@ -33,7 +33,7 @@ REPO_DOC_RULES = DocRuleSet(
 
 
 def test_docs_code_examples() -> None:
-    """Verifies that all documentation code examples follow Cubie conventions."""
+    """Check whether all documentation code examples follow Cubie conventions."""
     DocEnsurance(
         pattern=CUBIE_DOC_STYLE,
         rules=REPO_DOC_RULES,

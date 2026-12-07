@@ -1,4 +1,4 @@
-"""Tries to verify structural conventions and runtime outputs of documentation code examples."""
+"""Check whether documentation code examples match structural conventions and expected runtime outputs."""
 
 from __future__ import annotations
 
@@ -129,7 +129,7 @@ def _finalize_normal_step(output: str, expected_raises: str | None) -> dict[str,
 
 # ========== 5. DOC-ENSURANCE SERVICE (LEVEL 3) ========================================================================
 class DocEnsurance:
-    """Verifies structural conventions, custom rules, and runtime outputs of documentation examples."""
+    """Check whether documentation examples match structural conventions, custom rules, and expected runtime outputs."""
 
     def __init__(
         self,
@@ -144,7 +144,7 @@ class DocEnsurance:
         *,
         timeout: float | None = 10.0,
     ) -> None:
-        """Initializes the documentation verification service with default project conventions."""
+        """Initialize the documentation checking service with default project conventions."""
         self.timeout = validate_positive_float(timeout, "timeout", allow_none=True)
         self.target: str | Path = target if target is not None else find_project_root()
         self.pattern, self._extra_patterns = self._normalize_patterns(pattern)
@@ -224,7 +224,7 @@ class DocEnsurance:
         return None
 
     def _reset_state(self) -> None:
-        """Resets internal pipeline buffers before a verification run."""
+        """Reset internal pipeline buffers before a checking run."""
         self._sources: list[tuple[str, str]] = []
         self._sessions: list[ExampleSession] = []
         self._diagnostics: list[DiagnosticProtocol] = []
@@ -264,7 +264,7 @@ class DocEnsurance:
 
     # ---------- SERVICES ----------------------------------------------------------------------------------------------
     def run(self) -> DocReport:
-        """Executes the documentation verification pipeline and returns the report."""
+        """Execute the documentation checking pipeline and return the report."""
         __tracebackhide__ = True
         self._arrange()
         self._validate()

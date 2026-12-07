@@ -17,7 +17,7 @@ def pure_function(a: int, b: int) -> int:
 
 
 def is_native_path(value) -> bool:
-    # Import inside the arena so a copied module cannot mask a type mismatch.
+    # Import inside the arena so a copied module should not mask a type mismatch.
     from pathlib import Path
     return isinstance(value, Path) and type(value) is type(Path("project"))
 
@@ -52,7 +52,7 @@ class AstLinter:
 class TestIPCCodecContract:
     """
     Definiert die Anforderungen an die IPC-Serialisierung der PyVenv-Arena.
-    Ein vollständig implementierter Codec muss alle folgenden EBT-Aufrufe erfolgreich
+    Ein vollständig implementierter Codec sollte alle folgenden EBT-Aufrufe
     über die Prozessgrenze transportieren und ausführen können.
     """
 
@@ -61,7 +61,7 @@ class TestIPCCodecContract:
         return PyVenv("tests/.arenas/empty_venv", codec=qb_cubie.CloudpickleCodec())
 
     def test_pure_function_serialization(self, arena: PyVenv):
-        """Ein Codec muss reine Funktionen übertragen können."""
+        """Ein Codec sollte reine Funktionen übertragen können."""
         EBT(
             arena=arena,
             target=pure_function,
@@ -71,7 +71,7 @@ class TestIPCCodecContract:
 
     @pytest.mark.parametrize("argument_kind", ["args", "kwargs"])
     def test_path_keeps_native_type(self, arena: PyVenv, argument_kind: str):
-        """Path arguments must retain the arena's native pathlib class identity."""
+        """Path arguments should retain the arena's native pathlib class identity."""
         path = Path("project")
         pre = WorldState(args=(path,)) if argument_kind == "args" else WorldState(kwargs={"value": path})
         EBT(
@@ -82,7 +82,7 @@ class TestIPCCodecContract:
         ).run()
 
     def test_static_and_class_method_serialization(self, arena: PyVenv):
-        """Ein Codec muss ungebundene Klassenmethoden übertragen können."""
+        """Ein Codec sollte ungebundene Klassenmethoden übertragen können."""
         EBT(
             arena=arena,
             target=AstLinter.is_valid,
@@ -91,7 +91,7 @@ class TestIPCCodecContract:
         ).run()
 
     def test_bound_method_with_simple_state(self, arena: PyVenv):
-        """Ein Codec muss gebundene Methoden einer Instanz (mit primitiven Zuständen) rehydrieren können."""
+        """Ein Codec sollte gebundene Methoden einer Instanz (mit primitiven Zuständen) rehydrieren können."""
         linter = AstLinter(use_complex_state=False)
 
         EBT(
@@ -102,7 +102,7 @@ class TestIPCCodecContract:
         ).run()
 
     def test_bound_method_with_complex_object_state(self, arena: PyVenv):
-        """Ein Codec muss gebundene Methoden rehydrieren können, deren Instanzen komplexe Sub-Objekte enthalten."""
+        """Ein Codec sollte gebundene Methoden rehydrieren können, deren Instanzen komplexe Sub-Objekte enthalten."""
         linter = AstLinter(use_complex_state=True)
 
         EBT(
@@ -113,7 +113,7 @@ class TestIPCCodecContract:
         ).run()
 
     def test_bound_method_with_functional_state(self, arena: PyVenv):
-        """Ein Codec muss gebundene Methoden rehydrieren können, die rohe Callables (Lambdas) im __dict__ halten."""
+        """Ein Codec sollte gebundene Methoden rehydrieren können, die rohe Callables (Lambdas) im __dict__ halten."""
         linter = AstLinter(use_complex_state=False)
         linter.dynamic_rule = lambda node: node is not None
 
@@ -126,7 +126,7 @@ class TestIPCCodecContract:
 
     def test_dynamic_predicates_in_kwargs(self, arena: PyVenv):
         """
-        Ein Codec muss Callables innerhalb des Test-Payloads (z. B. in Args/Kwargs) serialisieren können,
+        Ein Codec sollte Callables innerhalb des Test-Payloads (z. B. in Args/Kwargs) serialisieren können,
         da EBT dynamische Prädikate zur Laufzeit unterstützt.
         """
         predicate = lambda actual: actual == 3

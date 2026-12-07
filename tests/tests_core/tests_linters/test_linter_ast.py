@@ -86,9 +86,9 @@ def test_custom_pylint_executable_command():
 
 def test_executable_override_is_strict():
     """
-    Prove that passing the parameter *really* blocks the default fallback.
-    If we pass a fake path, the subprocess *must* crash with a
-    FileNotFoundError instead of silently using the system `ruff`.
+    Test whether passing the parameter blocks the default fallback.
+    If a fake path is passed, the subprocess would be expected to raise
+    FileNotFoundError rather than silently falling back to system `ruff`.
     """
     fake_path = "/absoluter/fake/pfad/zu/ruff_nirvana"
     with pytest.raises(FileNotFoundError):
@@ -105,8 +105,8 @@ def test_astlinter_markdown_artifacts():
     """
     Scenario: An LLM agent returns code in Markdown blocks.
     Expectation: Since we haven't integrated a Markdown stripper yet,
-    Ruff will interpret the backticks as a SyntaxError (E999).
-    The test WILL (and should) fail, as we require an empty error list.
+    Ruff would interpret the backticks as a SyntaxError (E999).
+    The test is expected to fail, as we expect an empty error list.
     """
     llm_output = "Here is the solution: \n```python\na = 42\nb = 12\n```\n"
     EBT(
@@ -135,8 +135,8 @@ def cross_module_fs(tmp_path: Path) -> Path:
 def test_astlinter_cross_module_dependency(cross_module_fs: Path):
     """
     Scenario: Pylint scans a folder and needs to resolve imports project-wide.
-    Expectation: Pylint does not raise an 'import-error' (E0401), because the Arena
-    correctly provides the virtual workspace for the isolated subprocess.
+    Expectation: Pylint should not raise an 'import-error' (E0401), because the Arena
+    provides the virtual workspace for the isolated subprocess.
     """
     EBT(
         target=AstLinter(Pylint(disable=["C0114", "C0116"])).check,
@@ -170,7 +170,7 @@ def venv_ignored_fs(tmp_path: Path) -> Path:
 def test_astlinter_ignores_venv_directory(venv_ignored_fs: Path):
     """
     Scenario: The linter is run on a project's root directory.
-    Expectation: Standard exclusion directories such as `.venv/` are ignored,
+    Expectation: Standard exclusion directories such as `.venv/` should be ignored,
     even if they contain syntactically completely broken code.
     """
     EBT(
@@ -193,7 +193,7 @@ def test_astlinter_ignores_venv_directory_in_project(venv_ignored_fs: Path):
 
     Unlike '..', this target avoids PyCharm's empty-module-name resolution
     and keeps arena middleware and unrelated temporary files out of the scan.
-    Broken code in .venv must be ignored in both IDE and terminal runs.
+    Broken code in .venv should be ignored in both IDE and terminal runs.
     """
     EBT(
         target=AstLinter(Pylint(disable=["C0114", "C0103"])).check,
@@ -211,7 +211,7 @@ def test_astlinter_ignores_venv_directory_in_project(venv_ignored_fs: Path):
 
 
 def test_astlinter_reports_syntax_errors_outside_venv_directory(venv_ignored_fs: Path):
-    """Positive control: the same broken code must be checked outside .venv."""
+    """Positive control: the same broken code should be checked outside .venv."""
     EBT(
         target=AstLinter(Pylint()).check,
         arena=PyVenv(ARENA_PATH, codec=qb_cubie.CloudpickleCodec()),

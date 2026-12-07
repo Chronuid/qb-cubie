@@ -1,4 +1,4 @@
-"""**Tries to** specify Cycle 1 STATE-GUARD validators and attribute parsers in core.service_core.guards."""
+"""Check Cycle 1 STATE-GUARD validators and attribute parsers in core.service_core.guards."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def _call_parse_int_attr(raw: Any, field: str = "order", allow_none: bool = True
 
 @pytest.mark.parametrize("value", ["error", "warning"])
 def test_ebt_validate_choice_accepts_member_of_valid_set(value: str) -> None:
-    """Valid string members are returned unchanged."""
+    """Valid string members should be returned unchanged."""
     EBT(
         target=_call_validate_choice,
         pre=WorldState(args=(value, ("error", "warning"), "severity")),
@@ -71,7 +71,7 @@ def test_ebt_validate_choice_accepts_member_of_valid_set(value: str) -> None:
 
 
 def test_ebt_validate_choice_rejects_unknown_and_non_string_values() -> None:
-    """Unknown choices, non-strings, and empty valid sets raise ValueError STATE-GUARD."""
+    """Unknown choices, non-strings, and empty valid sets should raise ValueError STATE-GUARD."""
     EBT(
         target=_call_validate_choice,
         pre=[
@@ -94,7 +94,7 @@ def test_ebt_validate_choice_rejects_unknown_and_non_string_values() -> None:
 
 @pytest.mark.parametrize("value", ["CUBIE_DOC_FRAME_1", "  kept-padding  ", "a"])
 def test_ebt_validate_non_empty_str_accepts_non_blank_strings(value: str) -> None:
-    """Non-empty strings with visible characters are returned unmodified."""
+    """Non-empty strings with visible characters should be returned unmodified."""
     EBT(
         target=_call_validate_non_empty_str,
         pre=WorldState(args=(value, "frame_id")),
@@ -104,7 +104,7 @@ def test_ebt_validate_non_empty_str_accepts_non_blank_strings(value: str) -> Non
 
 
 def test_ebt_validate_non_empty_str_rejects_blank_and_non_strings() -> None:
-    """Blank strings raise ValueError STATE-GUARD; non-strings raise TypeError STATE-GUARD."""
+    """Blank strings should raise ValueError STATE-GUARD; non-strings should raise TypeError STATE-GUARD."""
     EBT(
         target=_call_validate_non_empty_str,
         pre=[
@@ -133,7 +133,7 @@ def test_ebt_validate_non_empty_str_rejects_blank_and_non_strings() -> None:
 
 @pytest.mark.parametrize("value", [1, 12, 500])
 def test_ebt_validate_positive_int_accepts_positive_integers(value: int) -> None:
-    """Strictly positive integers are returned as exact ints."""
+    """Strictly positive integers should be returned as exact ints."""
     EBT(
         target=_call_validate_positive_int,
         pre=WorldState(args=(value, "max_lines")),
@@ -143,7 +143,7 @@ def test_ebt_validate_positive_int_accepts_positive_integers(value: int) -> None
 
 
 def test_ebt_validate_positive_int_rejects_non_positive_and_bool_trap() -> None:
-    """Zero and negatives raise ValueError; bool, float, str, and None raise TypeError."""
+    """Zero and negatives should raise ValueError; bool, float, str, and None should raise TypeError."""
     EBT(
         target=_call_validate_positive_int,
         pre=[
@@ -171,7 +171,7 @@ def test_ebt_validate_positive_int_rejects_non_positive_and_bool_trap() -> None:
 def test_ebt_validate_positive_float_valid_cases(
     raw: int | float | None, allow_none: bool, expected: float | None
 ) -> None:
-    """Positive numbers normalize to float; None is accepted only when allow_none=True."""
+    """Positive numbers should normalize to float; None should be accepted only when allow_none=True."""
     EBT(
         target=_call_validate_positive_float,
         pre=WorldState(args=(raw, "timeout", allow_none)),
@@ -181,7 +181,7 @@ def test_ebt_validate_positive_float_valid_cases(
 
 
 def test_ebt_validate_positive_float_rejects_invalid_values_and_types() -> None:
-    """Non-positive or non-finite numbers raise ValueError; bool, str, and disallowed None raise TypeError."""
+    """Non-positive or non-finite numbers should raise ValueError; bool, str, and disallowed None should raise TypeError."""
     EBT(
         target=_call_validate_positive_float,
         pre=[
@@ -222,7 +222,7 @@ def test_ebt_validate_positive_float_rejects_invalid_values_and_types() -> None:
     ],
 )
 def test_ebt_validate_str_sequence_normalizes_valid_inputs(raw: Any, expected: tuple[str, ...]) -> None:
-    """Valid sequences of strings (and optional None) normalize to a tuple[str, ...]."""
+    """Valid sequences of strings (and optional None) should normalize to a tuple[str, ...]."""
     EBT(
         target=_call_validate_str_sequence,
         pre=WorldState(args=(raw, "excludes", True)),
@@ -232,7 +232,7 @@ def test_ebt_validate_str_sequence_normalizes_valid_inputs(raw: Any, expected: t
 
 
 def test_ebt_validate_str_sequence_rejects_bare_strings_and_bad_elements() -> None:
-    """Bare str, bytes, non-sequences, non-str elements, and disallowed None raise TypeError STATE-GUARD."""
+    """Bare str, bytes, non-sequences, non-str elements, and disallowed None should raise TypeError STATE-GUARD."""
     EBT(
         target=_call_validate_str_sequence,
         pre=[
@@ -269,7 +269,7 @@ def test_ebt_validate_str_sequence_rejects_bare_strings_and_bad_elements() -> No
     ],
 )
 def test_ebt_parse_bool_attr_valid_values(raw: str | None, default: bool, expected: bool) -> None:
-    """Standard truthy/falsy string tokens parse deterministically; None/blank falls back to default."""
+    """Standard truthy/falsy string tokens should parse consistently; None/blank should fall back to default."""
     EBT(
         target=_call_parse_bool_attr,
         pre=WorldState(args=(raw, "routable", default)),
@@ -279,7 +279,7 @@ def test_ebt_parse_bool_attr_valid_values(raw: str | None, default: bool, expect
 
 
 def test_ebt_parse_bool_attr_rejects_invalid_tokens_and_types() -> None:
-    """Unknown tokens raise ValueError; non-str raw inputs and non-bool defaults raise TypeError."""
+    """Unknown tokens should raise ValueError; non-str raw inputs and non-bool defaults should raise TypeError."""
     EBT(
         target=_call_parse_bool_attr,
         pre=[
@@ -314,7 +314,7 @@ def test_ebt_parse_bool_attr_rejects_invalid_tokens_and_types() -> None:
     ],
 )
 def test_ebt_parse_int_attr_valid_values(raw: str | None, allow_none: bool, expected: int | None) -> None:
-    """Valid integer strings parse to int; None/blank returns None when allow_none=True."""
+    """Valid integer strings should parse to int; None/blank should return None when allow_none=True."""
     EBT(
         target=_call_parse_int_attr,
         pre=WorldState(args=(raw, "order", allow_none)),
@@ -324,7 +324,7 @@ def test_ebt_parse_int_attr_valid_values(raw: str | None, allow_none: bool, expe
 
 
 def test_ebt_parse_int_attr_rejects_invalid_strings_and_types() -> None:
-    """Non-integer strings and disallowed blanks raise ValueError; non-str raw raises TypeError."""
+    """Non-integer strings and disallowed blanks should raise ValueError; non-str raw should raise TypeError."""
     EBT(
         target=_call_parse_int_attr,
         pre=[

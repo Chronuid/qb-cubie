@@ -131,7 +131,7 @@ def _load_symbol(module_name: str, symbol_name: str) -> Any:
 
 
 def _build_ast_linter(*linters: Any, **kwargs: Any) -> Any:
-    """Construct AstLinter dynamically so additive keyword arguments check cleanly in PHASE_RED."""
+    """Construct AstLinter dynamically so additive keyword arguments type-check in PHASE_RED."""
     linter_cls: Any = AstLinter
     return linter_cls(*linters, **kwargs)
 
@@ -155,14 +155,14 @@ def _top_level_test_files() -> tuple[Path, ...]:
 
 
 def _assert_src_root_non_empty() -> None:
-    """Guard against vacuous scans by verifying src/qb_cubie and pyvenv.py exist."""
+    """Guard against vacuous scans by checking whether src/qb_cubie and pyvenv.py exist."""
     assert SRC_ROOT.is_dir(), f"Expected source package directory at {SRC_ROOT}."
     assert (SRC_ROOT / "core" / "arenas" / "pyvenv.py").is_file()
     assert any(SRC_ROOT.rglob("*.py")), f"No Python modules found under {SRC_ROOT}."
 
 
 def _assert_tests_root_non_empty() -> None:
-    """Guard against vacuous test scans by verifying top-level and nested test modules exist."""
+    """Guard against vacuous test scans by checking whether top-level and nested test modules exist."""
     assert TESTS_ROOT.is_dir(), f"Expected tests directory at {TESTS_ROOT}."
     assert (TESTS_ROOT / "test_lint.py").is_file()
     assert (
@@ -428,7 +428,7 @@ def test_linter_accepts_clean_source(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Positive control: clean Python code triggers zero diagnostics on each backend."""
+    """Positive control: clean Python code should trigger zero diagnostics on each backend."""
     probe = tmp_path / "probe.py"
     probe.write_text("def sample() -> int:\n    return 1\n", encoding="utf-8")
     monkeypatch.delenv("MYPYPATH", raising=False)
@@ -441,7 +441,7 @@ def test_ast_linter_aggregates_all_configured_backends(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A combined AstLinter(Ruff, Pylint, MyPy) aggregates diagnostics from all three backends."""
+    """A combined AstLinter(Ruff, Pylint, MyPy) should aggregate diagnostics from all three backends."""
     probe = tmp_path / "multi_defect.py"
     probe.write_text(MULTI_DEFECT_PROBE, encoding="utf-8")
     monkeypatch.delenv("MYPYPATH", raising=False)
@@ -461,7 +461,7 @@ def test_ast_linter_checks_pyvenv_module_while_excluding_venv(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Default .venv exclusion excludes .venv/ directories without swallowing pyvenv.py modules."""
+    """Default .venv exclusion should skip .venv/ directories without swallowing pyvenv.py modules."""
     pkg = tmp_path / "pkg"
     venv_dir = pkg / ".venv"
     venv_dir.mkdir(parents=True)
@@ -491,7 +491,7 @@ def test_ast_linter_checks_pyvenv_module_while_excluding_venv(
 
 @pytest.mark.fast
 def test_src_has_no_inline_suppressions() -> None:
-    """Enforce zero inline linter suppressions across src/qb_cubie."""
+    """Check for zero inline linter suppressions across src/qb_cubie."""
     _assert_src_root_non_empty()
     linter = AstLinter(SourceLinter([NoInlineSuppressionRule()]))
     diagnostics = linter.check(SRC_ROOT)
@@ -500,7 +500,7 @@ def test_src_has_no_inline_suppressions() -> None:
 
 @pytest.mark.fast
 def test_all_tests_have_no_inline_suppressions() -> None:
-    """Enforce zero inline linter suppressions across tests/ (excluding .arenas)."""
+    """Check for zero inline linter suppressions across tests/ (excluding .arenas)."""
     _assert_tests_root_non_empty()
     linter = AstLinter(SourceLinter([NoInlineSuppressionRule()], excludes=[".arenas"]))
     diagnostics = linter.check(TESTS_ROOT)

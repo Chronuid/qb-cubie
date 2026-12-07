@@ -1,4 +1,4 @@
-"""Real PyVenv/codec boundaries must preserve target error provenance."""
+"""Real PyVenv/codec boundaries should preserve target error provenance."""
 
 import json
 import os

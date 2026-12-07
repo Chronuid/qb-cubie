@@ -210,7 +210,7 @@ def _wait_win32(
     process: subprocess.Popen[bytes], budget: _StreamBudget,
     deadline: float | None, timeout: float | None, limit: int | None,
 ) -> list[bytearray]:
-    """Wait until process exit and stream EOF while enforcing timeout and output budget."""
+    """Wait until process exit and stream EOF while applying timeout and output budget limits."""
     while True:
         budget.wakeup.clear()
         exceeded, active = budget.snapshot()

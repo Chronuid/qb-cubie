@@ -1,4 +1,4 @@
-"""Verify real pytest outcomes independently via its process status and XML."""
+"""Check real pytest outcomes independently via its process status and XML."""
 
 import os
 import subprocess

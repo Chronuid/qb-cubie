@@ -48,7 +48,7 @@ def create_dynamic_json_file():
 # ========== EBT WITH TYPING-DEFINTIONS ================================================================================
 
 def test_typing_in_returns():
-    """Verifies that native types and callables seamlessly evaluate dynamic returns."""
+    """Checks whether native types and callables evaluate dynamic returns."""
     EBT(
         target=dummy_return_dynamic,
         post=WorldState(
@@ -61,7 +61,7 @@ def test_typing_in_returns():
     ).run()
 
 def test_typing_in_filesystem(tmp_path):
-    """Verifies that native callables can evaluate FS topologies instead of strict diffing."""
+    """Checks whether native callables can evaluate FS topologies instead of strict diffing."""
     EBT(
         arena=TempFS(),
         target=create_dynamic_file,
@@ -102,7 +102,7 @@ def test_typing_nested_and_unions():
     ).run()
 
 def test_typing_fs_content_evaluation(tmp_path):
-    """Checks whether file contents can be validated based on semantic typing via predicates, rather than solely via topology."""
+    """Checks whether file contents can be checked based on semantic typing via predicates, rather than solely via topology."""
     import json
     def validate_json_content(p: Path) -> bool:
         if not p.exists(): return False

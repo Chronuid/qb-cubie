@@ -1,4 +1,4 @@
-"""An offline CI gate must distinguish diagnostics from tool failure."""
+"""An offline CI gate should distinguish diagnostics from tool failure."""
 
 import os
 import signal

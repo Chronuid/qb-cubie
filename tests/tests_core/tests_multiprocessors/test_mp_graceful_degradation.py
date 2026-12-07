@@ -94,9 +94,9 @@ DEGRADATION_SCENARIOS = [
 @pytest.mark.parametrize("processor_setup, expected_outcome, expected_warnings", DEGRADATION_SCENARIOS)
 def test_fsm_graceful_degradation(processor_setup, expected_outcome, expected_warnings, recwarn):
     """
-    Validiert die Finite-State-Machine und EAFP-Strategie des MultiprocessManagers.
-    Beweist, dass abstürzende Prozessoren isoliert, degradiert (Prio=0) und per Fallback
-    ersetzt werden, bis entweder ein Sieg errungen oder die Registry erschöpft ist.
+    Prüft die Finite-State-Machine und EAFP-Strategie des MultiprocessManagers.
+    Hypothese: Abstürzende Prozessoren würden isoliert, degradiert (Prio=0) und per Fallback
+    ersetzt, bis entweder ein Treffer erzielt würde oder die Registry erschöpft wäre.
     """
 
     # 1. Init (Wir nutzen target_state_mutator als Dummy)
@@ -113,7 +113,7 @@ def test_fsm_graceful_degradation(processor_setup, expected_outcome, expected_wa
 
     # 2. Ausführung & Assertion
     if "WINNER" in expected_outcome:
-        # Erfolgs-Szenarien: Einer der Mocks muss am Ende den Sieg herausschreien
+        # Erfolgs-Szenarien: Einer der Mocks sollte am Ende den Sieg herausschreien
         with pytest.raises(MockTriggeredSignal, match=expected_outcome):
             engine.run()
     else:
@@ -121,17 +121,17 @@ def test_fsm_graceful_degradation(processor_setup, expected_outcome, expected_wa
         with pytest.raises(RuntimeError, match=expected_outcome):
             engine.run()
 
-    # 3. Die FSM-Zustands-Assertions (Der eigentliche Beweis der Degradation)
+    # 3. Die FSM-Zustands-Assertions (Falsifikationskriterium für die Degradation)
 
     # A) Wurden die Warnings exakt in der richtigen Anzahl geworfen?
     assert len(recwarn) == expected_warnings
 
     # B) Wurde die Priorität der abgestürzten Prozessoren wirklich mutiert (auf 0 gesetzt)?
     for proc in processor_setup:
-        # 1. Ignorierte oder nicht erreichte Prozessoren MÜSSEN ihre Prio behalten
+        # 1. Ignorierte oder nicht erreichte Prozessoren sollten ihre Prio behalten
         if not proc.triggers or proc.mock_id == "TOO_LATE":
             assert proc.priority > 0, f"Prozessor {proc.mock_id} durfte nicht degradiert werden!"
 
-        # 2. Prozessoren, die physisch gecrasht sind, MÜSSEN Prio 0 haben
+        # 2. Prozessoren, die physisch gecrasht sind, sollten Prio 0 haben
         elif proc.crash_at is not None:
             assert proc.priority == 0, f"Prozessor {proc.mock_id} wurde nicht korrekt degradiert!"

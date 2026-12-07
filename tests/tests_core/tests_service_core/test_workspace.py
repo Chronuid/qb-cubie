@@ -1,4 +1,4 @@
-"""**Tries to** specify Cycle 1 workspace discovery, excludes, atomic writes, WorkspaceView, and integrations."""
+"""Check Cycle 1 workspace discovery, excludes, atomic writes, WorkspaceView, and integrations."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def _workspace_module() -> Any:
 
 
 def _run_find_project_root_scenario(case: str) -> dict[str, Any]:
-    """Seeds nested folders in TempFS and verifies find_project_root markers and stop_at_cwd."""
+    """Seeds nested folders in TempFS and checks find_project_root markers and stop_at_cwd."""
     ws = _workspace_module()
     root = Path.cwd().resolve()
     if case == "pyproject_upward":
@@ -148,7 +148,7 @@ def _run_workspace_view_scenario(mode: str) -> dict[str, bool]:
 
 
 def test_ebt_find_project_root_markers_and_cwd_boundary() -> None:
-    """Verifies upward marker search, nested markers, stop_at_cwd boundary, and fallback."""
+    """Checks upward marker search, nested markers, stop_at_cwd boundary, and fallback."""
     EBT(
         target=_run_find_project_root_scenario,
         arena=TempFS(),
@@ -181,7 +181,7 @@ def test_ebt_find_project_root_markers_and_cwd_boundary() -> None:
 
 
 def test_ebt_normalize_excludes_merges_base_and_returns_frozenset() -> None:
-    """Merges default/base excludes with user sequences into an immutable frozenset."""
+    """Should merge default/base excludes with user sequences into an immutable frozenset."""
     EBT(
         target=_call_normalize_excludes,
         pre=WorldState(args=(("experiments", "docs/drafts"), (".venv", ".git"))),
@@ -197,7 +197,7 @@ def test_ebt_normalize_excludes_merges_base_and_returns_frozenset() -> None:
 
 
 def test_normalize_excludes_rejects_bare_string() -> None:
-    """Mutant M1: bare strings, bytes, non-sequences, and non-string items raise TypeError STATE-GUARD."""
+    """Mutant M1: bare strings, bytes, non-sequences, and non-string items should raise TypeError STATE-GUARD."""
     EBT(
         target=_call_normalize_excludes,
         pre=[
@@ -235,7 +235,7 @@ def test_normalize_excludes_rejects_bare_string() -> None:
 def test_ebt_is_excluded_subpath_and_root_collision_semantics(
     rel_path: str, root_name: str, excludes: tuple[str, ...], expected: bool
 ) -> None:
-    """Verifies segment, subpath, and root-name-prefixed exclusion semantics."""
+    """Checks segment, subpath, and root-name-prefixed exclusion semantics."""
     EBT(
         target=_call_is_excluded,
         pre=WorldState(args=(rel_path, root_name, excludes)),
@@ -250,7 +250,7 @@ def test_ebt_is_excluded_subpath_and_root_collision_semantics(
 
 
 def test_ebt_crawl_files_supports_md_and_py_with_excludes() -> None:
-    """crawl_files deterministically sorts matched files for any glob pattern while honoring excludes."""
+    """crawl_files should sort matched files consistently for any glob pattern while honoring excludes."""
     EBT(
         target=_run_crawl_scenario,
         arena=TempFS(),
@@ -268,7 +268,7 @@ def test_ebt_crawl_files_supports_md_and_py_with_excludes() -> None:
 
 
 def test_ebt_crawl_files_rejects_missing_or_non_directory_root() -> None:
-    """Missing roots raise FileNotFoundError STATE-GUARD; file targets raise ValueError STATE-GUARD."""
+    """Missing roots should raise FileNotFoundError STATE-GUARD; file targets should raise ValueError STATE-GUARD."""
     EBT(
         target=_call_crawl_invalid_root,
         arena=TempFS(),
@@ -286,7 +286,7 @@ def test_ebt_crawl_files_rejects_missing_or_non_directory_root() -> None:
 
 
 def test_ebt_load_sources_respects_allow_in_memory_flag() -> None:
-    """When allow_in_memory=False, every string is treated as a path; when True, prose loads in memory."""
+    """When allow_in_memory=False, strings should be treated as paths; when True, prose should load in memory."""
     EBT(
         target=_run_load_sources_scenario,
         arena=TempFS(),
@@ -318,7 +318,7 @@ def test_ebt_load_sources_respects_allow_in_memory_flag() -> None:
 
 
 def test_ebt_load_sources_rejects_invalid_target_types_and_empty_str() -> None:
-    """Non-str/Path targets raise TypeError; blank strings raise ValueError."""
+    """Non-str/Path targets should raise TypeError; blank strings should raise ValueError."""
     EBT(
         target=_run_load_sources_scenario,
         arena=TempFS(),
@@ -341,7 +341,7 @@ def test_ebt_load_sources_rejects_invalid_target_types_and_empty_str() -> None:
 
 
 def test_ebt_atomic_write_text_writes_lf_and_replaces_cleanly(tmp_path: Path) -> None:
-    """atomic_write_text writes UTF-8 text with LF newlines and leaves zero temporary files behind."""
+    """atomic_write_text should write UTF-8 text with LF newlines and leave zero temporary files behind."""
     target = tmp_path / "sample.md"
     target.write_text("old content\n", encoding="utf-8")
 
@@ -363,7 +363,7 @@ def test_ebt_atomic_write_text_writes_lf_and_replaces_cleanly(tmp_path: Path) ->
 def test_atomic_write_preserves_original_and_cleans_tmp_on_replace_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Mutant M2: failed os.replace must preserve original content and clean up all temp files."""
+    """Mutant M2: failed os.replace should preserve original content and clean up all temp files."""
     target = tmp_path / "doc.md"
     original = "ORIGINAL_CONTENT\n"
     replacement = "NEW_CONTENT\n"
@@ -415,7 +415,7 @@ def test_atomic_write_preserves_original_and_cleans_tmp_on_replace_error(
 
 @pytest.mark.parametrize("mode", ["memory", "filesystem"])
 def test_ebt_workspace_view_implementations(mode: str) -> None:
-    """Both InMemoryWorkspaceView and FileSystemWorkspaceView satisfy WorkspaceView.has_path."""
+    """Both InMemoryWorkspaceView and FileSystemWorkspaceView should satisfy WorkspaceView.has_path."""
     keys = (
         ("matches_protocol", "finds_exact_file", "finds_dot_prefixed_file", "finds_parent_dir", "rejects_missing_file")
         if mode == "memory"
@@ -433,7 +433,7 @@ def test_ebt_workspace_view_implementations(mode: str) -> None:
 def test_ebt_in_memory_workspace_view_handles_windows_driveless_rooted_paths(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Regression (RUN-3a): InMemoryWorkspaceView normalizes Windows driveless rooted paths via _strip_root()."""
+    """Regression (RUN-3a): InMemoryWorkspaceView should normalize Windows driveless rooted paths via _strip_root()."""
 
     def run_windows_driveless_root_scenario() -> dict[str, bool]:
         ws = _workspace_module()
@@ -472,7 +472,7 @@ def test_ebt_in_memory_workspace_view_handles_windows_driveless_rooted_paths(
 
 
 def test_ebt_doc_ensurance_rejects_bare_string_excludes() -> None:
-    """H2 Integration: DocEnsurance(excludes='tests') must raise TypeError STATE-GUARD (not iterate chars)."""
+    """H2 Integration: DocEnsurance(excludes='tests') should raise TypeError STATE-GUARD (not iterate chars)."""
 
     def init_with_bad_excludes(bad_excludes: Any) -> Any:
         return DocEnsurance(target="# Hello\n", excludes=bad_excludes, reporter=None)
@@ -492,7 +492,7 @@ def test_ebt_doc_ensurance_rejects_bare_string_excludes() -> None:
 def test_ebt_docframe_update_uses_atomic_write_on_replace_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """H2 Integration (M2): DocFrame.update() must write atomically via os.replace and preserve original on error."""
+    """H2 Integration (M2): DocFrame.update() should write atomically via os.replace and preserve original on error."""
     proj = tmp_path / "proj"
     (proj / "docs" / ".assets").mkdir(parents=True)
     (proj / "pyproject.toml").write_text("[project]\nname='atomic'\n", encoding="utf-8")
@@ -544,7 +544,7 @@ class _FlagEvalRule(CstRule):
 
 
 def test_ebt_cstlinter_honors_subpath_excludes(tmp_path: Path) -> None:
-    """H2 Integration: CstLinter excludes=['docs/drafts'] must skip docs/drafts/*.py while scanning docs/active/*.py."""
+    """H2 Integration: CstLinter excludes=['docs/drafts'] should skip docs/drafts/*.py while scanning docs/active/*.py."""
     (tmp_path / "docs" / "drafts").mkdir(parents=True)
     (tmp_path / "docs" / "active").mkdir(parents=True)
     (tmp_path / "docs" / "drafts" / "ignored.py").write_text("eval('1')\n", encoding="utf-8")

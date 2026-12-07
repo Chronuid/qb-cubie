@@ -39,7 +39,7 @@ def _raise_zero_division() -> int:
 
 @pytest.mark.parametrize("codec_cls", CODECS, ids=CODEC_IDS)
 def test_pre_fs_ipc_in_is_not_overwritten(tmp_path: Path, codec_cls) -> None:
-    """K1: pre.fs files named ipc_in<suffix> must reach target and post.fs unaltered."""
+    """K1: pre.fs files named ipc_in<suffix> should reach target and post.fs unaltered."""
     codec = codec_cls()
     filename = f"ipc_in{codec.file_suffix}"
     source = tmp_path / "source.bin"
@@ -58,7 +58,7 @@ def test_pre_fs_ipc_in_is_not_overwritten(tmp_path: Path, codec_cls) -> None:
 
 @pytest.mark.parametrize("codec_cls", CODECS, ids=CODEC_IDS)
 def test_pre_fs_ipc_out_is_preserved_after_execute(tmp_path: Path, codec_cls) -> None:
-    """K2: pre.fs files named ipc_out<suffix> must survive execute() and teardown of IPC files."""
+    """K2: pre.fs files named ipc_out<suffix> should survive execute() and teardown of IPC files."""
     codec = codec_cls()
     filename = f"ipc_out{codec.file_suffix}"
     source = tmp_path / "source.bin"
@@ -77,7 +77,7 @@ def test_pre_fs_ipc_out_is_preserved_after_execute(tmp_path: Path, codec_cls) ->
 
 @pytest.mark.parametrize("codec_cls", CODECS, ids=CODEC_IDS)
 def test_pre_fs_cubie_phantom_is_preserved_and_importable_with_decontams(tmp_path: Path, codec_cls) -> None:
-    """K3+K6: User _cubie_phantom.py in pre.fs stays intact and importable even with decontams active."""
+    """K3+K6: User _cubie_phantom.py in pre.fs should stay intact and importable even with decontams active."""
     user_phantom = tmp_path / "_cubie_phantom.py"
     user_phantom.write_text('USER_MARKER = "workspace-phantom"\n', encoding="utf-8")
     probe_file = tmp_path / "probe_mod.py"
@@ -102,7 +102,7 @@ def test_pre_fs_cubie_phantom_is_preserved_and_importable_with_decontams(tmp_pat
 
 @pytest.mark.parametrize("codec_cls", CODECS, ids=CODEC_IDS)
 def test_decontams_still_enforces_phantom_error_with_user_phantom_file(tmp_path: Path, codec_cls) -> None:
-    """K3-Counterprobe: A user _cubie_phantom.py in workspace cannot disable decontams enforcement."""
+    """K3-Counterprobe: A user _cubie_phantom.py in workspace should not disable decontams checks."""
     user_phantom = tmp_path / "_cubie_phantom.py"
     user_phantom.write_text('USER_MARKER = "workspace-phantom"\n', encoding="utf-8")
     boom_file = tmp_path / "boom_mod.py"
@@ -127,7 +127,7 @@ def test_decontams_still_enforces_phantom_error_with_user_phantom_file(tmp_path:
 
 @pytest.mark.parametrize("codec_cls", CODECS, ids=CODEC_IDS)
 def test_full_workspace_comparison_matches_empty_reference(tmp_path: Path, codec_cls) -> None:
-    """K4: Full-workspace comparison against an empty reference directory succeeds."""
+    """K4: Full-workspace comparison against an empty reference directory should succeed."""
     empty_ref = tmp_path / "empty_ref"
     empty_ref.mkdir()
 
@@ -143,7 +143,7 @@ def test_full_workspace_comparison_matches_empty_reference(tmp_path: Path, codec
 
 @pytest.mark.parametrize("codec_cls", CODECS, ids=CODEC_IDS)
 def test_full_workspace_comparison_detects_unexpected_target_file(tmp_path: Path, codec_cls) -> None:
-    """K4-Control: Full-workspace comparison matches exact output and rejects missing expected state."""
+    """K4-Control: Full-workspace comparison should match expected output and reject missing expected state."""
     expected_ref = tmp_path / "expected_ref"
     expected_ref.mkdir()
     (expected_ref / "created.txt").write_text("data", encoding="utf-8")
@@ -170,7 +170,7 @@ def test_full_workspace_comparison_detects_unexpected_target_file(tmp_path: Path
 
 @pytest.mark.parametrize("codec_cls", CODECS, ids=CODEC_IDS)
 def test_workspace_directory_listing_contains_only_hydrated_files(tmp_path: Path, codec_cls) -> None:
-    """K4-CWD: os.listdir('.') sees exclusively hydrated workspace entries without arena artifacts."""
+    """K4-CWD: os.listdir('.') should see exclusively hydrated workspace entries without arena artifacts."""
     alpha = tmp_path / "alpha.txt"
     alpha.write_text("a", encoding="utf-8")
     sub_dir = tmp_path / "sub_src"
@@ -190,7 +190,7 @@ def test_workspace_directory_listing_contains_only_hydrated_files(tmp_path: Path
 def test_pre_fs_dotvenv_file_and_directory_stay_isolated_from_arena_venv(
     tmp_path: Path, codec_cls, mode: str,
 ) -> None:
-    """K5: pre.fs '.venv' files and trees stay inside workspace without touching virtual_path."""
+    """K5: pre.fs '.venv' files and trees should stay inside workspace without touching virtual_path."""
     host_file = tmp_path / "payload.txt"
     host_file.write_text("user-venv-content", encoding="utf-8")
     dest = ".venv" if mode == "file" else ".venv/user.txt"
@@ -209,7 +209,7 @@ def test_pre_fs_dotvenv_file_and_directory_stay_isolated_from_arena_venv(
 )
 @pytest.mark.parametrize("codec_cls", CODECS, ids=CODEC_IDS)
 def test_workspace_modules_cannot_shadow_codec_transport(tmp_path: Path, codec_cls, shadow_name: str) -> None:
-    """K6: Workspace files matching transport/stdlib names never shadow the PyVenv runner."""
+    """K6: Workspace files matching transport/stdlib names should not shadow the PyVenv runner."""
     shadow_file = tmp_path / shadow_name
     shadow_file.write_text('raise RuntimeError("TRANSPORT_SHADOWED")\n', encoding="utf-8")
 
@@ -225,7 +225,7 @@ def test_workspace_modules_cannot_shadow_codec_transport(tmp_path: Path, codec_c
 def test_empty_sys_path_entry_cannot_reintroduce_workspace_shadowing(
     tmp_path: Path, monkeypatch, codec_cls,
 ) -> None:
-    """K6+PYTHONPATH: Filtering '' and '.' from host sys.path blocks implicit CWD precedence."""
+    """K6+PYTHONPATH: Filtering '' and '.' from host sys.path should block implicit CWD precedence."""
     shadow_map = {
         PickleCodec: "pickle.py",
         MSGspecCodec: "msgspec.py",
@@ -254,7 +254,7 @@ def test_empty_sys_path_entry_cannot_reintroduce_workspace_shadowing(
 
 @pytest.mark.parametrize("codec_cls", CODECS, ids=CODEC_IDS)
 def test_ipc_dir_is_removed_from_child_sys_path_and_pythonpath(codec_cls) -> None:
-    """Bootstrap detaches _cubie_phantom and IPC directory from child sys.path and PYTHONPATH."""
+    """Bootstrap should detach _cubie_phantom and IPC directory from child sys.path and PYTHONPATH."""
     def check_runtime(data: dict) -> bool:
         cwd = Path(data["cwd"]).resolve()
         sys_path = data["sys_path"]
@@ -284,7 +284,7 @@ def test_ipc_dir_is_removed_from_child_sys_path_and_pythonpath(codec_cls) -> Non
 
 @pytest.mark.parametrize("codec_cls", CODECS, ids=CODEC_IDS)
 def test_repeated_execute_calls_leave_workspace_and_root_clean(tmp_path: Path, monkeypatch, codec_cls) -> None:
-    """Lifecycle: Repeated execute() calls clean up per-run ipc_* dirs and leave zero leaks on teardown."""
+    """Lifecycle: Repeated execute() calls should clean up per-run ipc_* dirs and leave no leaks on teardown."""
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))
@@ -315,7 +315,7 @@ def test_repeated_execute_calls_leave_workspace_and_root_clean(tmp_path: Path, m
 def test_failed_setup_and_target_error_leave_zero_tempdir_leaks(
     tmp_path: Path, monkeypatch, failure_kind: str,
 ) -> None:
-    """Lifecycle: Failures during hydration, relocation, or execution leave zero directories in tempdir."""
+    """Lifecycle: Failures during hydration, relocation, or execution should leave no directories in tempdir."""
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))

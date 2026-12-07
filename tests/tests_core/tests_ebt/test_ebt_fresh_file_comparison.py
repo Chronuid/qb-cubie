@@ -1,4 +1,4 @@
-"""GUTACHTEN 9.2: content comparisons must survive unchanged stat signatures."""
+"""GUTACHTEN 9.2: content comparisons should survive unchanged stat signatures."""
 
 import filecmp
 import os

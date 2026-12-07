@@ -1,4 +1,4 @@
-"""**Tries to** specify Cycle 1 ServiceReport, Diagnostic.context, JsonReporter, PytestReporter, and DocFrame reporting."""
+"""Check Cycle 1 ServiceReport, Diagnostic.context, JsonReporter, PytestReporter, and DocFrame reporting."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def _seed_docframe_project(root: Path, *, stale: bool = True) -> Path:
 
 
 def test_ebt_diagnostic_supports_optional_context_field() -> None:
-    """Diagnostic defaults context to None, preserves string contexts, and rejects non-str contexts."""
+    """Diagnostic should default context to None, preserve string contexts, and reject non-str contexts."""
 
     def build_default() -> dict[str, Any]:
         diag = Diagnostic(file_path="docs/a.md", rule_id="CORE-1", line=3, message="ok")
@@ -93,7 +93,7 @@ def test_ebt_diagnostic_supports_optional_context_field() -> None:
 
 
 def test_ebt_service_report_satisfies_protocol_and_is_hashable() -> None:
-    """ServiceReport is frozen, hashable, implements ServiceReportProtocol, and keeps metadata."""
+    """ServiceReport should be frozen, hashable, implement ServiceReportProtocol, and keep metadata."""
 
     def inspect_report() -> dict[str, Any]:
         rep = _reporting_module()
@@ -133,7 +133,7 @@ def test_ebt_service_report_satisfies_protocol_and_is_hashable() -> None:
 
 
 def test_ebt_service_report_validates_fields_with_state_guards() -> None:
-    """ServiceReport rejects blank service names, non-bool passed flags, and negative/bool files_checked."""
+    """ServiceReport should reject blank service names, non-bool passed flags, and negative/bool files_checked."""
 
     def make_report(service: Any, passed: Any, files_checked: Any) -> Any:
         rep = _reporting_module()
@@ -168,7 +168,7 @@ def test_ebt_service_report_validates_fields_with_state_guards() -> None:
 
 
 def test_ebt_report_to_dict_serializes_all_service_report_types() -> None:
-    """report_to_dict produces schema_version=1 dicts for ServiceReport, DocReport, and DocFrameReport."""
+    """report_to_dict should produce schema_version=1 dicts for ServiceReport, DocReport, and DocFrameReport."""
 
     def serialize_all() -> dict[str, Any]:
         rep = _reporting_module()
@@ -224,7 +224,7 @@ def test_ebt_report_to_dict_serializes_all_service_report_types() -> None:
 
 
 def test_ebt_format_service_report_text_includes_diagnostic_and_context() -> None:
-    """format_service_report_text formats rule_id, file, line, message, and optional context."""
+    """format_service_report_text should format rule_id, file, line, message, and optional context."""
 
     def render_text() -> str:
         rep = _reporting_module()
@@ -257,7 +257,7 @@ def test_ebt_format_service_report_text_includes_diagnostic_and_context() -> Non
 
 @pytest.mark.parametrize("kind", ["service_report", "doc_report", "doc_frame_report"])
 def test_ebt_json_reporter_persists_service_reports_atomically(tmp_path: Path, kind: str) -> None:
-    """JsonReporter writes schema_version=1 UTF-8 JSON for all ServiceReportProtocol implementations."""
+    """JsonReporter should write schema_version=1 UTF-8 JSON for all ServiceReportProtocol implementations."""
     out_path = tmp_path / f"{kind}.json"
 
     def run_json_report() -> dict[str, Any]:
@@ -320,7 +320,7 @@ def test_ebt_json_reporter_persists_service_reports_atomically(tmp_path: Path, k
 
 
 def test_ebt_json_reporter_still_rejects_unknown_objects(tmp_path: Path) -> None:
-    """JsonReporter rejects arbitrary objects that are neither RunTrace nor ServiceReportProtocol."""
+    """JsonReporter should reject arbitrary objects that are neither RunTrace nor ServiceReportProtocol."""
     reporter = JsonReporter(tmp_path / "invalid.json")
     EBT(
         target=reporter.report,
@@ -336,7 +336,7 @@ def test_ebt_json_reporter_still_rejects_unknown_objects(tmp_path: Path) -> None
 
 
 def test_ebt_pytest_reporter_surfaces_diagnostic_context_and_preserves_prefix() -> None:
-    """PytestReporter preserves the standard prefix while surfacing context/session_id in service reports."""
+    """PytestReporter should preserve the standard prefix while surfacing context/session_id in service reports."""
 
     def run_pytest_report() -> dict[str, Any]:
         rep = _reporting_module()
@@ -383,7 +383,7 @@ def test_ebt_pytest_reporter_surfaces_diagnostic_context_and_preserves_prefix() 
 
 
 def test_ebt_docframe_update_and_check_support_injectable_reporters(tmp_path: Path) -> None:
-    """DocFrame.update() and DocFrame.check() support injectable JsonReporter and PytestReporter."""
+    """DocFrame.update() and DocFrame.check() should support injectable JsonReporter and PytestReporter."""
     update_proj = _seed_docframe_project(tmp_path / "upd", stale=True)
     update_json = tmp_path / "update_report.json"
 

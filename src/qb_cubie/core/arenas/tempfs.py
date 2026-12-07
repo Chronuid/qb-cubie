@@ -20,12 +20,12 @@ from ._process import run_process, validate_limits
 class TempFS:
     """Executes targets in a fresh host-interpreter process with an ephemeral workspace."""
 
-    # The caller's CWD is never changed. Targets, arguments and results must be
+    # The caller's CWD should remain unchanged. Targets, arguments and results should be
     # cloudpickle-serializable; target mutations of host Python objects are not
     # shared back. Use a separate arena instance for each active lifecycle.
     #
     # Hydration destinations are confined to the workspace. This does not restrict
-    # target OS rights: inputs, targets and Cloudpickle results must be trusted.
+    # target OS rights: inputs, targets and Cloudpickle results are assumed to be trusted.
     #
     # Optional POSIX and Windows limits: timeout in seconds and a combined stdout/stderr
     # budget in bytes. Output-limited runs replay output after exit.
@@ -84,7 +84,7 @@ class TempFS:
             return self._actual_returns
 
     def get_state(self) -> WorldState:
-        """Packages and returns the mutated environment reality as a complete WorldState."""
+        """Package the observed environment state into a WorldState snapshot."""
         __tracebackhide__ = True
         if self._config_state is None:
             raise RuntimeError("STATE-GUARD: Missing config state.")
@@ -99,7 +99,7 @@ class TempFS:
         )
 
     def teardown(self) -> None:
-        """Completely destroys the ephemeral workspace."""
+        """Attempt to remove the ephemeral workspace directory."""
         __tracebackhide__ = True
         if self.workspace_path is None:
             raise RuntimeError("STATE-GUARD: Teardown was started, but 'workspace_path' is missing.")

@@ -1,4 +1,4 @@
-"""**Tries to** specify M9 (BUG-010) balanced Markdown link parsing contracts for DocFrame."""
+"""Check M9 (BUG-010) balanced Markdown link parsing contracts for DocFrame."""
 
 from __future__ import annotations
 
@@ -88,7 +88,7 @@ def _seed_f2_workspace(
 
 
 def test_docframe_f1_fixture_baseline_normal_links_and_missing_target(tmp_path: Path) -> None:
-    """F1 calibration: CUBIE_DOC_FRAME_2 fixture syncs idempotently and validates normal links."""
+    """F1 calibration: Check whether CUBIE_DOC_FRAME_2 fixture syncs idempotently and handles normal links."""
     doc_path = _seed_f2_workspace(
         tmp_path,
         foot_content="[Normal](./normal.md)",
@@ -142,7 +142,7 @@ def test_docframe_broken_route_accepts_balanced_parens_angles_titles_and_fragmen
     markdown_link: str,
     target_rel_path: str,
 ) -> None:
-    """M-H9: DocFrame.update() -> check() accepts existing targets with balanced parens, escapes, angles, titles, and fragments."""
+    """M-H9: DocFrame.update() -> check() should accept existing targets with balanced parens, escapes, angles, titles, and fragments."""
     doc_path = _seed_f2_workspace(
         tmp_path,
         foot_content=markdown_link,
@@ -189,7 +189,7 @@ def test_docframe_broken_route_flags_missing_paren_targets_and_unbalanced_links(
     expected_reported_target: str,
     existing_targets: tuple[str, ...],
 ) -> None:
-    """M-H10: Missing paren targets report full untruncated paths and unclosed/unbalanced links emit DOCFRAME-BROKEN-ROUTE."""
+    """M-H10: Missing paren targets should report full untruncated paths and unclosed/unbalanced links should emit DOCFRAME-BROKEN-ROUTE."""
     doc_path = _seed_f2_workspace(
         tmp_path,
         foot_content=markdown_link,
@@ -205,7 +205,7 @@ def test_docframe_broken_route_flags_missing_paren_targets_and_unbalanced_links(
 
 
 def test_docframe_broken_route_flags_extra_closing_paren_target(tmp_path: Path) -> None:
-    """M-H10 (Regression guard): Extra closing paren terminates target early and flags missing truncated route."""
+    """M-H10 (Regression guard): Extra closing paren should terminate target early and flag missing truncated route."""
     doc_path = _seed_f2_workspace(
         tmp_path,
         foot_content="[ExtraClose](./report1).md)",
@@ -224,7 +224,7 @@ def test_docframe_broken_route_flags_extra_closing_paren_target(tmp_path: Path) 
 
 
 def test_docframe_ignores_code_spans_fences_external_and_prose_parens(tmp_path: Path) -> None:
-    """M-H11: Links inside inline code spans, fenced blocks, external URLs, anchors, and trailing prose parens never false-fail."""
+    """M-H11: Links inside inline code spans, fenced blocks, external URLs, anchors, and trailing prose parens should not false-fail."""
     prompt_fences = (
         "```text\n"
         "[FenceBacktick](./missing_fence(1).md)\n"
@@ -258,8 +258,8 @@ def test_docframe_ignores_code_spans_fences_external_and_prose_parens(tmp_path: 
 
 
 def test_unmatched_backtick_nested_image_and_foot_links_parity(tmp_path: Path) -> None:
-    """M-H12: Unmatched backtick never masks later broken links, nested images are checked, and FootLinks rejects fake/unclosed links."""
-    # 1. Single unmatched literal backtick must not swallow the rest of the line.
+    """M-H12: Unmatched backtick should not mask later broken links, nested images should be checked, and FootLinks should reject fake/unclosed links."""
+    # 1. Single unmatched literal backtick should not swallow the rest of the line.
     backtick_root = tmp_path / "backtick_case"
     backtick_doc = _seed_f2_workspace(
         backtick_root,

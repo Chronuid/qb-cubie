@@ -59,7 +59,7 @@ def target_module(request, tmp_path, monkeypatch):
     try:
         yield module, source
     finally:
-        # Each parametrized case must import its own source, even on the host.
+        # Each parametrized case should import its own source, even on the host.
         monkeypatch.delitem(sys.modules, name, raising=False)
 
 

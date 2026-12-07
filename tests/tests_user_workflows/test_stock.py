@@ -27,7 +27,7 @@ def test_reservation_success_cannot_hide_later_shortage(check_case):
     assert len({first.run_id, second.run_id, third.run_id}) == 3
     assert first == saved
 
-    # Caller edits and a subsequent recovery must not rewrite old evidence.
+    # Caller edits and a subsequent recovery should not rewrite old evidence.
     expected["remaining"].append(99)
     stock.ledger["remaining"][:] = [2]
     case.post = WorldState(returns={"remaining": [1]})

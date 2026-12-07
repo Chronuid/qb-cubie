@@ -61,7 +61,7 @@ class MockProcessor:
 
 
 def test_forall_multiprocessing():
-    """Verifies: All pre-states result in exactly the same post-state (logical AND)."""
+    """Checks whether all pre-states lead to the same post-state (logical AND)."""
     muliprocessor = EBT(
         target=target_normalize,
         pre=[
@@ -75,7 +75,7 @@ def test_forall_multiprocessing():
     muliprocessor.run()
 
 def test_forall_singleprocessing():
-    """Verifies: All pre-states result in exactly the same post-state (logical AND)."""
+    """Checks whether all pre-states lead to the same post-state (logical AND)."""
     singleprocessor = EBT(
         target=target_normalize,
         pre=[
@@ -106,7 +106,7 @@ def test_ebt_standard_multiprocessing_works_implicitly():
 # =========== SÄULE 2: CLOUDPICKLE / LOKY SUPPORT ======================================================================
 
 def test_ebt_multiprocessing_with_lambda_predicate():
-    """Demonstrates that lambdas are serialized and executed thanks to Loky-Switch."""
+    """Tests whether lambdas are serialized and executed via Loky-Switch."""
     engine = EBT(
         target=target_normalize,
         pre=[WorldState(args=(" CUBIE ",))],
@@ -119,7 +119,7 @@ def test_ebt_multiprocessing_with_lambda_predicate():
 
 
 def test_ebt_multiprocessing_with_local_closure():
-    """Demonstrates that local functions with closure state (scope) are serialized."""
+    """Tests whether local functions with closure state (scope) are serialized."""
     expected_value = "dynamic_value"
 
     def local_predicate(actual: str) -> bool:

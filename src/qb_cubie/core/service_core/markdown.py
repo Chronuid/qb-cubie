@@ -103,7 +103,7 @@ def _skip_ws(text: str, pos: int) -> int:
 
 
 def _parse_quoted_attrs(raw: str, allowed_set: frozenset[str] | None) -> dict[str, str]:
-    """Strictly parse whitespace-separated key='val' / key=\"val\" pairs without silent drops."""
+    """Parse whitespace-separated key='val' / key=\"val\" pairs and reject malformed tokens."""
     attrs: dict[str, str] = {}
     pos = _skip_ws(raw, 0)
     while pos < len(raw):

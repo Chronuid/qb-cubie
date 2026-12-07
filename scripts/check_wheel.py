@@ -116,7 +116,7 @@ def build_wheel_environment(
     os_name: str | None = None,
     base_prefix: str | None = None,
 ) -> dict[str, str]:
-    """Construct an isolated environment for wheel verification without host linter leaks."""
+    """Construct an isolated environment for wheel checks without host linter leaks."""
     target_os = os.name if os_name is None else os_name
     prefix = sys.base_prefix if base_prefix is None else base_prefix
     environment = {
@@ -146,7 +146,7 @@ def build_wheel_environment(
 
 
 def verify_wheel_typing_marker(wheel_path: Path) -> None:
-    """Verify that the built wheel contains an empty 0-byte qb_cubie/py.typed PEP-561 marker."""
+    """Check whether the built wheel contains an empty 0-byte qb_cubie/py.typed PEP-561 marker."""
     marker_member = "qb_cubie/py.typed"
     with zipfile.ZipFile(wheel_path, "r") as archive:
         if marker_member not in archive.namelist():
@@ -169,7 +169,7 @@ class _CaseSensitiveConfigParser(configparser.ConfigParser):
 
 
 def verify_wheel_manifest(wheel_path: Path) -> None:
-    """Verify that the built core wheel exposes only qb_cubie, qb-cubie, and core extras."""
+    """Check whether the built core wheel exposes only qb_cubie, qb-cubie, and core extras."""
     with zipfile.ZipFile(wheel_path, "r") as archive:
         members = archive.namelist()
         member_set = set(members)
@@ -260,7 +260,7 @@ def verify_wheel_manifest(wheel_path: Path) -> None:
 def build_public_exports_probe(
     exports: tuple[str, ...] = REQUIRED_PUBLIC_BASE_EXPORTS,
 ) -> str:
-    """Build a Python snippet verifying required public exports and a minimal EBT run."""
+    """Build a Python snippet checking required public exports and a minimal EBT run."""
     return (
         f"expected = {exports!r}\n"
         "import qb_cubie\n"
@@ -285,7 +285,7 @@ def verify_installed_public_exports(
     exports: tuple[str, ...] = REQUIRED_PUBLIC_BASE_EXPORTS,
     timeout: int = 300,
 ) -> None:
-    """Verify required public base exports in an isolated core virtual environment."""
+    """Check required public base exports in an isolated core virtual environment."""
     subprocess.run(
         [str(python), "-I", "-c", build_public_exports_probe(exports)],
         cwd=cwd,
@@ -359,7 +359,7 @@ def verify_consumer_mypy(
     target_python: Path | None = None,
     timeout: int = 300,
 ) -> None:
-    """Verify strict external consumer mypy resolution and typed assignment rejection."""
+    """Check external consumer mypy resolution and typed assignment rejection."""
     config_file = work_dir / "consumer_mypy.ini"
     config_file.write_text("[mypy]\n", encoding="utf-8")
     cache_dir = work_dir / "mypy-consumer-cache"

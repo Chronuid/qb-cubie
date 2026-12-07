@@ -1,4 +1,4 @@
-"""**Tries to** verify CUBIE_DOCFRAME_RULES in DocEnsurance, layer orthogonality, excludes, and STATE-GUARDs."""
+"""Check CUBIE_DOCFRAME_RULES in DocEnsurance, layer orthogonality, excludes, and STATE-GUARDs."""
 
 from pathlib import Path
 from typing import Any
@@ -58,7 +58,7 @@ def _run_docframe_check(fault: str = "clean") -> dict[str, Any]:
 
 
 def _inject_fault(root: Path, fault: str) -> None:
-    """Injects a targeted frame or code fault into the workspace before verification."""
+    """Injects a targeted frame or code fault into the workspace before checking."""
     qa = root / "docs" / "GUIDE_Quality-Assurance.md"
     if fault == "missing_foot":
         qa.write_text('<!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="head" -->\n# QA\n<!-- /qb:frame -->\n', encoding="utf-8")
@@ -157,7 +157,7 @@ def _trigger_value_state_guard(root: Path, case: str) -> Any:
 # 4. ÄQUIVALENZKLASSE: DIAGNOSE-REGELN (`CUBIE_DOCFRAME_RULES`) & ORTHOGONALITÄT
 # ======================================================================================================================
 def test_ebt_synced_workspace_passes_docframe_rules_cleanly() -> None:
-    """Verifies that a synchronized project tree passes CUBIE_DOCFRAME_RULES with zero diagnostics."""
+    """Checks whether a synchronized project tree passes CUBIE_DOCFRAME_RULES with zero diagnostics."""
     EBT(
         target=_run_docframe_check,
         arena=TempFS(),
@@ -177,7 +177,7 @@ def test_ebt_synced_workspace_passes_docframe_rules_cleanly() -> None:
     ],
 )
 def test_ebt_docframe_missing_rule_cases(fault: str, expected_file: str) -> None:
-    """Verifies that DOCFRAME-MISSING flags missing head/foot/router zones, 0-byte files, and unclosed tags."""
+    """Checks whether DOCFRAME-MISSING flags missing head/foot/router zones, 0-byte files, and unclosed tags."""
     EBT(
         target=_run_docframe_check,
         arena=TempFS(),
@@ -190,7 +190,7 @@ def test_ebt_docframe_missing_rule_cases(fault: str, expected_file: str) -> None
 
 
 def test_ebt_docframe_outdated_rule_on_stale_alt_text() -> None:
-    """Verifies that DOCFRAME-OUTDATED flags stale footer alt text before DocFrame.update() runs."""
+    """Checks whether DOCFRAME-OUTDATED flags stale footer alt text before DocFrame.update() runs."""
     expected = {"passed": False, "diagnostics": [("DOCFRAME-OUTDATED", "error", "GUIDE_Quality-Assurance.md")]}
     EBT(
         target=_run_docframe_check,
@@ -202,7 +202,7 @@ def test_ebt_docframe_outdated_rule_on_stale_alt_text() -> None:
 
 
 def test_ebt_docframe_rules_reject_missing_or_corrupted_epistemic_notice() -> None:
-    """Verifies BUG-007: CUBIE_DOCFRAME_RULES actively flag a document whose epistemic notice was removed or altered."""
+    """Checks BUG-007: CUBIE_DOCFRAME_RULES should flag a document whose epistemic notice was removed or altered."""
     expected = {"passed": False, "diagnostics": [("DOCFRAME-OUTDATED", "error", "GUIDE_Quality-Assurance.md")]}
     EBT(
         target=_run_docframe_check,
@@ -214,7 +214,7 @@ def test_ebt_docframe_rules_reject_missing_or_corrupted_epistemic_notice() -> No
 
 
 def test_ebt_docframe_broken_route_rule_on_missing_asset() -> None:
-    """Verifies that DOCFRAME-BROKEN-ROUTE flags missing banner or route target files in the workspace."""
+    """Checks whether DOCFRAME-BROKEN-ROUTE flags missing banner or route target files in the workspace."""
     expected_diags = [
         ("DOCFRAME-BROKEN-ROUTE", "error", "README.md"),
         ("DOCFRAME-BROKEN-ROUTE", "error", "GUIDE_Quality-Assurance.md"),
@@ -230,7 +230,7 @@ def test_ebt_docframe_broken_route_rule_on_missing_asset() -> None:
 
 
 def test_ebt_docframe_provenance_incomplete_rule() -> None:
-    """Verifies that DOCFRAME-PROVENANCE-INCOMPLETE flags missing or empty required provenance keys."""
+    """Checks whether DOCFRAME-PROVENANCE-INCOMPLETE flags missing or empty required provenance keys."""
     expected = {"passed": False, "diagnostics": [("DOCFRAME-PROVENANCE-INCOMPLETE", "error", "REPORT.md")]}
     EBT(
         target=_run_docframe_check,
@@ -242,7 +242,7 @@ def test_ebt_docframe_provenance_incomplete_rule() -> None:
 
 
 def test_ebt_orthogonality_between_docframe_and_doc_ensurance_code_rules() -> None:
-    """Verifies that frame errors and Python snippet output errors are reported together without muting."""
+    """Checks whether frame errors and Python snippet output errors are reported together without muting."""
     expected_diags = [
         ("DOCFRAME-MISSING", "error", "GUIDE_Quality-Assurance.md"),
         ("DOC-OUT", "error", "GUIDE_Quality-Assurance.md"),
@@ -260,7 +260,7 @@ def test_ebt_orthogonality_between_docframe_and_doc_ensurance_code_rules() -> No
 # 5. ÄQUIVALENZKLASSE: PYTEST-REPORTER & EXPLIZITE STATE-GUARDS
 # ======================================================================================================================
 def test_ebt_pytest_reporter_surfaces_docframe_diagnostics() -> None:
-    """Verifies that PytestReporter raises an AssertionError with file and rule_id on DOCFRAME errors."""
+    """Checks whether PytestReporter raises an AssertionError with file and rule_id on DOCFRAME errors."""
     EBT(
         target=_run_pytest_reporter_on_fault,
         arena=TempFS(),
@@ -275,7 +275,7 @@ def test_ebt_pytest_reporter_surfaces_docframe_diagnostics() -> None:
 
 
 def test_ebt_state_guard_missing_path() -> None:
-    """Verifies that non-existent target paths trigger a FileNotFoundError STATE-GUARD."""
+    """Checks whether non-existent target paths trigger a FileNotFoundError STATE-GUARD."""
     EBT(
         target=_trigger_state_guard,
         arena=TempFS(),
@@ -286,7 +286,7 @@ def test_ebt_state_guard_missing_path() -> None:
 
 
 def test_ebt_state_guards_invalid_types() -> None:
-    """Verifies that invalid target or pattern types trigger a TypeError STATE-GUARD."""
+    """Checks whether invalid target or pattern types trigger a TypeError STATE-GUARD."""
     EBT(
         target=_trigger_state_guard,
         arena=TempFS(),
@@ -300,7 +300,7 @@ def test_ebt_state_guards_invalid_types() -> None:
 
 
 def test_ebt_state_guards_on_unknown_frame_id_zone_and_empty_dir() -> None:
-    """Verifies that unknown frame IDs, invalid zone names, and empty targets raise ValueError STATE-GUARDs."""
+    """Checks whether unknown frame IDs, invalid zone names, and empty targets raise ValueError STATE-GUARDs."""
     EBT(
         target=_trigger_state_guard,
         arena=TempFS(),

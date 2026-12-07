@@ -1,7 +1,7 @@
 """GUTACHTEN 9.1 / B1: decide against the contract recorded before execution.
 
 These are desired contracts, deliberately without xfail. pytest independently
-checks the verdict, raw match and evidence; EBT must not validate itself alone.
+checks the verdict, raw match and evidence; EBT should not validate itself alone.
 """
 
 import json

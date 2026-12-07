@@ -1,7 +1,7 @@
 """Return contracts from GUTACHTEN.md, section 8, priority 1.1.
 
 An omitted return expectation is unrestricted; explicit None is an exact value.
-Use independent assertions so EBT cannot conceal an incorrect positive result.
+Use independent assertions so EBT should not conceal an incorrect positive result.
 """
 
 import copy

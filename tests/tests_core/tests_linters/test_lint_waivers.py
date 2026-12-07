@@ -45,7 +45,7 @@ def _load_waiver_api() -> tuple[Any, str]:
 
 
 def _build_ast_linter(*linters: Any, **kwargs: Any) -> Any:
-    """Construct AstLinter dynamically so additive keyword arguments check cleanly in PHASE_RED."""
+    """Construct AstLinter dynamically so additive keyword arguments type-check in PHASE_RED."""
     linter_cls: Any = AstLinter
     return linter_cls(*linters, **kwargs)
 
@@ -104,7 +104,7 @@ def _diag(
 
 
 def test_lint_waiver_exports_and_stdlib_isolation() -> None:
-    """Mutant M12: LintWaiver & STALE_WAIVER_RULE_ID export symmetrically with zero libcst/service leaks."""
+    """Mutant M12: LintWaiver & STALE_WAIVER_RULE_ID should export symmetrically with zero libcst/service leaks."""
     canonical_cls, canonical_stale_id = _load_waiver_api()
     assert canonical_stale_id == "CUBIE-WAIVER-STALE"
 
@@ -159,7 +159,7 @@ def test_lint_waiver_exports_and_stdlib_isolation() -> None:
 
 
 def test_ast_linter_backward_compatibility_and_signature() -> None:
-    """Mutant M12/H5: Existing AstLinter calls stay unchanged while new waiver kwargs are keyword-only."""
+    """Mutant M12/H5: Existing AstLinter calls should stay unchanged while new waiver kwargs should be keyword-only."""
     legacy_empty = AstLinter()
     assert legacy_empty.check("x = 1\n") == []
     legacy_source = AstLinter(SourceLinter([]), excludes=["tmp"], keep_default_excludes=False)
@@ -182,7 +182,7 @@ def test_ast_linter_backward_compatibility_and_signature() -> None:
 
 
 def test_lint_waiver_normalization_and_immutability() -> None:
-    """Mutant M7: LintWaiver normalizes paths to POSIX, strips './', and is frozen."""
+    """Mutant M7: LintWaiver should normalize paths to POSIX, strip './', and be frozen."""
     waiver_cls, _ = _load_waiver_api()
 
     w1 = waiver_cls(path="./src\\pkg\\mod.py", rule_id="BLE001", symbol="Class.method", reason="Boundary.")
@@ -247,7 +247,7 @@ def test_waiver_state_guards_reject_invalid_fields(
     kwargs: dict[str, Any],
     expected_exc: type[Exception],
 ) -> None:
-    """Mutant M7: LintWaiver rejects invalid types, globs, trailing slashes, empty fields, and bad symbols."""
+    """Mutant M7: LintWaiver should reject invalid types, globs, trailing slashes, empty fields, and bad symbols."""
     waiver_cls, _ = _load_waiver_api()
     base: dict[str, Any] = {
         "path": "src/mod.py",
@@ -262,7 +262,7 @@ def test_waiver_state_guards_reject_invalid_fields(
 
 
 def test_waiver_and_astlinter_state_guards() -> None:
-    """Mutant M7: AstLinter rejects invalid waiver collections, duplicates, non-bool flags, and bad base dirs."""
+    """Mutant M7: AstLinter should reject invalid waiver collections, duplicates, non-bool flags, and bad base dirs."""
     waiver_cls, _ = _load_waiver_api()
     valid = waiver_cls(path="src/mod.py", rule_id="BLE001", symbol="fn", tool="Ruff", reason="Valid.")
 
@@ -288,7 +288,7 @@ def test_waiver_and_astlinter_state_guards() -> None:
     with pytest.raises(ValueError, match=r"STATE-GUARD:"):
         _build_ast_linter(waivers=[valid, dup_normalized])
 
-    # Distinct rule_id, symbol, or tool on the same path must be accepted
+    # Distinct rule_id, symbol, or tool on the same path should be accepted
     distinct = [
         valid,
         waiver_cls(path="src/mod.py", rule_id="S102", symbol="fn", tool="Ruff", reason="Other rule."),
@@ -307,7 +307,7 @@ def test_waiver_and_astlinter_state_guards() -> None:
 
 
 def test_valid_symbol_waiver_suppresses_matching_diagnostic(tmp_path: Path) -> None:
-    """Mutant M1: Exact symbol waivers match top-level, async, Class.method, outer.inner, and decorator lines."""
+    """Mutant M1: Exact symbol waivers should match top-level, async, Class.method, outer.inner, and decorator lines."""
     waiver_cls, _ = _load_waiver_api()
     probe = tmp_path / "symbols.py"
     probe.write_text(
@@ -341,7 +341,7 @@ def test_valid_symbol_waiver_suppresses_matching_diagnostic(tmp_path: Path) -> N
         encoding="utf-8",
     )
 
-    # Pre-waiver baseline via real Ruff proves 4 BLE001 hits exist
+    # Pre-waiver baseline via real Ruff should indicate 4 BLE001 hits exist
     raw_ruff = AstLinter(_ruff_ble_s102()).check(probe)
     assert [d.rule_id for d in raw_ruff] == ["BLE001", "BLE001", "BLE001", "BLE001"]
 
@@ -372,7 +372,7 @@ def test_valid_symbol_waiver_suppresses_matching_diagnostic(tmp_path: Path) -> N
 
 
 def test_waiver_does_not_leak_to_neighbor_function_or_sibling_method(tmp_path: Path) -> None:
-    """Mutant M2: Symbol waivers never leak to neighbor functions, sibling methods, or outer/class scopes."""
+    """Mutant M2: Symbol waivers should not leak to neighbor functions, sibling methods, or outer/class scopes."""
     waiver_cls, _ = _load_waiver_api()
     probe = tmp_path / "isolation.py"
     probe.write_text(
@@ -421,10 +421,10 @@ def test_waiver_does_not_leak_to_neighbor_function_or_sibling_method(tmp_path: P
         waiver_cls(path="isolation.py", rule_id="BLE001", symbol="outer.inner", tool="Ruff", reason="Inner only."),
     ]
     remaining = _build_ast_linter(_ruff_ble_s102(), waivers=waivers, waiver_base_dir=tmp_path).check(probe)
-    # neighbor (line 10), Widget.sibling_method (line 23), and outer's own except (line 34) must remain!
+    # neighbor (line 10), Widget.sibling_method (line 23), and outer's own except (line 34) should remain!
     assert [(d.rule_id, d.line) for d in remaining] == [("BLE001", 10), ("BLE001", 23), ("BLE001", 34)]
 
-    # Class-level waiver ("Widget") must NOT prefix-match "Widget.allowed_method" or "Widget.sibling_method"
+    # Class-level waiver ("Widget") should not prefix-match "Widget.allowed_method" or "Widget.sibling_method"
     class_only = waiver_cls(
         path="isolation.py", rule_id="BLE001", symbol="Widget", tool="Ruff", reason="Class body only."
     )
@@ -438,7 +438,7 @@ def test_waiver_does_not_leak_to_neighbor_function_or_sibling_method(tmp_path: P
 
 
 def test_module_level_waiver_does_not_suppress_function_body(tmp_path: Path) -> None:
-    """Mutant M5: symbol=None matches module-level diagnostics exclusively and never suppresses functions."""
+    """Mutant M5: symbol=None should match module-level diagnostics exclusively and should not suppress functions."""
     waiver_cls, _ = _load_waiver_api()
     probe = tmp_path / "mod_level.py"
     probe.write_text(
@@ -459,7 +459,7 @@ def test_module_level_waiver_does_not_suppress_function_body(tmp_path: Path) -> 
 
 
 def test_waiver_respects_rule_id_and_tool_boundaries(tmp_path: Path) -> None:
-    """Mutant M3: Waivers match exact rule_id and case-insensitive tool (or any tool when tool=None)."""
+    """Mutant M3: Waivers should match exact rule_id and case-insensitive tool (or any tool when tool=None)."""
     waiver_cls, _ = _load_waiver_api()
     probe = tmp_path / "boundaries.py"
     probe.write_text(
@@ -472,7 +472,7 @@ def test_waiver_respects_rule_id_and_tool_boundaries(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    # 1. BLE001 waiver must NOT suppress S102 in the same function
+    # 1. BLE001 waiver should not suppress S102 in the same function
     raw_ruff = AstLinter(_ruff_ble_s102()).check(probe)
     assert {d.rule_id for d in raw_ruff} == {"BLE001", "S102"}
     ble_only = waiver_cls(
@@ -481,7 +481,7 @@ def test_waiver_respects_rule_id_and_tool_boundaries(tmp_path: Path) -> None:
     remaining = _build_ast_linter(_ruff_ble_s102(), waivers=[ble_only], waiver_base_dir=tmp_path).check(probe)
     assert [d.rule_id for d in remaining] == ["S102"]
 
-    # 2. Tool filter isolates Ruff from Pylint; tool=None matches both
+    # 2. Tool filter should isolate Ruff from Pylint; tool=None should match both
     stub_ruff = _StubLinter("Ruff", [_diag(str(probe), 5, rule_id="R001", linter_name="Ruff")])
     stub_pylint = _StubLinter("Pylint", [_diag(str(probe), 5, rule_id="R001", linter_name="Pylint")])
 
@@ -503,7 +503,7 @@ def test_waiver_respects_rule_id_and_tool_boundaries(tmp_path: Path) -> None:
 
 
 def test_unparseable_and_missing_source_fail_closed(tmp_path: Path) -> None:
-    """Syntax-error or unreadable files fail closed (neither symbol=None nor named waivers suppress them)."""
+    """Syntax-error or unreadable files should fail closed (neither symbol=None nor named waivers should suppress them)."""
     waiver_cls, stale_id = _load_waiver_api()
     broken = tmp_path / "broken.py"
     broken.write_text("def broken(:\n    pass\n", encoding="utf-8")
@@ -533,7 +533,7 @@ def test_unparseable_and_missing_source_fail_closed(tmp_path: Path) -> None:
 
 
 def test_waiver_path_normalization_and_base_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Mutant M1: Relative, absolute, backslash, cwd-default, and IN_MEMORY paths match deterministically."""
+    """Mutant M1: Relative, absolute, backslash, cwd-default, and IN_MEMORY paths should match consistently."""
     waiver_cls, _ = _load_waiver_api()
     pkg = tmp_path / "pkg"
     pkg.mkdir()
@@ -547,27 +547,27 @@ def test_waiver_path_normalization_and_base_dir(tmp_path: Path, monkeypatch: pyt
         encoding="utf-8",
     )
 
-    # Backslash + leading './' relative waiver with explicit waiver_base_dir matches absolute diagnostic path
+    # Backslash + leading './' relative waiver with explicit waiver_base_dir should match absolute diagnostic path
     win_waiver = waiver_cls(
         path=".\\pkg\\sample.py", rule_id="BLE001", symbol="guarded", tool="Ruff", reason="Backslash path."
     )
     assert _build_ast_linter(_ruff_ble_s102(), waivers=[win_waiver], waiver_base_dir=tmp_path).check(mod) == []
 
-    # Default waiver_base_dir=None resolves relative waiver against Path.cwd()
+    # Default waiver_base_dir=None should resolve relative waiver against Path.cwd()
     monkeypatch.chdir(tmp_path)
     rel_waiver = waiver_cls(
         path="pkg/sample.py", rule_id="BLE001", symbol="guarded", tool="Ruff", reason="CWD base."
     )
     assert _build_ast_linter(_ruff_ble_s102(), waivers=[rel_waiver]).check(mod) == []
 
-    # Absolute waiver matches backend returning relative path
+    # Absolute waiver should match backend returning relative path
     abs_waiver = waiver_cls(
         path=mod.resolve(), rule_id="BLE001", symbol="guarded", tool="Ruff", reason="Abs waiver."
     )
     rel_stub = _StubLinter("Ruff", [_diag("pkg/sample.py", 4, rule_id="BLE001", linter_name="Ruff")])
     assert _build_ast_linter(rel_stub, waivers=[abs_waiver], waiver_base_dir=tmp_path).check(mod) == []
 
-    # IN_MEMORY alias matches '-', '<string>', 'mock_module', and 'IN_MEMORY' on in-memory source strings
+    # IN_MEMORY alias should match '-', '<string>', 'mock_module', and 'IN_MEMORY' on in-memory source strings
     in_mem_source = (
         "def mem_fn() -> int:\n"
         "    try:\n"
@@ -591,7 +591,7 @@ def test_waiver_path_normalization_and_base_dir(tmp_path: Path, monkeypatch: pyt
 
 
 def test_single_symbol_waiver_covers_multiple_hits_in_same_function(tmp_path: Path) -> None:
-    """Mutant M6: One LintWaiver suppresses multiple hits of the same rule inside one method (no stale error)."""
+    """Mutant M6: One LintWaiver should suppress multiple hits of the same rule inside one method (no stale error)."""
     waiver_cls, _ = _load_waiver_api()
     probe = tmp_path / "multi_hit.py"
     probe.write_text(
@@ -664,7 +664,7 @@ def test_stale_waiver_emits_error_diagnostic(
     source: str,
     waiver_kwargs: dict[str, Any],
 ) -> None:
-    """Mutant M4: Unused waivers emit CUBIE-WAIVER-STALE unless check_stale_waivers=False."""
+    """Mutant M4: Unused waivers should emit CUBIE-WAIVER-STALE unless check_stale_waivers=False."""
     _ = case_id
     waiver_cls, stale_id = _load_waiver_api()
     probe = tmp_path / "probe.py"
@@ -686,7 +686,7 @@ def test_stale_waiver_emits_error_diagnostic(
     assert waiver.rule_id in stale.message
     assert waiver.reason in stale.message
 
-    # Opt-out suppresses stale diagnostics
+    # Opt-out should suppress stale diagnostics
     diags_opt_out = _build_ast_linter(
         _ruff_ble_s102(),
         waivers=[waiver],
@@ -697,7 +697,7 @@ def test_stale_waiver_emits_error_diagnostic(
 
 
 def test_ebt_fails_on_stale_waiver_and_passes_on_valid_waiver(tmp_path: Path) -> None:
-    """Mutant M4: EBT natively fails on CUBIE-WAIVER-STALE and passes when waivers are valid."""
+    """Mutant M4: EBT should natively fail on CUBIE-WAIVER-STALE and pass when waivers are valid."""
     waiver_cls, _ = _load_waiver_api()
     probe = tmp_path / "ebt_probe.py"
     probe.write_text(
@@ -743,7 +743,7 @@ def test_ebt_fails_on_stale_waiver_and_passes_on_valid_waiver(tmp_path: Path) ->
 
 
 def test_suppression_scan_excludes_arenas_while_checking_nested_tests(tmp_path: Path) -> None:
-    """Mutant M10: Recursive suppression scan ignores .arenas/ while catching nested test suppressions."""
+    """Mutant M10: Recursive suppression scan should ignore .arenas/ while catching nested test suppressions."""
     arena_file = tmp_path / ".arenas" / "venv_copy" / "site.py"
     arena_file.parent.mkdir(parents=True)
     arena_file.write_text(
@@ -763,7 +763,7 @@ def test_suppression_scan_excludes_arenas_while_checking_nested_tests(tmp_path: 
 
 
 def test_pyproject_declares_untyped_dependency_mypy_overrides() -> None:
-    """Mutant M11/E5: pyproject.toml defines [tool.mypy] and ignore_missing_imports for cloudpickle & loky."""
+    """Mutant M11/E5: pyproject.toml should define [tool.mypy] and ignore_missing_imports for cloudpickle & loky."""
     pyproject_path = PROJECT_ROOT / "pyproject.toml"
     data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
     mypy_cfg = data.get("tool", {}).get("mypy")

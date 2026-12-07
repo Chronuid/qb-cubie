@@ -1,4 +1,4 @@
-"""Safe Windows .exe launcher relocation for uv PE-resource trampolines and distlib wrappers."""
+"""Bounded Windows .exe launcher relocation for uv PE-resource trampolines and distlib wrappers."""
 
 import ctypes
 import ntpath
@@ -30,7 +30,7 @@ _RESOURCE_SPECS: tuple[tuple[str, list[Any], Any], ...] = (
 
 
 def relocate_windows_launcher(script: Path, base: Path, clone: Path) -> bool:
-    """Relocate verified uv PE-resource or distlib ZIP .exe launchers, rejecting all others."""
+    """Relocate recognized uv PE-resource or distlib ZIP .exe launchers and reject unrecognized formats."""
     if _relocate_uv_trampoline(script, base, clone):
         return True
     return _relocate_distlib_launcher(script, base, clone)
@@ -53,7 +53,7 @@ def _configure_resource_lib(lib: Any) -> Any:
 
 
 def _relocate_uv_trampoline(script: Path, base: Path, clone: Path) -> bool:
-    """Inspect and rewrite UV_PYTHON_PATH in verified uv Script trampolines."""
+    """Inspect and rewrite UV_PYTHON_PATH in recognized uv Script trampolines."""
     lib = _resource_kernel32()
     resources = _read_uv_resources(lib, script) if lib is not None else None
     if resources is None or resources[0] != b"\x01":
@@ -103,7 +103,7 @@ def _write_uv_python_path(lib: Any, script: Path, new_bytes: bytes) -> bool:
 
 
 def _is_safe_relative_python(target: str) -> bool:
-    """Accept safe relative Python interpreter targets without parent-directory traversal."""
+    """Check whether a relative Python interpreter target stays inside the base without parent traversal."""
     normalized = target.replace("\\", "/")
     if not target or target.startswith("/") or ntpath.splitdrive(target)[0]:
         return False
@@ -112,7 +112,7 @@ def _is_safe_relative_python(target: str) -> bool:
 
 
 def _match_base_python(target: str, base: Path, clone: Path) -> str | None:
-    """Verify target points to a base Python executable and map it into clone."""
+    """Check whether target points to a base Python executable and map it into the clone."""
     norm_target = target.replace("\\", "/").rstrip("/")
     cmp_target = norm_target.casefold() if os.name == "nt" else norm_target
     for root in dict.fromkeys((base, base.resolve())):
@@ -127,7 +127,7 @@ def _match_base_python(target: str, base: Path, clone: Path) -> str | None:
 
 
 def _relocate_distlib_launcher(script: Path, base: Path, clone: Path) -> bool:
-    """Relocate MZ + #!shebang + ZIP distlib/pip console executables cleanly."""
+    """Relocate MZ + #!shebang + ZIP distlib/pip console executables."""
     updated = _rewrite_distlib_bytes(script.read_bytes(), base, clone)
     if updated is None:
         return False
@@ -136,7 +136,7 @@ def _relocate_distlib_launcher(script: Path, base: Path, clone: Path) -> bool:
 
 
 def _rewrite_distlib_bytes(data: bytes, base: Path, clone: Path) -> bytes | None:
-    """Rewrite the interpreter path inside a verified distlib launcher payload."""
+    """Rewrite the interpreter path inside a recognized distlib launcher payload."""
     span = _locate_distlib_span(data)
     parsed = _parse_shebang_command(data[span[0] : span[1]]) if span else None
     new_exe = _match_base_python(parsed[0], base, clone) if parsed else None
@@ -161,7 +161,7 @@ def _locate_distlib_span(data: bytes) -> tuple[int, int] | None:
 
 
 def _find_zip_start(data: bytes) -> int | None:
-    """Compute and verify ZIP local header start offset from the trailing EOCD record."""
+    """Compute and check the ZIP local header start offset from the trailing EOCD record."""
     eocd = data.rfind(b"PK\x05\x06")
     if eocd < 0 or eocd + 22 > len(data):
         return None

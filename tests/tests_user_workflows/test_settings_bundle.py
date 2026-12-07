@@ -1,4 +1,4 @@
-"""A shop bundles same-named configuration inputs and validates case tables."""
+"""A shop bundles same-named configuration inputs and checks case tables."""
 
 import json
 from functools import partial

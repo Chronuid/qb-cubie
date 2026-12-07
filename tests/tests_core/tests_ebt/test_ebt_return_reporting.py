@@ -1,7 +1,7 @@
 """Return reporting contracts from GUTACHTEN.md, section 8, priority 1.4.
 
 Check both the independent run result and the reporter's assertion text so a
-false positive in EBT cannot conceal a missing return comparison.
+false positive in EBT should not conceal a missing return comparison.
 """
 
 import pytest
@@ -110,7 +110,7 @@ def test_forbidden_falsy_return_reports_the_matching_value(value):
 
 
 def test_omitted_return_expectation_accepts_non_matching_negative_filter():
-    """An unrestricted positive state passes when the negative return filter does not match."""
+    """An unrestricted positive state should pass when the negative return filter does not match."""
     result = EBT(
         target=lambda: "ok",
         post={
@@ -125,7 +125,7 @@ def test_omitted_return_expectation_accepts_non_matching_negative_filter():
 
 
 def test_omitted_return_expectation_does_not_invent_a_return_comparison():
-    """A forbidden unrestricted state fails without specifying returns."""
+    """A forbidden unrestricted state should fail without specifying returns."""
     case = EBT(
         target=lambda: None,
         post={"quantor": "all", "states": [WorldState(), WorldState(expect=False)]},

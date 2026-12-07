@@ -1,4 +1,4 @@
-"""Priority 3.5: returns describe values, never an implicit exception contract."""
+"""Priority 3.5: returns should describe values, not an implicit exception contract."""
 
 import pytest
 

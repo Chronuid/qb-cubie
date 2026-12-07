@@ -1,4 +1,4 @@
-"""Verifikation der UX-Argument-Normalisierung (args=1, args=(1), args=(1,)) mit expliziten Quantoren."""
+"""Prüfung der UX-Argument-Normalisierung (args=1, args=(1), args=(1,)) mit expliziten Quantoren."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from qb_cubie.core.reporter import JsonReporter
 
 
 def target_double(value: int) -> int:
-    """Verdoppelt eine ganze Zahl deterministisch."""
+    """Verdoppelt eine ganze Zahl."""
     return value * 2
 
 
@@ -48,7 +48,7 @@ def target_write_and_echo(filename: str, content: str = "ok") -> str:
 
 
 def target_raise_for_text(message: str) -> None:
-    """Wirft deterministisch einen ValueError mit dem übergebenen Einzelargument."""
+    """Wirft einen ValueError mit dem übergebenen Einzelargument."""
     raise ValueError(message)
 
 
@@ -94,7 +94,7 @@ def test_single_arg_variants_in_cross_product_matrix(
     execution_mode: bool,
     pre_states: list[WorldState],
 ) -> None:
-    """args=1, args=(1,) und args=[1] verhalten sich in der N:M-Matrix identisch."""
+    """args=1, args=(1,) und args=[1] sollten sich in der N:M-Matrix identisch verhalten."""
     trace = EBT(
         target=target_double,
         pre={"quantor": "all", "states": pre_states},
@@ -111,7 +111,7 @@ def test_single_arg_variants_in_cross_product_matrix(
 
 
 def test_parenthesized_single_arg_without_comma_matches_scalar(execution_mode: bool) -> None:
-    """args=(1) und args=(2) ohne Komma funktionieren identisch zu args=1 / args=2."""
+    """args=(1) und args=(2) ohne Komma sollten sich identisch zu args=1 / args=2 verhalten."""
     trace = EBT(
         target=target_double,
         pre={"quantor": "all", "states": [WorldState(args=(1)), WorldState(args=(2))]},
@@ -128,7 +128,7 @@ def test_parenthesized_single_arg_without_comma_matches_scalar(execution_mode: b
 
 
 def test_lambda_target_without_trailing_comma_and_bare_scalar() -> None:
-    """Die kompakten Doku-Beispiele mit Lambda, args=(1) und args=1 funktionieren direkt."""
+    """Die kompakten Doku-Beispiele mit Lambda, args=(1) und args=1 sollten direkt funktionieren."""
     for pre_states in (
         [WorldState(args=(1)), WorldState(args=(2))],
         [WorldState(args=1), WorldState(args=2)],
@@ -149,7 +149,7 @@ def test_lambda_target_without_trailing_comma_and_bare_scalar() -> None:
 
 
 def test_normalize_example_with_string_args_and_explicit_quantors(execution_mode: bool) -> None:
-    """Strings als args='TEXT' und args=('TEXT') werden nicht zeichenweise entpackt."""
+    """Strings als args='TEXT' und args=('TEXT') sollten nicht zeichenweise entpackt werden."""
     trace = EBT(
         target=target_normalize,
         pre={
@@ -224,7 +224,7 @@ def test_args_normalization_preserves_semantics_across_types(
     raw_args: Any,
     expected_tuple: tuple[Any, ...],
 ) -> None:
-    """Einzelwerte, Falsy-Werte, Sequenz-Container und None werden exakt normalisiert."""
+    """Einzelwerte, Falsy-Werte, Sequenz-Container und None sollten wie erwartet normalisiert werden."""
     trace = EBT(
         target=target_inspect_call,
         pre={"quantor": "all", "states": WorldState(args=raw_args)},
@@ -239,7 +239,7 @@ def test_args_normalization_preserves_semantics_across_types(
 
 
 def test_single_arg_combined_with_kwargs(execution_mode: bool) -> None:
-    """Ein kommafreies Einzelargument lässt sich nahtlos mit kwargs kombinieren."""
+    """Ein kommafreies Einzelargument sollte sich mit kwargs kombinieren lassen."""
     trace = EBT(
         target=target_scale,
         pre={
@@ -260,7 +260,7 @@ def test_single_arg_combined_with_kwargs(execution_mode: bool) -> None:
 
 
 def test_callable_passed_as_single_unwrapped_arg(execution_mode: bool) -> None:
-    """Auch ein Lambda/Callable als direktes args=... bleibt ein einzelnes Positionsargument."""
+    """Auch ein Lambda/Callable als direktes args=... sollte ein einzelnes Positionsargument bleiben."""
     trace = EBT(
         target=target_apply_fn,
         pre={"quantor": "all", "states": WorldState(args=lambda x: x + 5)},
@@ -276,7 +276,7 @@ def test_callable_passed_as_single_unwrapped_arg(execution_mode: bool) -> None:
 
 
 def test_explicit_pre_exists_post_all_succeeds_for_one_complete_hit(execution_mode: bool) -> None:
-    """pre='exists' x post='all' besteht, sobald ein kommafreies Eingangsziel alle Prädikate erfüllt."""
+    """pre='exists' x post='all' sollte bestehen, sobald ein kommafreies Eingangsziel alle Prädikate erfüllt."""
     trace = EBT(
         target=target_double,
         pre={"quantor": "exists", "states": [WorldState(args=-3), WorldState(args=(5))]},
@@ -309,7 +309,7 @@ def test_explicit_pre_exists_post_all_rejects_split_satisfaction(
     expect: bool,
     expected_eval: bool,
 ) -> None:
-    """pre='exists' x post='all' lehnt verteilte Teilerfüllung über zwei Läufe hinweg ab."""
+    """pre='exists' x post='all' sollte verteilte Teilerfüllung über zwei Läufe hinweg ablehnen."""
     trace = EBT(
         target=target_normalize,
         pre={
@@ -358,7 +358,7 @@ def test_explicit_post_all_with_negative_filter_worldstate(
     expect: bool,
     expected_eval: bool,
 ) -> None:
-    """post='all' erzwingt alle positiven Prädikate und blockiert jedes expect=False-Muster."""
+    """post='all' sollte alle positiven Prädikate einfordern und jedes expect=False-Muster abweisen."""
     trace = EBT(
         target=target_double,
         pre={"quantor": "all", "states": WorldState(args=raw_input)},
@@ -381,7 +381,7 @@ def test_explicit_post_all_with_negative_filter_worldstate(
 
 
 def test_explicit_quantors_with_exception_expectation(execution_mode: bool) -> None:
-    """Ausnahmeverträge funktionieren mit args='...' und expliziten Quantoren."""
+    """Ausnahmeverträge sollten mit args='...' und expliziten Quantoren funktionieren."""
     trace = EBT(
         target=target_raise_for_text,
         pre={
@@ -413,7 +413,7 @@ def test_explicit_quantors_with_tempfs_and_single_string_arg(
     tmp_path: Path,
     execution_mode: bool,
 ) -> None:
-    """TempFS-Läufe funktionieren mit args='report.txt' und expliziten Quantoren."""
+    """TempFS-Läufe sollten mit args='report.txt' und expliziten Quantoren funktionieren."""
     expected_file = tmp_path / "expected.txt"
     expected_file.write_text("ok", encoding="utf-8")
     trace = EBT(
@@ -438,7 +438,7 @@ def test_explicit_quantors_with_tempfs_and_single_string_arg(
 
 
 def test_pytest_reporter_on_explicit_quantors_failure() -> None:
-    """PytestReporter meldet einen verständlichen AssertionError bei verletzten expliziten Quantoren."""
+    """PytestReporter sollte einen verständlichen AssertionError bei verletzten expliziten Quantoren melden."""
     case = EBT(
         target=target_double,
         pre={"quantor": "exists", "states": [WorldState(args=1), WorldState(args=(2))]},
@@ -460,7 +460,7 @@ def test_json_reporter_persists_unwrapped_args_and_explicit_quantors(
     tmp_path: Path,
     execution_mode: bool,
 ) -> None:
-    """JsonReporter speichert skalare args und explizite Quantor-Felder sauber als UTF-8 JSON."""
+    """JsonReporter sollte skalare args und explizite Quantor-Felder als UTF-8 JSON speichern."""
     report_path = tmp_path / "args_quantor_report.json"
     trace = EBT(
         target=target_double,
@@ -487,7 +487,7 @@ def test_json_reporter_persists_unwrapped_args_and_explicit_quantors(
 
 
 def test_re_running_with_mutated_explicit_quantor_configs() -> None:
-    """Wiederholtes Ausführen nach Wechsel von explizitem pre/post-Quantor aktualisiert den Lauf."""
+    """Wiederholtes Ausführen nach Wechsel von explizitem pre/post-Quantor sollte den Lauf aktualisieren."""
     case: Any = EBT(
         target=target_double,
         pre={"quantor": "all", "states": [WorldState(args=1), WorldState(args=(2))]},

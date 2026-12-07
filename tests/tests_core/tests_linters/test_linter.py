@@ -15,7 +15,7 @@ def test_linter_aggregation():
 
 
 def test_linter_discovery_and_ignores():
-    """Verifies: The .venv directory was successfully excluded."""
+    """Checks whether the .venv directory is excluded."""
     linter = AstLinter(Pylint())
     EBT(
         arena=PyVenv("tests/.arenas/linter_env", codec=CloudpickleCodec()),
@@ -26,7 +26,7 @@ def test_linter_discovery_and_ignores():
 
 
 def test_linter_custom_excludes():
-    """Verifies: The linter checks only the defined folders, taking 'excludes' configurations into account."""
+    """Checks whether the linter inspects only the defined folders, taking 'excludes' configurations into account."""
     linter = AstLinter(Pylint(excludes=["custom_dir"]))
     EBT(
         arena=PyVenv("tests/.arenas/linter_env", codec=CloudpickleCodec()),
@@ -43,7 +43,7 @@ def test_linter_custom_excludes():
 
 
 def test_linter_checks_in_memory():
-    """Verifies: The AstLinter can accept code directly."""
+    """Checks whether the AstLinter can accept code directly."""
     linter = AstLinter(Pylint())
     bad_code_string = "import sys\ndef foo():\n    pass\n"
     EBT(

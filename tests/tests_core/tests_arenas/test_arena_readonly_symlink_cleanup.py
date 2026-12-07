@@ -1,4 +1,4 @@
-"""**Tries to** specify M6 symlink- and junction-safe read-only cleanup contracts for arenas."""
+"""Check M6 symlink- and junction-aware read-only cleanup expectations for arenas."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ _RemoveHandler = Callable[[Any, str, BaseException], None]
 
 
 def _is_posix_non_root() -> bool:
-    """Return True on non-root POSIX systems where 0o555/0o000 directory permissions are enforced."""
+    """Return True on non-root POSIX systems where 0o555/0o000 directory permissions apply."""
     return os.name == "posix" and getattr(os, "geteuid", lambda: 1)() != 0
 
 
@@ -66,7 +66,7 @@ def _make_arena(arena_kind: str, base_path: Path) -> TempFS | PyVenv:
     return PyVenv(env_path=base_path, codec=PickleCodec())
 
 
-# ========== M-H6: HOST PERMISSIONS BEHIND SYMLINKS MUST STAY INTACT ===================================================
+# ========== M-H6: HOST PERMISSIONS BEHIND SYMLINKS SHOULD STAY INTACT =================================================
 
 
 @pytest.mark.parametrize("arena_kind", ["tempfs", "pyvenv"])
@@ -78,7 +78,7 @@ def test_arena_teardown_preserves_host_permissions_behind_symlinks(
     arena_kind: str,
     target_kind: str,
 ) -> None:
-    """M-H6: Arena teardown removes symlinks in 0o555 dirs without calling chmod on read-only host targets."""
+    """M-H6: Arena teardown should remove symlinks in 0o555 dirs without calling chmod on read-only host targets."""
     _require_posix_non_root()
     scratch = tmp_path / "scratch"
     scratch.mkdir()
@@ -103,7 +103,7 @@ def test_arena_teardown_preserves_host_permissions_behind_symlinks(
 
     locked_dir = workspace / "locked_dir"
     locked_dir.mkdir()
-    # Keep the symlink as the sole entry so os.unlink deterministically triggers PermissionError.
+    # Keep the symlink as the sole entry so os.unlink is expected to trigger PermissionError.
     (locked_dir / "link_to_host").symlink_to(host_target, target_is_directory=(target_kind == "dir"))
     os.chmod(locked_dir, 0o555)
 
@@ -126,7 +126,7 @@ def test_arena_teardown_preserves_host_permissions_behind_symlinks(
             shutil.rmtree(workspace, ignore_errors=True)
 
 
-# ========== M-H7: DANGLING SYMLINKS & 0o000 DIRECTORIES MUST CLEAN UP =================================================
+# ========== M-H7: DANGLING SYMLINKS & 0o000 DIRECTORIES SHOULD CLEAN UP ===============================================
 
 
 @pytest.mark.parametrize("arena_kind", ["tempfs", "pyvenv"])
@@ -138,7 +138,7 @@ def test_arena_teardown_cleans_dangling_symlink_and_unreadable_dir(
     arena_kind: str,
     case_kind: str,
 ) -> None:
-    """M-H7: Arena teardown cleanly deletes dangling symlinks in 0o555 dirs and symlinks inside 0o000 dirs."""
+    """M-H7: Arena teardown should delete dangling symlinks in 0o555 dirs and symlinks inside 0o000 dirs."""
     _require_posix_non_root()
     scratch = tmp_path / "scratch"
     scratch.mkdir()
@@ -194,7 +194,7 @@ def test_remove_readonly_skips_chmod_on_links_and_junctions_directly(
     handler: _RemoveHandler,
     entry_kind: str,
 ) -> None:
-    """M-H8: _remove_readonly never invokes os.chmod on symlinks, Windows junctions, or symlink parents."""
+    """M-H8: _remove_readonly should not invoke os.chmod on symlinks, Windows junctions, or symlink parents."""
     parent = str(tmp_path / "locked_parent")
     entry = str(tmp_path / "locked_parent" / "child_entry")
 
@@ -256,7 +256,7 @@ def test_arena_teardown_still_removes_regular_readonly_files(
     offline_pyvenv_base: Path,
     arena_kind: str,
 ) -> None:
-    """Calibration: Regular 0o444 files inside 0o555 workspace directories continue to be removed cleanly."""
+    """Calibration: Regular 0o444 files inside 0o555 workspace directories should continue to be removed."""
     _require_posix_non_root()
     scratch = tmp_path / "scratch"
     scratch.mkdir()
@@ -296,7 +296,7 @@ def test_remove_readonly_propagates_non_permission_errors(
     handler: _RemoveHandler,
     error: BaseException,
 ) -> None:
-    """Calibration: Non-PermissionError exceptions are re-raised unchanged without touching chmod."""
+    """Calibration: Non-PermissionError exceptions should be re-raised unchanged without touching chmod."""
     chmod_calls: list[tuple[str, int]] = []
     monkeypatch.setattr(os, "chmod", lambda p, m: chmod_calls.append((os.fspath(p), m)))
 

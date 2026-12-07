@@ -87,7 +87,7 @@ def simulated_ruff_process(
 
 
 def test_ruff_public_exports_and_all_identity() -> None:
-    """Ruff is identically exported from qb_cubie, qb_cubie.core, and qb_cubie.core.linters."""
+    """Ruff should be identically exported from qb_cubie, qb_cubie.core, and qb_cubie.core.linters."""
     direct_cls = _resolve_ruff_class()
     top_pkg: Any = qb_cubie
     core_pkg: Any = qb_cubie.core
@@ -108,7 +108,7 @@ def test_ruff_public_exports_and_all_identity() -> None:
 def test_ruff_missing_binary_is_lazy_and_omits_linters_extra_hint(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Missing ruff allows instantiation and fails at check() with accurate QB_CUBIE_RUFF_PATH hint."""
+    """Missing ruff should allow instantiation and fail at check() with a QB_CUBIE_RUFF_PATH hint."""
     monkeypatch.delenv("QB_CUBIE_RUFF_PATH", raising=False)
     monkeypatch.setattr("qb_cubie.core.linter.shutil.which", lambda _: None)
     monkeypatch.setattr("qb_cubie.core.linter.importlib.util.find_spec", lambda _: None)
@@ -127,7 +127,7 @@ def test_ruff_env_var_executable_override(
     monkeypatch: pytest.MonkeyPatch,
     simulated_ruff_process: Callable[..., list[tuple[list[str], str | None]]],
 ) -> None:
-    """QB_CUBIE_RUFF_PATH overrides executable discovery cleanly."""
+    """QB_CUBIE_RUFF_PATH should override executable discovery."""
     monkeypatch.setenv("QB_CUBIE_RUFF_PATH", "custom-env-ruff")
     calls = simulated_ruff_process(0, "[]")
 
@@ -149,7 +149,7 @@ def test_ruff_env_var_executable_override(
 
 
 def test_ruff_in_memory_detects_f401_and_f821_with_exact_fields() -> None:
-    """AstLinter(Ruff(...)) maps F401 and F821 from stdin into exact LinterDiagnostic fields."""
+    """AstLinter(Ruff(...)) should map F401 and F821 from stdin into expected LinterDiagnostic fields."""
     linter = AstLinter(_build_ruff(isolated=True, select=["F401", "F821"]))
 
     def matches_f401_and_f821(diagnostics: list[LinterDiagnostic]) -> bool:
@@ -191,7 +191,7 @@ def test_ruff_in_memory_detects_f401_and_f821_with_exact_fields() -> None:
 
 
 def test_ruff_file_target_clean_violation_and_syntax_error(tmp_path: Path) -> None:
-    """Real Ruff handles clean files, violating files, and syntax errors deterministically."""
+    """Real Ruff should handle clean files, violating files, and syntax errors consistently."""
     clean_file = tmp_path / "clean.py"
     clean_file.write_text(CLEAN_SOURCE, encoding="utf-8")
     bad_file = tmp_path / "bad.py"
@@ -250,7 +250,7 @@ def test_ruff_file_target_clean_violation_and_syntax_error(tmp_path: Path) -> No
 def test_ruff_fallback_fields_for_legacy_json_shape(
     simulated_ruff_process: Callable[..., list[tuple[list[str], str | None]]],
 ) -> None:
-    """When code or severity is omitted/null, Ruff falls back to name and 'error'."""
+    """When code or severity is omitted/null, Ruff should fall back to name and 'error'."""
     legacy_payload = [
         {
             "filename": "sample.py",
@@ -293,7 +293,7 @@ def test_ruff_cli_flags_and_sorted_extend_exclude(
     simulated_ruff_process: Callable[..., list[tuple[list[str], str | None]]],
     tmp_path: Path,
 ) -> None:
-    """Ruff builds canonical CLI flags and emits sorted --extend-exclude only for Path targets."""
+    """Ruff should build canonical CLI flags and emit sorted --extend-exclude only for Path targets."""
     calls = simulated_ruff_process(0, "[]")
     linter = _build_ruff(
         executable=("ruff-test-double",),
@@ -351,7 +351,7 @@ def test_ruff_cli_flags_and_sorted_extend_exclude(
 
 
 def test_ruff_real_select_ignore_isolated_and_directory_excludes(tmp_path: Path) -> None:
-    """Real Ruff honors ignore filtering, isolated vs pyproject.toml, and directory excludes."""
+    """Real Ruff should honor ignore filtering, isolated vs pyproject.toml, and directory excludes."""
     ignore_linter = _build_ruff(isolated=True, select=["F401", "F821"], ignore=["F401"])
 
     def only_f821(diagnostics: list[LinterDiagnostic]) -> bool:
@@ -461,7 +461,7 @@ def test_ruff_invalid_process_status_cannot_publish_an_analysis(
     stdout: str,
     stderr: str,
 ) -> None:
-    """Exit codes outside (0, 1) always propagate as RuntimeError with diagnostics suppressed."""
+    """Exit codes outside (0, 1) should propagate as RuntimeError with diagnostics suppressed."""
     calls = simulated_ruff_process(returncode, stdout, stderr)
     reports: list[Any] = []
 
@@ -495,7 +495,7 @@ def test_ruff_invalid_process_status_cannot_publish_an_analysis(
 def test_ruff_negative_ebt_expectation_does_not_accept_tool_crash(
     simulated_ruff_process: Callable[..., list[tuple[list[str], str | None]]],
 ) -> None:
-    """Even under EBT(expect=False), a Ruff process crash raises RuntimeError."""
+    """Even under EBT(expect=False), a Ruff process crash should raise RuntimeError."""
     simulated_ruff_process(-9, "", "killed")
     with pytest.raises(RuntimeError, match=r"Ruff.*Invalid process status"):
         EBT(
@@ -508,7 +508,7 @@ def test_ruff_negative_ebt_expectation_does_not_accept_tool_crash(
 
 
 def test_ruff_real_child_exit_and_invalid_flag() -> None:
-    """Real subprocess exit code 2 (stand-in and invalid Ruff flag) fails closed."""
+    """Real subprocess exit code 2 (stand-in and invalid Ruff flag) should fail closed."""
     stand_in = EBT(
         target=_build_ruff(executable=[sys.executable, "-c", "raise SystemExit(2)"]).check,
         pre=WorldState(args=(CLEAN_SOURCE,)),
@@ -594,7 +594,7 @@ def test_ruff_malformed_json_or_missing_evidence_is_tool_error(
     stdout: str,
     expected_reason: str,
 ) -> None:
-    """Malformed, incomplete, or contradictory JSON output always raises RuntimeError."""
+    """Malformed, incomplete, or contradictory JSON output should raise RuntimeError."""
     simulated_ruff_process(returncode, stdout)
     case = EBT(
         target=_build_ruff(executable="ruff-test-double").check,
@@ -663,7 +663,7 @@ def test_ruff_init_state_guards_reject_invalid_options(
     kwargs: dict[str, Any],
     expected_exc: type[Exception],
 ) -> None:
-    """Ruff.__init__ enforces strict STATE-GUARDs on all configuration parameters."""
+    """Check whether Ruff.__init__ applies strict STATE-GUARDs on all configuration parameters."""
     result = EBT(
         target=_build_ruff,
         pre=WorldState(kwargs=kwargs),
@@ -680,7 +680,7 @@ def test_ruff_init_state_guards_reject_invalid_options(
     ids=["bare-str", "bytes", "none", "dict", "non-str-item"],
 )
 def test_ruff_register_excludes_state_guard(bad_excludes: Any) -> None:
-    """Ruff.register_excludes rejects bare strings, bytes, None, mappings, and non-str items."""
+    """Ruff.register_excludes should reject bare strings, bytes, None, mappings, and non-str items."""
     linter = _build_ruff(executable="ruff-test-double")
     result = EBT(
         target=linter.register_excludes,

@@ -1,4 +1,4 @@
-"""**Tries to** verify CUBIE_DOC_FRAME_1..3 presets, slot protection, epistemic notice anchor, and idempotence in DocFrame.update()."""
+"""Check CUBIE_DOC_FRAME_1..3 presets, slot protection, epistemic notice anchor, and idempotence in DocFrame.update()."""
 
 import importlib
 from pathlib import Path
@@ -173,7 +173,7 @@ def _inspect_frame_3(path: Path) -> dict[str, Any]:
 
 
 def _run_bug_007_epistemic_preservation_scenario(case_kind: str) -> dict[str, Any]:
-    """Executes DocFrame.update() on 4-segment, legacy 3-segment, and 2-segment headers to verify BUG-007 fix."""
+    """Executes DocFrame.update() on 4-segment, legacy 3-segment, and 2-segment headers to check BUG-007 fix."""
     root = Path.cwd()
     _seed_presets_workspace(root)
     target_map = {
@@ -200,7 +200,7 @@ def _run_bug_007_epistemic_preservation_scenario(case_kind: str) -> dict[str, An
 
 
 def _inspect_central_presets_module() -> dict[str, Any]:
-    """Verifies that a dedicated presets module exists and serves as Single Source of Truth for head/foot and epistemic notice."""
+    """Checks whether a dedicated presets module exists and serves as Single Source of Truth for head/foot and epistemic notice."""
     presets_mod = importlib.import_module("qb_cubie.core.services.doc_frame.presets")
     services_mod = importlib.import_module("qb_cubie.core.services")
     notice_text = getattr(presets_mod, "EPISTEMIC_NOTICE_TEXT", "")
@@ -243,7 +243,7 @@ def _run_idempotence_scenario() -> dict[str, Any]:
 # 3. ÄQUIVALENZKLASSE: DIE DREI RAHMEN-PRESETS, SLOT-SCHUTZ, ERKENNTNISTHEORETISCHER ANKER & IDEMPOTENZ
 # ======================================================================================================================
 def test_ebt_cubie_doc_frame_1_updates_nav_and_preserves_slots() -> None:
-    """Verifies that CUBIE_DOC_FRAME_1 updates nav/footer, injects the epistemic notice, and protects title, intro, disclaimer, and body."""
+    """Checks whether CUBIE_DOC_FRAME_1 updates nav/footer, injects the epistemic notice, and protects title, intro, disclaimer, and body."""
     expected = {
         "preserves_title": True,
         "preserves_intro": True,
@@ -266,7 +266,7 @@ def test_ebt_cubie_doc_frame_1_updates_nav_and_preserves_slots() -> None:
 
 
 def test_ebt_cubie_doc_frame_2_syncs_provenance_and_preserves_extra_slots() -> None:
-    """Verifies that CUBIE_DOC_FRAME_2 syncs env/model/effort attributes while keeping custom bullets and prompt."""
+    """Checks whether CUBIE_DOC_FRAME_2 syncs env/model/effort attributes while keeping custom bullets and prompt."""
     keys = (
         "preserves_title", "syncs_env", "syncs_model", "syncs_effort",
         "preserves_custom_date", "preserves_custom_basis", "preserves_prompt", "preserves_body",
@@ -281,7 +281,7 @@ def test_ebt_cubie_doc_frame_2_syncs_provenance_and_preserves_extra_slots() -> N
 
 
 def test_ebt_cubie_doc_frame_3_updates_router_and_protects_manual_content() -> None:
-    """Verifies that CUBIE_DOC_FRAME_3 rebuilds zone='router' tables, injects the epistemic notice, and avoids double dividers."""
+    """Checks whether CUBIE_DOC_FRAME_3 rebuilds zone='router' tables, injects the epistemic notice, and avoids double dividers."""
     keys = (
         "rebuilds_router_table",
         "removes_stale_row",
@@ -300,7 +300,7 @@ def test_ebt_cubie_doc_frame_3_updates_router_and_protects_manual_content() -> N
 
 
 def test_ebt_bug_007_epistemic_notice_preserved_injected_and_deduplicated() -> None:
-    """Verifies BUG-007: DocFrame.update() never overwrites the epistemic notice in 4-segment headers and never duplicates it in 3-segment headers."""
+    """Checks BUG-007: DocFrame.update() should not overwrite the epistemic notice in 4-segment headers or duplicate it in 3-segment headers."""
     expected = {
         "has_canonical_epistemic_notice": True,
         "epistemic_count_exactly_one": True,
@@ -321,7 +321,7 @@ def test_ebt_bug_007_epistemic_notice_preserved_injected_and_deduplicated() -> N
 
 
 def test_ebt_central_presets_module_serves_as_single_source_of_truth() -> None:
-    """Verifies that presets.py centralizes head/foot templates and the epistemic notice anchor."""
+    """Checks whether presets.py centralizes head/foot templates and the epistemic notice anchor."""
     keys = (
         "has_canonical_notice_text",
         "has_notice_block",
@@ -338,7 +338,7 @@ def test_ebt_central_presets_module_serves_as_single_source_of_truth() -> None:
 
 
 def test_ebt_docframe_update_idempotence() -> None:
-    """Verifies that running DocFrame.update() a second time produces zero file modifications."""
+    """Checks whether running DocFrame.update() a second time produces zero file modifications."""
     expected = {"first_updated_non_empty": True, "second_updated_files": [], "snapshots_identical": True}
     EBT(
         target=_run_idempotence_scenario,

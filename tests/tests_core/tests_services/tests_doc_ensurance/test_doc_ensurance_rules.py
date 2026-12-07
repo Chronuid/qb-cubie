@@ -1,4 +1,4 @@
-"""**Tries to** verify pluggable rules, linter adapters, and severity contracts in DocEnsurance."""
+"""Check pluggable rules, linter adapters, and severity contracts in DocEnsurance."""
 
 import re
 import warnings
@@ -106,11 +106,11 @@ def _run_rules_scenario(
 # ======================================================================================================================
 def test_ebt_custom_explanation_code_and_output_rules() -> None:
     """
-    Gesetz:
+    Erwartung:
     1. Benutzerdefinierte Regeln für Erklärung (ExplanationRule), Code (CodeRule) und
-       Ausgabe (OutputRule) lassen sich via `rules=[...]` oder `.register_rule(...)` einhängen.
-    2. Haben alle ausgelösten Regeln `severity='warning'`, bleibt `passed` auf `True`.
-    3. Sobald mindestens eine ausgelöste Regel `severity='error'` besitzt, wird `passed` `False`.
+       Ausgabe (OutputRule) sollten sich via `rules=[...]` oder `.register_rule(...)` einhängen lassen.
+    2. Haben alle ausgelösten Regeln `severity='warning'`, sollte `passed` auf `True` bleiben.
+    3. Sobald mindestens eine ausgelöste Regel `severity='error'` besitzt, sollte `passed` `False` werden.
     """
     no_todo_warn = ExplanationRule(
         rule_id="DOC-EXP-TODO",
@@ -197,12 +197,12 @@ def test_ebt_custom_explanation_code_and_output_rules() -> None:
 # ======================================================================================================================
 def test_ebt_missing_output_rule_severity_and_override() -> None:
     """
-    Gesetz:
-    1. Mit `MissingOutputRule(severity='warning')` erzeugt ein leerer <details>-Block
-       lediglich eine Warnung (`DOC-OUT-MISSING`), ohne dass `DOC-OUT` als harter Fehler feuert.
+    Erwartung:
+    1. Mit `MissingOutputRule(severity='warning')` sollte ein leerer <details>-Block
+       lediglich eine Warnung (`DOC-OUT-MISSING`) erzeugen, ohne dass `DOC-OUT` als harter Fehler feuert.
     2. Wird `MissingOutputRule(severity='error')` übergeben oder per `.register_rule()`
-       nachregistriert, überschreibt sie die gleichnamige Regel (`rule_id='DOC-OUT-MISSING'`)
-       und erzwingt einen harten Fehlschlag (`passed=False`).
+       nachregistriert, sollte sie die gleichnamige Regel (`rule_id='DOC-OUT-MISSING'`) überschreiben
+       und einen harten Fehlschlag (`passed=False`) auslösen.
     """
     # 2a. Default der MissingOutputRule ist 'warning' -> passed=True trotz Ausgabe 'computed_42'
     EBT(
@@ -252,11 +252,11 @@ def test_ebt_missing_output_rule_severity_and_override() -> None:
 # ======================================================================================================================
 def test_ebt_block_level_rules_and_structural_severities() -> None:
     """
-    Gesetz:
+    Erwartung:
     1. Werden `Explanation(severity='warning')` und `CollapsibleResult(severity='warning')`
-       im Pattern deklariert, erzeugen fehlende/ungültige Nachbarblöcke `DOC-PRE`/`DOC-POST`
-       mit `severity='warning'`, und das Anker-Snippet wird trotzdem ausgeführt.
-    2. Direkt an Pattern-Blöcken befestigte `rules=(...)` werden automatisch übernommen.
+       im Pattern deklariert, sollten fehlende/ungültige Nachbarblöcke `DOC-PRE`/`DOC-POST`
+       mit `severity='warning'` erzeugen, und das Anker-Snippet sollte trotzdem ausgeführt werden.
+    2. Direkt an Pattern-Blöcken befestigte `rules=(...)` sollten automatisch übernommen werden.
     """
     soft_pattern = ExamplePattern(
         name="soft-structure-pattern",
@@ -300,12 +300,12 @@ def test_ebt_block_level_rules_and_structural_severities() -> None:
 # ======================================================================================================================
 def test_ebt_cst_linter_integration_and_line_mapping() -> None:
     """
-    Gesetz:
-    1. Ein `Linter` (z. B. `CstLinter`) kann direkt in `rules=[...]` oder via `DocLinterRule`
-       registriert werden.
-    2. Die Zeilennummer eines Linter-Treffers im Snippet wird exakt auf die Startzeile des
-       Code-Blocks im Markdown-Dokument aufaddiert (Fence in Zeile 3, `eval` in Snippet-Zeile 2 -> Zeile 5).
-    3. `DocLinterRule(linter=..., severity='warning')` stuft Linter-Fehler auf Warnungen herab.
+    Erwartung:
+    1. Ein `Linter` (z. B. `CstLinter`) sollte direkt in `rules=[...]` oder via `DocLinterRule`
+       registriert werden können.
+    2. Die Zeilennummer eines Linter-Treffers im Snippet sollte exakt auf die Startzeile des
+       Code-Blocks im Markdown-Dokument aufaddiert werden (Fence in Zeile 3, `eval` in Snippet-Zeile 2 -> Zeile 5).
+    3. `DocLinterRule(linter=..., severity='warning')` sollte Linter-Fehler auf Warnungen herabstufen.
     """
     cst_linter = CstLinter(rules=[_ForbidEvalCstRule()])
 
@@ -353,9 +353,9 @@ def test_ebt_cst_linter_integration_and_line_mapping() -> None:
 # ======================================================================================================================
 def test_ebt_untagged_snippet_executes_warnings_but_skips_errors() -> None:
     """
-    Gesetz: Im `TaggedScope` werden ungetaggte Snippets mit strukturellen Warnungen (`severity='warning'`)
-    weiterhin ausgeführt, während strukturelle Fehler (`severity='error'`) vor dem Arena-Lauf
-    übersprungen werden.
+    Erwartung: Im `TaggedScope` sollten ungetaggte Snippets mit strukturellen Warnungen (`severity='warning'`)
+    weiterhin ausgeführt werden, während strukturelle Fehler (`severity='error'`) vor dem Arena-Lauf
+    übersprungen werden sollten.
     """
     warn_pre_pattern = ExamplePattern(
         pre=(Explanation(min_chars=20, severity="warning"),),
@@ -430,11 +430,11 @@ def _run_with_pytest_reporter(doc: str, rules: Sequence[Any]) -> dict[str, Any]:
 
 def test_ebt_pytest_reporter_emits_user_warnings_and_asserts_only_on_errors() -> None:
     """
-    Gesetz:
-    1. Enthält ein `DocReport` ausschließlich Diagnosen mit `severity='warning'`, gibt
-       `PytestReporter` für jede Warnung eine `UserWarning` aus und wirft KEINEN `AssertionError`.
-    2. Enthält der Report zusätzlich mindestens eine `'error'`-Diagnose, wird sowohl die
-       `UserWarning` emittiert als auch `AssertionError` ausgelöst.
+    Erwartung:
+    1. Enthält ein `DocReport` ausschließlich Diagnosen mit `severity='warning'`, sollte
+       `PytestReporter` für jede Warnung eine `UserWarning` ausgeben und KEINEN `AssertionError` werfen.
+    2. Enthält der Report zusätzlich mindestens eine `'error'`-Diagnose, sollten sowohl die
+       `UserWarning` emittiert als auch `AssertionError` ausgelöst werden.
     """
     warn_rule = MissingOutputRule(severity="warning")
     err_rule = CodeRule(
@@ -492,11 +492,11 @@ def _construct_with_severity(kind: str, severity: Any) -> Any:
 
 def test_ebt_severity_and_rule_type_state_guards() -> None:
     """
-    Gesetz:
-    1. Jede Severity außerhalb von `('error', 'warning')` wird sofort beim Instanziieren
-       durch einen `ValueError('STATE-GUARD: severity ...')` abgewiesen.
+    Erwartung:
+    1. Jede Severity außerhalb von `('error', 'warning')` sollte sofort beim Instanziieren
+       durch einen `ValueError('STATE-GUARD: severity ...')` abgewiesen werden.
     2. Ungültige Regel-Objekte in `DocEnsurance(rules=[...])` oder `.register_rule(...)`
-       lösen sofort einen `TypeError('STATE-GUARD: Rule ...')` aus.
+       sollten sofort einen `TypeError('STATE-GUARD: Rule ...')` auslösen.
     """
     kinds = (
         "diagnostic", "explanation_block", "code_block", "result_block",

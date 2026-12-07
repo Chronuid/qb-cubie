@@ -74,7 +74,7 @@ def attack_vector_msgspec_rce(indicator_path: str, *args, **kwargs):
 
 def assert_security_matrix(codec, attack_target, expect_compromise: bool, tmp_path: Path):
     """
-    The generic test setup. It builds the arena using the codec, fires the target, and validates the result.
+    The generic test setup. It builds the arena using the codec, fires the target, and checks the result.
     """
     arena_path = "tests/.arenas/empty_venv"
     indicator_file = tmp_path / "host_compromised.txt"
@@ -101,7 +101,7 @@ def assert_security_matrix(codec, attack_target, expect_compromise: bool, tmp_pa
 # ==================================================================================================
 
 def test_pickle_codec_is_vulnerable_to_pickle_attack(tmp_path: Path):
-    """Demonstrates that the pickle codec is vulnerable."""
+    """Test whether the pickle codec would be vulnerable."""
     assert_security_matrix(
         codec=PickleCodec(),
         attack_target=attack_vector_pickle_rce,
@@ -110,7 +110,7 @@ def test_pickle_codec_is_vulnerable_to_pickle_attack(tmp_path: Path):
     )
 
 def test_msgspec_codec_is_not_vulnerable_to_pickle_attack(tmp_path: Path):
-    """Verfication that the MSGspecCodec is not vulnerable."""
+    """Check whether MSGspecCodec resists the pickle attack."""
     assert_security_matrix(
         codec=MSGspecCodec(),
         attack_target=attack_vector_msgspec_rce,

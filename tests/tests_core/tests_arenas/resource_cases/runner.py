@@ -12,7 +12,7 @@ from qb_cubie import EBT, CloudpickleCodec, PyVenv, TempFS, WorldState
 
 
 def record_process(directory, name):
-    # Include kernel start time so emergency cleanup cannot kill a reused PID.
+    # Include kernel start time so emergency cleanup should not kill a reused PID.
     pid = os.getpid()
     stat = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
     pending = directory / f"{name}.pending"

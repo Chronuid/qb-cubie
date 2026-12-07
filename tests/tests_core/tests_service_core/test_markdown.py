@@ -1,4 +1,4 @@
-"""**Tries to** specify Cycle 2 Markdown lexer primitives in core.service_core.markdown and service integrations."""
+"""Check Cycle 2 Markdown lexer primitives in core.service_core.markdown and service integrations."""
 
 from __future__ import annotations
 
@@ -118,7 +118,7 @@ def _run_doc_ensurance_on_hr_preceded_snippet() -> dict[str, Any]:
 
 
 def test_ebt_fence_tracker_handles_backticks_and_tildes() -> None:
-    """Basic backtick and tilde fences toggle state cleanly and ignore non-fenced text."""
+    """Basic backtick and tilde fences should toggle state and ignore non-fenced text."""
     lines = [
         "Intro text",
         "```python",
@@ -150,7 +150,7 @@ def test_ebt_fence_tracker_handles_backticks_and_tildes() -> None:
 
 
 def test_ebt_fence_tracker_keeps_four_backtick_fence_open_on_three_backticks() -> None:
-    """Mutant M5: a 4-backtick fence stays open on inner 3-backtick lines and closes on >= 4 backticks."""
+    """Mutant M5: a 4-backtick fence should stay open on inner 3-backtick lines and close on >= 4 backticks."""
     lines = [
         "````markdown",
         "```python",
@@ -176,7 +176,7 @@ def test_ebt_fence_tracker_keeps_four_backtick_fence_open_on_three_backticks() -
 
 
 def test_ebt_fence_tracker_rejects_mismatched_chars_and_trailing_info_as_closers() -> None:
-    """Tildes and backtick lines with trailing info text never close an active backtick fence."""
+    """Tildes and backtick lines with trailing info text should not close an active backtick fence."""
     lines = [
         "  ```python",
         "~~~",
@@ -200,7 +200,7 @@ def test_ebt_fence_tracker_rejects_mismatched_chars_and_trailing_info_as_closers
 
 
 def test_ebt_fence_helper_functions_contract() -> None:
-    """extract_fence_prefix and is_closing_fence enforce CommonMark length and character matching."""
+    """Check whether extract_fence_prefix and is_closing_fence follow CommonMark length and character matching."""
 
     def _probe() -> dict[str, Any]:
         md = _markdown_module()
@@ -241,7 +241,7 @@ def test_ebt_fence_helper_functions_contract() -> None:
 
 
 def test_ebt_parse_kv_attrs_quoted_mode_parses_valid_attributes() -> None:
-    """Quoted mode parses double/single-quoted values, whitespace around '=', and empty values."""
+    """Quoted mode should parse double/single-quoted values, whitespace around '=', and empty values."""
     raw = ' id="CUBIE_DOC_FRAME_1" zone = \'head\' banner="cubie-logo.png" label="Service Core" empty="" '
     expected = {
         "id": "CUBIE_DOC_FRAME_1",
@@ -259,7 +259,7 @@ def test_ebt_parse_kv_attrs_quoted_mode_parses_valid_attributes() -> None:
 
 
 def test_ebt_parse_kv_attrs_quoted_mode_empty_input_returns_empty_dict() -> None:
-    """Empty or whitespace-only attribute strings return an empty dict in quoted mode."""
+    """Empty or whitespace-only attribute strings should return an empty dict in quoted mode."""
     EBT(
         target=_call_parse_kv_attrs,
         pre=[WorldState(args=("", "quoted")), WorldState(args=("   \t  ", "quoted"))],
@@ -269,7 +269,7 @@ def test_ebt_parse_kv_attrs_quoted_mode_empty_input_returns_empty_dict() -> None
 
 
 def test_ebt_parse_kv_attrs_quoted_rejects_unquoted_and_malformed_tokens() -> None:
-    """Mutant M6 / E3: quoted mode raises ValueError STATE-GUARD on unquoted values or stray tokens."""
+    """Mutant M6 / E3: quoted mode should raise ValueError STATE-GUARD on unquoted values or stray tokens."""
     EBT(
         target=_call_parse_kv_attrs,
         pre=[
@@ -285,7 +285,7 @@ def test_ebt_parse_kv_attrs_quoted_rejects_unquoted_and_malformed_tokens() -> No
 
 
 def test_ebt_parse_kv_attrs_quoted_respects_optional_allowed_keys() -> None:
-    """When allowed_keys is supplied in quoted mode, unknown keys raise ValueError STATE-GUARD."""
+    """When allowed_keys is supplied in quoted mode, unknown keys should raise ValueError STATE-GUARD."""
     EBT(
         target=_call_parse_kv_attrs,
         pre=WorldState(args=('id="A" zone="head"', "quoted", ("id", "zone"))),
@@ -301,7 +301,7 @@ def test_ebt_parse_kv_attrs_quoted_respects_optional_allowed_keys() -> None:
 
 
 def test_ebt_parse_kv_attrs_unquoted_whitelist_extracts_fence_tags() -> None:
-    """Unquoted whitelist mode extracts whitelisted key=val fence tags and ignores unrelated tokens."""
+    """Unquoted whitelist mode should extract whitelisted key=val fence tags and ignore unrelated tokens."""
     EBT(
         target=_call_parse_kv_attrs,
         pre=WorldState(args=("python session=demo_1, raises=ValueError extra=ignored flag", "unquoted_whitelist", ("session", "raises"))),
@@ -311,7 +311,7 @@ def test_ebt_parse_kv_attrs_unquoted_whitelist_extracts_fence_tags() -> None:
 
 
 def test_ebt_parse_kv_attrs_state_guards_on_invalid_arguments() -> None:
-    """Invalid raw type, unknown mode, or missing/invalid allowed_keys trigger STATE-GUARD errors."""
+    """Invalid raw type, unknown mode, or missing/invalid allowed_keys should trigger STATE-GUARD errors."""
     EBT(
         target=_call_parse_kv_attrs,
         pre=[
@@ -340,7 +340,7 @@ def test_ebt_parse_kv_attrs_state_guards_on_invalid_arguments() -> None:
 
 
 def test_ebt_directive_span_scanner_extracts_generic_directives_and_ignores_fences_and_siblings() -> None:
-    """DirectiveSpanScanner extracts only the requested directive while ignoring code fences and sibling directives."""
+    """DirectiveSpanScanner should extract only the requested directive while ignoring code fences and sibling directives."""
     doc = (
         "# Title\n"
         '<!-- qb:other id="IGNORE" -->\n'
@@ -377,7 +377,7 @@ def test_ebt_directive_span_scanner_extracts_generic_directives_and_ignores_fenc
 
 
 def test_ebt_directive_span_scanner_reports_eof_nested_and_incomplete_open_tags() -> None:
-    """Unclosed EOF tags, nested re-opens, and incomplete multi-line open tags are all reported in unclosed."""
+    """Unclosed EOF tags, nested re-opens, and incomplete multi-line open tags should all be reported in unclosed."""
     doc_eof = '<!-- qb:toc id="A" -->\ncontent without close\n'
     doc_nested = '<!-- qb:toc id="A" -->\n<!-- qb:toc id="B" -->\nok\n<!-- /qb:toc -->\n'
     doc_multiline_open = '<!-- qb:toc id="A"\n depth="2" -->\ncontent\n<!-- /qb:toc -->\n'
@@ -416,7 +416,7 @@ def test_ebt_directive_span_scanner_reports_eof_nested_and_incomplete_open_tags(
 
 
 def test_ebt_directive_span_scanner_rejects_unquoted_attrs_and_invalid_directive_names() -> None:
-    """Unquoted attributes inside a directive and invalid directive identifiers raise STATE-GUARD errors."""
+    """Unquoted attributes inside a directive and invalid directive identifiers should raise STATE-GUARD errors."""
     EBT(
         target=_call_directive_scanner,
         pre=[
@@ -442,7 +442,7 @@ def test_ebt_directive_span_scanner_rejects_unquoted_attrs_and_invalid_directive
 
 
 def test_ebt_apply_span_replacements_handles_unsorted_and_adjacent_spans() -> None:
-    """Replacements are applied deterministically regardless of order and preserve untouched text."""
+    """Replacements should be applied consistently regardless of order and preserve untouched text."""
     content = "0123456789"
     EBT(
         target=_call_apply_replacements,
@@ -459,7 +459,7 @@ def test_ebt_apply_span_replacements_handles_unsorted_and_adjacent_spans() -> No
 
 
 def test_ebt_apply_span_replacements_rejects_overlapping_and_invalid_ranges() -> None:
-    """H4(c): overlapping spans, out-of-bounds indices, and bool/non-int indices raise STATE-GUARD."""
+    """H4(c): overlapping spans, out-of-bounds indices, and bool/non-int indices should raise STATE-GUARD."""
     content = "0123456789"
     EBT(
         target=_call_apply_replacements,
@@ -486,7 +486,7 @@ def test_ebt_apply_span_replacements_rejects_overlapping_and_invalid_ranges() ->
 
 @pytest.mark.parametrize("line", ["---", "***", "___", "-----", "- - -", "  * * *  "])
 def test_ebt_is_horizontal_rule_accepts_commonmark_thematic_breaks(line: str) -> None:
-    """CommonMark thematic breaks (---, ***, ___, spaced variants) are recognized as horizontal rules."""
+    """CommonMark thematic breaks (---, ***, ___, spaced variants) should be recognized as horizontal rules."""
     EBT(
         target=_call_is_horizontal_rule,
         pre=WorldState(args=(line,)),
@@ -497,7 +497,7 @@ def test_ebt_is_horizontal_rule_accepts_commonmark_thematic_breaks(line: str) ->
 
 @pytest.mark.parametrize("line", ["", "--", "--- text", "- item", "*bold*", "___x", "a---"])
 def test_ebt_is_horizontal_rule_rejects_non_rules(line: str) -> None:
-    """Short dashes, list items, emphasis, and mixed lines are not horizontal rules."""
+    """Short dashes, list items, emphasis, and mixed lines should not be recognized as horizontal rules."""
     EBT(
         target=_call_is_horizontal_rule,
         pre=WorldState(args=(line,)),
@@ -507,7 +507,7 @@ def test_ebt_is_horizontal_rule_rejects_non_rules(line: str) -> None:
 
 
 def test_ebt_compute_rel_link_produces_posix_relative_links(tmp_path: Path) -> None:
-    """compute_rel_link returns POSIX ./ and ../ paths across repository depths."""
+    """compute_rel_link should return POSIX ./ and ../ paths across repository depths."""
     root = tmp_path / "repo"
     EBT(
         target=_call_compute_rel_link,
@@ -529,7 +529,7 @@ def test_ebt_compute_rel_link_produces_posix_relative_links(tmp_path: Path) -> N
 
 
 def test_ebt_markdown_scanner_classifies_horizontal_rules_as_hr_not_paragraph() -> None:
-    """H4(a): DocEnsurance's _MarkdownScanner parses --- / *** / ___ as kind='hr', never 'paragraph'."""
+    """H4(a): DocEnsurance's _MarkdownScanner should parse --- / *** / ___ as kind='hr', not 'paragraph'."""
     md = "# Title\n\n---\n\n***\n\n___\n\nReal paragraph text.\n"
     expected = [
         ("heading", "# Title"),
@@ -547,7 +547,7 @@ def test_ebt_markdown_scanner_classifies_horizontal_rules_as_hr_not_paragraph() 
 
 
 def test_ebt_doc_ensurance_does_not_accept_long_hr_as_explanation_paragraph() -> None:
-    """H4(a) integration: a 25-char '---...' rule before a snippet triggers DOC-PRE instead of passing Explanation."""
+    """H4(a) integration: a 25-char '---...' rule before a snippet should trigger DOC-PRE instead of passing Explanation."""
     EBT(
         target=_run_doc_ensurance_on_hr_preceded_snippet,
         pre=WorldState(),
@@ -557,7 +557,7 @@ def test_ebt_doc_ensurance_does_not_accept_long_hr_as_explanation_paragraph() ->
 
 
 def test_ebt_docframe_parse_frame_spans_rejects_unquoted_attribute() -> None:
-    """H4(b) / E3 / Mutant M6: DocFrame rejects unquoted attributes like order=10 with ValueError STATE-GUARD."""
+    """H4(b) / E3 / Mutant M6: DocFrame should reject unquoted attributes like order=10 with ValueError STATE-GUARD."""
     bad_doc = '<!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="head" order=10 -->\n# Title\n<!-- /qb:frame -->\n'
     EBT(
         target=parse_frame_spans,
@@ -568,7 +568,7 @@ def test_ebt_docframe_parse_frame_spans_rejects_unquoted_attribute() -> None:
 
 
 def test_ebt_doc_ensurance_code_snippet_parse_tags_matches_service_core_markdown() -> None:
-    """DocEnsurance CodeSnippet.parse_tags produces identical output to service_core.markdown.parse_kv_attrs."""
+    """DocEnsurance CodeSnippet.parse_tags should produce identical output to service_core.markdown.parse_kv_attrs."""
 
     def _probe(meta: str) -> dict[str, Any]:
         via_snippet = CodeSnippet.parse_tags(meta)

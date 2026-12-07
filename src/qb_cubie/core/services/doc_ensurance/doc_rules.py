@@ -1,4 +1,4 @@
-"""Standard didactic verification rules for documentation code examples."""
+"""Standard didactic checking rules for documentation code examples."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def _validate_positive_int(value: int, name: str) -> int:
 
 @dataclasses.dataclass(frozen=True)
 class NoOutput:
-    """Explains why a result block is empty and how to craft a verifiable example output."""
+    """Explain why a result block is empty and how to craft a checkable example output."""
 
     severity: str = "warning"
     rule_id: str = "DOC-NO-OUTPUT"
@@ -49,7 +49,7 @@ class NoOutput:
 
     @staticmethod
     def _build_message(actual_output: str) -> str:
-        """Explains why the output is missing and how to design a verifiable example."""
+        """Explain why the output is missing and how to design a checkable example."""
         if actual_output.strip():
             return (
                 f"Result block is empty, but the snippet produced stdout ({actual_output!r}). "

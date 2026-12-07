@@ -1,4 +1,4 @@
-"""Meta-Gate 2: Enforce explicit justification for EBT cross-product contracts."""
+"""Meta-Gate 2: Check explicit justification for EBT cross-product contracts."""
 
 import ast
 from pathlib import Path
@@ -35,7 +35,7 @@ def _is_worldstate_call(node: cst.BaseExpression) -> bool:
 
 
 def _literal_string(module: cst.Module, node: cst.BaseExpression) -> str | None:
-    """Safely evaluate a static string literal CST node."""
+    """Evaluate a static string literal CST node."""
     if not isinstance(node, (cst.SimpleString, cst.ConcatenatedString)):
         return None
     try:
@@ -231,7 +231,7 @@ def _format_diagnostics(diagnostics: list[LinterDiagnostic]) -> str:
     ],
 )
 def test_cross_product_rule_accepts_clean_probes(clean_source: str) -> None:
-    """Clean probe: 1xN, Nx1, 1-positive-post, and justified NxM calls yield zero diagnostics."""
+    """Clean probe: 1xN, Nx1, 1-positive-post, and justified NxM calls should yield zero diagnostics."""
     linter = build_cross_product_linter()
     EBT(
         target=linter.check,
@@ -320,7 +320,7 @@ def test_cross_product_rule_detects_fault_probes(
     expected_line: int,
     expected_matrix: str,
 ) -> None:
-    """Fault probe: unjustified NxM cross-products trigger META-EBT-CROSS-PRODUCT with exact line."""
+    """Fault probe: unjustified NxM cross-products should trigger META-EBT-CROSS-PRODUCT with exact line."""
     linter = build_cross_product_linter()
 
     def has_expected_diagnostic(diagnostics: list[LinterDiagnostic]) -> bool:
@@ -343,7 +343,7 @@ def test_cross_product_rule_detects_fault_probes(
 
 
 def test_cross_product_rule_reports_file_path_on_disk(tmp_path: Path) -> None:
-    """File probe: diagnostics report the concrete file path and line on disk."""
+    """File probe: diagnostics should report the concrete file path and line on disk."""
     bad_file = tmp_path / "broken_cross_product_sample.py"
     bad_file.write_text(
         "from qb_cubie import EBT, WorldState\n"
@@ -360,7 +360,7 @@ def test_cross_product_rule_reports_file_path_on_disk(tmp_path: Path) -> None:
 
 
 def test_repository_has_no_unjustified_ebt_cross_products() -> None:
-    """Repository gate: no Python file under tests/ has an unjustified EBT cross-product."""
+    """Repository gate: no Python file under tests/ should have an unjustified EBT cross-product."""
     diagnostics = build_cross_product_linter().check(PROJECT_ROOT / "tests")
     assert diagnostics == [], (
         "Unjustified EBT cross-products found in tests/ :\n"

@@ -49,7 +49,7 @@ def target_generate_volatile_metadata() -> bool:
 # ======================================================================================================================
 
 def test_basic_mutation_green():
-    """Verifies: The environment is successfully mutated (Addition) and corresponds to the expected post-arena state."""
+    """Checks whether the environment is mutated (Addition) and matches the expected post-arena state."""
     EBT(
         target=target_install_package,
         pre=WorldState(arena=PyVenv(BASE_ARENA)),
@@ -57,7 +57,7 @@ def test_basic_mutation_green():
     ).run()
 
 def test_basic_mutation_red():
-    """Verifies: EBT detects that a package has been installed, even though it should not be (Intrusion)."""
+    """Checks whether EBT detects an installed package that should not be present (Intrusion)."""
     EBT(
         target=target_install_package,
         pre=WorldState(arena=PyVenv(BASE_ARENA)),
@@ -66,7 +66,7 @@ def test_basic_mutation_red():
     ).run()
 
 def test_deletion_mutation_green():
-    """Verifies: The target successfully uninstalls a package, resulting in the clean base state."""
+    """Checks whether the target uninstalls a package, resulting in the clean base state."""
     EBT(
         target=target_uninstall_package,
         pre=WorldState(arena=PyVenv(PKG_ARENA)),
@@ -74,7 +74,7 @@ def test_deletion_mutation_green():
     ).run()
 
 def test_deletion_mutation_red():
-    """Verifies: EBT detects that files are missing if the target deleted them unexpectedly."""
+    """Checks whether EBT detects missing files if the target deleted them unexpectedly."""
     EBT(
         target=target_uninstall_package,
         pre=WorldState(arena=PyVenv(PKG_ARENA)),
@@ -89,7 +89,7 @@ def test_deletion_mutation_red():
 
 def test_volatile_metadata_ignorance_green():
     """
-    Verifies: If a target only mutates volatile metadata (.pyc, .dist-info), 
+    Checks whether, when a target only mutates volatile metadata (.pyc, .dist-info), 
     the framework ignores it and evaluates the functional state as unchanged.
     """
     EBT(
@@ -100,8 +100,8 @@ def test_volatile_metadata_ignorance_green():
 
 def test_volatile_metadata_with_strict_expectation_red():
     """
-    Verifies: If the user explicitly expects a failure (e.g., negative filter on the base state),
-    the test correctly fails, proving the ignore-logic isn't bypassing the assertion engine.
+    Checks whether, if the user explicitly expects a failure (e.g., negative filter on the base state),
+    the test fails as expected, indicating the ignore-logic would not bypass the assertion engine.
     """
     EBT(
         target=target_generate_volatile_metadata,
@@ -123,9 +123,9 @@ def test_volatile_metadata_with_strict_expectation_red():
 
 def test_arena_forall_green():
     """
-    Verifies (∀): Multiple pre-states result in the exact same post-state (logical AND).
+    Checks (∀): Multiple pre-states should lead to the same post-state (logical AND).
     Whether the arena starts empty or already has the package, `target_install_package`
-    ensures the final state is always PKG_ARENA.
+    should leave the final state as PKG_ARENA.
     """
     EBT(
         target=target_install_package,
@@ -138,7 +138,7 @@ def test_arena_forall_green():
 
 def test_arena_installs():
     """
-    Verifies (∃): The mutated arena matches AT LEAST ONE of the declared post-states (logical OR).
+    Checks (∃): The mutated arena should match AT LEAST ONE of the declared post-states (logical OR).
     The target installs 'cowsay', so it will mismatch the first state but hit the second.
     """
     EBT(
@@ -152,7 +152,7 @@ def test_arena_installs():
 
 def test_arena_uninstalls():
     """
-    Verifies (∃): EBT fails if the mutated arena matches NONE of the expected post-states.
+    Checks (∃): EBT should fail if the mutated arena matches NONE of the expected post-states.
     We uninstall the package, but explicitly do not provide the clean BASE_ARENA as an acceptable outcome.
     """
     EBT(

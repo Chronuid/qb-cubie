@@ -1,4 +1,4 @@
-"""Enforce repository-wide Markdown document frames and epistemic notice anchors via DocFrame.check()."""
+"""Check repository-wide Markdown document frames and epistemic notice anchors via DocFrame.check()."""
 
 from qb_cubie.core.services import (
     CUBIE_DOC_FRAME_1,
@@ -56,7 +56,7 @@ REPO_DOCFRAME_RULES = DocFrameRuleSet(
 
 
 def test_docs_frames() -> None:
-    """Verifies that all documentation frames follow Cubie DocFrame conventions."""
+    """Check whether all documentation frames follow Cubie DocFrame conventions."""
     DocFrame.check(
         pattern=(
             CUBIE_DOC_FRAME_1,

@@ -1,4 +1,4 @@
-"""Verifikation der expliziten Quantoren-Deklaration ('all' / 'exists') in EBT.
+"""Prüfung der expliziten Quantoren-Deklaration ('all' / 'exists') in EBT.
 
 Die gewünschten Verträge stehen im Sinne von Cubie-TGD bewusst ohne xfail-Marker.
 """
@@ -24,12 +24,12 @@ from qb_cubie.core.reporter import JsonReporter
 
 
 def target_normalize(raw: str) -> str:
-    """Deterministische Beispiel-Funktion für String-Normalisierung."""
+    """Beispiel-Funktion für String-Normalisierung."""
     return raw.strip().lower()
 
 
 def target_flaky_route(route: str) -> str:
-    """Simuliert deterministisch erfolgreiche und fehlschlagende Routen."""
+    """Simuliert erfolgreiche und fehlschlagende Routen."""
     return "ok" if route == "/health" else "error"
 
 
@@ -39,7 +39,7 @@ def target_identity(value: Any) -> Any:
 
 
 def target_raise_value_error(message: str) -> None:
-    """Wirft deterministisch einen ValueError mit gegebener Meldung."""
+    """Wirft einen ValueError mit gegebener Meldung."""
     raise ValueError(message)
 
 
@@ -84,7 +84,7 @@ def _execution_mode_fixture(
 
 
 def test_quantor_explicit_matches_implicit_default(execution_mode: bool) -> None:
-    """Explizite Standard-Quantoren liefern identische Ergebnisse und Traces wie implizite."""
+    """Explizite Standard-Quantoren sollten identische Ergebnisse und Traces wie implizite liefern."""
     ws1, ws2 = WorldState(args=("  TEXT ",)), WorldState(args=("TeXt",))
     ws_out = WorldState(returns="text")
     pre_cfg: Any = {"quantor": "all", "states": [ws1, ws2]}
@@ -112,7 +112,7 @@ def test_quantor_explicit_matches_implicit_default(execution_mode: bool) -> None
 
 
 def test_quantor_single_worldstate_in_dict_wrapper(execution_mode: bool) -> None:
-    """Ein einzelner WorldState unter 'states' wird für pre und post normalisiert."""
+    """Ein einzelner WorldState unter 'states' sollte für pre und post normalisiert werden."""
     pre_cfg: Any = {"quantor": "all", "states": WorldState(args=("  Cubie ",))}
     post_cfg: Any = {"quantor": "exists", "states": WorldState(returns="cubie")}
     trace = EBT(
@@ -133,7 +133,7 @@ def test_quantor_single_worldstate_in_dict_wrapper(execution_mode: bool) -> None
 
 
 def test_pre_quantor_all_aborts_on_first_failure() -> None:
-    """pre='all' scheitert und meldet exakt den ersten fehlgeschlagenen Schritt."""
+    """pre='all' sollte scheitern und den ersten fehlgeschlagenen Schritt melden."""
     pre_cfg: Any = {
         "quantor": "all",
         "states": [
@@ -166,7 +166,7 @@ def test_pre_quantor_all_aborts_on_first_failure() -> None:
 
 
 def test_pre_quantor_all_reports_first_of_multiple_failures() -> None:
-    """Bei mehreren Fehlschlägen unter pre='all' meldet PytestReporter den ersten Schritt."""
+    """Bei mehreren Fehlschlägen unter pre='all' sollte PytestReporter den ersten Schritt melden."""
     pre_cfg: Any = {
         "quantor": "all",
         "states": [
@@ -190,7 +190,7 @@ def test_pre_quantor_all_reports_first_of_multiple_failures() -> None:
 
 
 def test_pre_quantor_exists_succeeds_if_one_input_matches(execution_mode: bool) -> None:
-    """pre='exists' besteht, sobald mindestens ein Eingang die Nachbedingung erfüllt."""
+    """pre='exists' sollte bestehen, sobald mindestens ein Eingang die Nachbedingung erfüllt."""
     pre_cfg: Any = {
         "quantor": "exists",
         "states": [
@@ -219,7 +219,7 @@ def test_pre_quantor_exists_fails_when_all_inputs_fail(
     expect: bool,
     expected_eval: bool,
 ) -> None:
-    """pre='exists' scheitert, wenn kein einziger Eingang post erfüllt."""
+    """pre='exists' sollte scheitern, wenn kein einziger Eingang post erfüllt."""
     pre_cfg: Any = {
         "quantor": "exists",
         "states": [WorldState(args=("/down-1",)), WorldState(args=("/down-2",))],
@@ -243,7 +243,7 @@ def test_pre_quantor_exists_fails_when_all_inputs_fail(
 
 
 def test_post_quantor_exists_passes_on_partial_match(execution_mode: bool) -> None:
-    """post='exists' besteht bei einem Treffer und protokolliert alle Zielmuster."""
+    """post='exists' sollte bei einem Treffer bestehen und alle Zielmuster protokollieren."""
     post_cfg: Any = {
         "quantor": "exists",
         "states": [WorldState(returns=99), WorldState(returns=10), WorldState(returns=0)],
@@ -264,7 +264,7 @@ def test_post_quantor_exists_passes_on_partial_match(execution_mode: bool) -> No
 
 
 def test_post_quantor_all_requires_every_post_predicate(execution_mode: bool) -> None:
-    """post='all' erzwingt alle Ziel-Prädikate gleichzeitig."""
+    """post='all' sollte alle Ziel-Prädikate gleichzeitig einfordern."""
     post_cfg: Any = {
         "quantor": "all",
         "states": [
@@ -294,7 +294,7 @@ def test_post_quantor_all_fails_if_single_predicate_violated(
     expect: bool,
     expected_eval: bool,
 ) -> None:
-    """post='all' scheitert unabhängig von der Position, sobald ein Prädikat verletzt wird."""
+    """post='all' sollte unabhängig von der Position scheitern, sobald ein Prädikat verletzt wird."""
     states = [
         WorldState(returns=str),
         WorldState(returns=lambda val: val == "cubie"),
@@ -326,7 +326,7 @@ def test_post_quantor_all_fails_if_single_predicate_violated(
 
 
 def test_inverted_quantors_pre_exists_post_all(execution_mode: bool) -> None:
-    """pre='exists' x post='all' besteht, wenn ein Eingang alle Prädikate erfüllt."""
+    """pre='exists' x post='all' sollte bestehen, wenn ein Eingang alle Prädikate erfüllt."""
     pre_cfg: Any = {
         "quantor": "exists",
         "states": [WorldState(args=("  no ",)), WorldState(args=("  Cubie  ",))],
@@ -361,7 +361,7 @@ def test_inverted_quantors_pre_exists_post_all_rejects_split_satisfaction(
     expect: bool,
     expected_eval: bool,
 ) -> None:
-    """pre='exists' x post='all' scheitert bei verteilter Erfüllung ohne Volltreffer."""
+    """pre='exists' x post='all' sollte bei verteilter Erfüllung ohne Volltreffer scheitern."""
     pre_cfg: Any = {
         "quantor": "exists",
         "states": [WorldState(args=("  alpha ",)), WorldState(args=("  omega_long  ",))],
@@ -413,7 +413,7 @@ def test_post_quantor_all_with_negative_worldstate_expect_false(
     expect: bool,
     expected_eval: bool,
 ) -> None:
-    """post='all' erzwingt alle positiven Prädikate und scheitert an jedem expect=False-Treffer."""
+    """post='all' sollte alle positiven Prädikate einfordern und an jedem expect=False-Treffer scheitern."""
     post_cfg: Any = {
         "quantor": "all",
         "states": [
@@ -442,7 +442,7 @@ def test_double_negation_guard_with_exception_contract(
     expect: bool,
     expected_eval: bool,
 ) -> None:
-    """post='all' prüft auch mehrere Ausnahmeverträge konjunktiv und reagiert auf Index 0."""
+    """post='all' sollte auch mehrere Ausnahmeverträge konjunktiv prüfen und auf Index 0 reagieren."""
     post_cfg: Any = {
         "quantor": "all",
         "states": [
@@ -465,7 +465,7 @@ def test_double_negation_guard_with_exception_contract(
 
 
 def test_pytest_reporter_reports_when_pre_exists_all_fail() -> None:
-    """PytestReporter meldet einen AssertionError, wenn alle pre='exists'-Läufe scheitern."""
+    """PytestReporter sollte einen AssertionError melden, wenn alle pre='exists'-Läufe scheitern."""
     pre_cfg: Any = {
         "quantor": "exists",
         "states": [WorldState(args=("/down-1",)), WorldState(args=("/down-2",))],
@@ -486,7 +486,7 @@ def test_pytest_reporter_reports_when_pre_exists_all_fail() -> None:
 
 
 def test_pytest_reporter_selects_step_failing_post_all() -> None:
-    """PytestReporter wählt bei post='all' den Schritt mit partiellem Mismatch korrekt aus."""
+    """PytestReporter sollte bei post='all' den Schritt mit partiellem Mismatch auswählen."""
     post_cfg: Any = {
         "quantor": "all",
         "states": [
@@ -511,7 +511,7 @@ def test_pytest_reporter_selects_step_failing_post_all() -> None:
 
 
 def test_json_reporter_persists_explicit_quantors(tmp_path: Path, execution_mode: bool) -> None:
-    """JsonReporter persistiert explizite pre_quantor- und post_quantor-Felder im JSON-Dokument."""
+    """JsonReporter sollte explizite pre_quantor- und post_quantor-Felder im JSON-Dokument persistieren."""
     report_path = tmp_path / "quantor_report.json"
     pre_cfg: Any = {
         "quantor": "exists",
@@ -551,7 +551,7 @@ def test_guard_rejects_unknown_quantor_value(
     field: str,
     bad_quantor: str,
 ) -> None:
-    """STATE-GUARD weist unbekannte Quantor-Strings inkl. Case-/Whitespace-Varianten ab."""
+    """STATE-GUARD sollte unbekannte Quantor-Strings inkl. Case-/Whitespace-Varianten abweisen."""
     marker = tmp_path / "called"
     bad_cfg = {"quantor": bad_quantor, "states": [WorldState()]}
     pre_val: Any = bad_cfg if field == "pre" else WorldState()
@@ -586,7 +586,7 @@ def test_guard_rejects_malformed_wrapper_keys(
     bad_cfg: dict[str, Any],
     expected_tokens: tuple[str, ...],
 ) -> None:
-    """STATE-GUARD greift bei fehlenden Pflichtschlüsseln oder Zusatzschlüsseln vor Ausführung."""
+    """STATE-GUARD sollte bei fehlenden Pflichtschlüsseln oder Zusatzschlüsseln vor Ausführung greifen."""
     marker = tmp_path / "called"
     pre_val: Any = bad_cfg if field == "pre" else WorldState()
     post_val: Any = bad_cfg if field == "post" else WorldState()
@@ -605,7 +605,7 @@ def test_guard_rejects_empty_states_collection(
     field: str,
     quantor_val: str,
 ) -> None:
-    """STATE-GUARD verhindert Vacuous Pass bei leerer 'states'-Menge via ValueError."""
+    """STATE-GUARD sollte Vacuous Pass bei leerer 'states'-Menge via ValueError verhindern."""
     marker = tmp_path / "called"
     bad_cfg: dict[str, Any] = {"quantor": quantor_val, "states": []}
     pre_val: Any = bad_cfg if field == "pre" else WorldState()
@@ -630,7 +630,7 @@ def test_guard_rejects_non_string_quantor_type(
     field: str,
     bad_quantor: Any,
 ) -> None:
-    """STATE-GUARD weist Nicht-Strings wie None, bool oder int sauber als TypeError ab."""
+    """STATE-GUARD sollte Nicht-Strings wie None, bool oder int als TypeError abweisen."""
     marker = tmp_path / "called"
     bad_cfg = {"quantor": bad_quantor, "states": [WorldState()]}
     pre_val: Any = bad_cfg if field == "pre" else WorldState()
@@ -651,7 +651,7 @@ def test_guard_rejects_invalid_states_in_wrapper(
     field: str,
     bad_states: Any,
 ) -> None:
-    """STATE-GUARD weist ungültige Container oder Elemente unter 'states' als TypeError ab."""
+    """STATE-GUARD sollte ungültige Container oder Elemente unter 'states' als TypeError abweisen."""
     marker = tmp_path / "called"
     bad_cfg = {"quantor": "all", "states": bad_states}
     pre_val: Any = bad_cfg if field == "pre" else WorldState()
@@ -666,7 +666,7 @@ def test_guard_rejects_invalid_states_in_wrapper(
 
 @pytest.mark.parametrize("field", ["pre", "post"])
 def test_default_reporter_rejects_invalid_quantor_wrapper(tmp_path: Path, field: str) -> None:
-    """Auch mit aktivem Standard-PytestReporter greifen STATE-GUARDs vor der Ausführung."""
+    """Auch mit aktivem Standard-PytestReporter sollten STATE-GUARDs vor der Ausführung greifen."""
     marker = tmp_path / "called"
     bad_cfg: dict[str, Any] = {"quantor": "all", "states": []}
     pre_val: Any = bad_cfg if field == "pre" else WorldState()
@@ -693,7 +693,7 @@ def test_changed_quantor_wrapper_is_revalidated(
     invalid_cfg: dict[str, Any],
     error_type: type[Exception] | tuple[type[Exception], ...],
 ) -> None:
-    """Mutationen an case.pre oder case.post zwischen Läufen werden vorab revalidiert."""
+    """Mutationen an case.pre oder case.post zwischen Läufen sollten vorab revalidiert werden."""
     marker = tmp_path / "called"
     pre_cfg: Any = {"quantor": "all", "states": [WorldState()]}
     post_cfg: Any = {"quantor": "exists", "states": [WorldState(returns=42)]}
@@ -740,7 +740,7 @@ def test_guard_rejects_negative_worldstate_under_post_exists(
     ebt_expect: bool,
     invalid_post: Any,
 ) -> None:
-    """STATE-GUARD verbietet WorldState(expect=False) unter post='exists' (implizit, explizit & nach Mutation)."""
+    """STATE-GUARD sollte WorldState(expect=False) unter post='exists' (implizit, explizit & nach Mutation) abweisen."""
     marker = tmp_path / "called"
     with pytest.raises(ValueError, match="STATE-GUARD"):
         EBT(
@@ -753,7 +753,7 @@ def test_guard_rejects_negative_worldstate_under_post_exists(
         ).run()
     assert not marker.exists()
 
-    # In-Place-Mutation von post[0].expect = False vor einem Zweitlauf muss ebenfalls abgewiesen werden.
+    # In-Place-Mutation von post[0].expect = False vor einem Zweitlauf sollte ebenfalls abgewiesen werden.
     mutable_state = WorldState(returns=42, expect=True)
     case = EBT(
         target=partial(record_call, marker),
@@ -792,7 +792,7 @@ def test_guard_rejects_negative_worldstate_in_pre(
     execution_mode: bool,
     invalid_pre: Any,
 ) -> None:
-    """STATE-GUARD weist WorldState(expect=False) in pre in allen Strukturformen und nach Mutation ab."""
+    """STATE-GUARD sollte WorldState(expect=False) in pre in allen Strukturformen und nach Mutation abweisen."""
     marker = tmp_path / "called"
     with pytest.raises(ValueError, match="STATE-GUARD"):
         EBT(
@@ -830,7 +830,7 @@ def test_guard_rejects_non_bool_expect_on_worldstate_and_ebt(
     tmp_path: Path,
     bad_expect: Any,
 ) -> None:
-    """STATE-GUARD erzwingt striktes bool für WorldState.expect und EBT.expect (auch gegen int 1/0 und Mutation)."""
+    """STATE-GUARD sollte striktes bool für WorldState.expect und EBT.expect einfordern (auch gegen int 1/0 und Mutation)."""
     marker = tmp_path / "called"
 
     with pytest.raises(TypeError, match="STATE-GUARD"):
@@ -877,7 +877,7 @@ def test_guard_rejects_non_bool_expect_on_worldstate_and_ebt(
 
 
 def test_evaluate_step_logic_enforces_pure_quantor_invariants() -> None:
-    """evaluate_step_logic wertet Quantoren rein ohne Q+/Q--Split oder Vacuous-True unter 'exists' aus."""
+    """evaluate_step_logic sollte Quantoren rein ohne Q+/Q--Split oder Vacuous-True unter 'exists' auswerten."""
     assert evaluate_step_logic([], "exists") is False
     assert evaluate_step_logic([], "all") is True
 
@@ -916,7 +916,7 @@ def test_evaluate_step_logic_enforces_pure_quantor_invariants() -> None:
 def test_sticky_quantor_resets_on_reassignment_and_persists_on_rerun(
     execution_mode: bool,
 ) -> None:
-    """Explizite Quantoren überleben Zweitläufe ohne Neuzuweisung, springen bei Neuzuweisung aber auf den Standard zurück."""
+    """Explizite Quantoren sollten Zweitläufe ohne Neuzuweisung überleben, bei Neuzuweisung aber auf den Standard zurückspringen."""
     # --- Teil 1: post-Lebenszyklus ('all' -> Rerun bleibt 'all' -> In-Place bleibt 'all' -> Reassign wird 'exists') ---
     post_case: Any = EBT(
         target=target_identity,
@@ -931,17 +931,17 @@ def test_sticky_quantor_resets_on_reassignment_and_persists_on_rerun(
     run1 = post_case.run()
     assert run1.evaluation is True and run1.post_quantor == "all"
 
-    # Zweitlauf OHNE Neuzuweisung von post: post_quantor muss 'all' bleiben!
+    # Zweitlauf OHNE Neuzuweisung von post: post_quantor sollte 'all' bleiben.
     post_case.pre = WorldState(args=(2,))
     run2 = post_case.run()
     assert run2.evaluation is False and run2.post_quantor == "all"
 
-    # In-Place-Listenmutation auf post: post_quantor muss 'all' bleiben!
+    # In-Place-Listenmutation auf post: post_quantor sollte 'all' bleiben.
     post_case.post.append(WorldState(returns=lambda v: v > 0))
     run3 = post_case.run()
     assert run3.evaluation is False and run3.post_quantor == "all"
 
-    # Attribut-Neuzuweisung einer einfachen Liste ohne Dict-Wrapper: post_quantor MUSS auf 'exists' zurückspringen!
+    # Attribut-Neuzuweisung einer einfachen Liste ohne Dict-Wrapper: post_quantor sollte auf 'exists' zurückspringen.
     post_case.post = [WorldState(returns=1), WorldState(returns=2)]
     run4 = post_case.run()
     assert run4.post_quantor == "exists"
@@ -971,11 +971,11 @@ def test_sticky_quantor_resets_on_reassignment_and_persists_on_rerun(
     pre_run1 = pre_case.run()
     assert pre_run1.evaluation is True and pre_run1.pre_quantor == "exists"
 
-    # Zweitlauf OHNE Neuzuweisung von pre: pre_quantor muss 'exists' bleiben!
+    # Zweitlauf OHNE Neuzuweisung von pre: pre_quantor sollte 'exists' bleiben.
     pre_run2 = pre_case.run()
     assert pre_run2.evaluation is True and pre_run2.pre_quantor == "exists"
 
-    # Attribut-Neuzuweisung einer einfachen Liste ohne Dict-Wrapper: pre_quantor MUSS auf 'all' zurückspringen!
+    # Attribut-Neuzuweisung einer einfachen Liste ohne Dict-Wrapper: pre_quantor sollte auf 'all' zurückspringen.
     pre_case.pre = [WorldState(args=(1,)), WorldState(args=(2,))]
     pre_run3 = pre_case.run()
     assert pre_run3.pre_quantor == "all"

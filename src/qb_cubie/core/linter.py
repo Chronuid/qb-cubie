@@ -54,7 +54,7 @@ def _installation_hint(tool_name: str, env_var: str, *, in_linters_extra: bool =
 
 
 def _validate_bool(value: Any, field: str) -> bool:
-    """Validate that value is strictly a bool and reject ints or other types."""
+    """Check whether value is a bool and reject ints or other types."""
     if type(value) is not bool:
         raise TypeError(f"STATE-GUARD: {field} must be a bool; received {type(value).__name__}.")
     return value

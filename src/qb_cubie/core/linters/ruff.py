@@ -76,7 +76,7 @@ class Ruff:
         return flags
 
     def _read_analysis(self, process: subprocess.CompletedProcess[str], cmd: List[str]) -> List[LinterDiagnostic]:
-        """Validate Ruff's JSON payload and enforce diagnostic consistency on exit code 1."""
+        """Check Ruff's JSON payload and expect diagnostics on exit code 1."""
         try:
             diagnostics = _parse_json(process.stdout)
         except (ValueError, TypeError) as error:

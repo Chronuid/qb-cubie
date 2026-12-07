@@ -1,4 +1,4 @@
-"""**Tries to** verify rule coercion, scanner traps, scope asymmetries, and runtime edge cases in DocEnsurance."""
+"""Check rule coercion, scanner traps, scope asymmetries, and runtime edge cases in DocEnsurance."""
 
 from collections.abc import Sequence
 from typing import Any, Self
@@ -340,7 +340,7 @@ def _capture_base_exception(doc: str) -> tuple[str, str]:
 
 
 def test_ebt_rule_defaults_reduction_and_type_coercion() -> None:
-    """Verifies 0-arg class coercion, explicit empty rules=(), NoOutput replacement, and custom rule preservation."""
+    """Checks 0-arg class coercion, explicit empty rules=(), NoOutput replacement, and custom rule preservation."""
     custom_noop = CodeRule("C1", "noop", lambda _: True)
     EBT(
         target=_inspect_rule_registry,
@@ -415,7 +415,7 @@ def test_ebt_rule_defaults_reduction_and_type_coercion() -> None:
 
 
 def test_ebt_explanation_rule_skipped_on_pre_warning_and_override() -> None:
-    """Verifies block rule override and ExplanationRule execution when DOC-PRE is a warning."""
+    """Checks block rule override and ExplanationRule execution when DOC-PRE is a warning."""
     warn_override = ExplanationRule("EXP-CAP", "Must start uppercase.", lambda s: s[0].isupper(), severity="warning")
     EBT(
         target=_run_edge_scenario,
@@ -469,7 +469,7 @@ def test_ebt_explanation_rule_skipped_on_pre_warning_and_override() -> None:
 
 
 def test_ebt_session_doc_pre_marks_session_failed_in_tagged_scope() -> None:
-    """Verifies session.passed=False when DOC-PRE fails in a multi-step TaggedScope session."""
+    """Checks session.passed=False when DOC-PRE fails in a multi-step TaggedScope session."""
     EBT(
         target=_run_edge_scenario,
         pre=WorldState(args=(_SESSION_DOC_PRE_ASYMMETRY_DOC, CUBIE_DOC_STYLE, TaggedScope())),
@@ -491,7 +491,7 @@ def test_ebt_session_doc_pre_marks_session_failed_in_tagged_scope() -> None:
 
 
 def test_ebt_lazy_list_continuation_alert_and_html_comment_traps() -> None:
-    """Verifies that explanations after list items, GitHub alerts, and HTML comments pass cleanly."""
+    """Checks whether explanations after list items, GitHub alerts, and HTML comments pass."""
     EBT(
         target=_run_edge_scenario,
         pre=WorldState(args=(_LAZY_LIST_CONTINUATION_DOC,)),
@@ -519,7 +519,7 @@ def test_ebt_lazy_list_continuation_alert_and_html_comment_traps() -> None:
 
 
 def test_ebt_inner_backticks_double_fences_comma_tags_and_summaryless_details() -> None:
-    """Verifies summaryless details and flags inner fence closing, double fences, and ignored comma tags."""
+    """Checks summaryless details and flags inner fence closing, double fences, and ignored comma tags."""
     EBT(
         target=_run_edge_scenario,
         pre=WorldState(args=(_SUMMARYLESS_DETAILS_AND_INDENTED_FENCE_DOC,)),
@@ -571,7 +571,7 @@ def test_ebt_inner_backticks_double_fences_comma_tags_and_summaryless_details() 
 
 
 def test_ebt_base_exception_catch_dotted_raises_and_whitespace_stripping() -> None:
-    """Verifies KeyboardInterrupt capture, dotted raises support, and preserved leading whitespace."""
+    """Checks KeyboardInterrupt capture, dotted raises support, and preserved leading whitespace."""
     EBT(
         target=_capture_base_exception,
         pre=WorldState(args=(_KEYBOARD_INTERRUPT_DOC,)),
@@ -628,7 +628,7 @@ def test_ebt_base_exception_catch_dotted_raises_and_whitespace_stripping() -> No
 
 
 def test_ebt_session_mypy_integration_no_output_and_cst_linter_merge() -> None:
-    """Verifies cross-step MyPy session linting, NoOutput warning on empty setup step, and CstLinter merging."""
+    """Checks cross-step MyPy session linting, NoOutput warning on empty setup step, and CstLinter merging."""
     dual_cst = [CstLinter(rules=[_NoEvalCstRule()]), CstLinter(rules=[_NoPrintCstRule()])]
     EBT(
         target=_run_edge_scenario,
@@ -682,7 +682,7 @@ def test_ebt_session_mypy_integration_no_output_and_cst_linter_merge() -> None:
 
 
 def test_ebt_details_html_injection_and_raw_syntax_error_behavior() -> None:
-    """Verifies fence-safe details extraction, line-invariant <doc> SyntaxError, and active CstLinter E999."""
+    """Checks fence-safe details extraction, line-invariant <doc> SyntaxError, and active CstLinter E999."""
     EBT(
         target=_run_edge_scenario,
         pre=[

@@ -24,7 +24,7 @@ def parse_state_config(
 
 
 def validate_state_expects(states: list[WorldState], field: str, quantor: Quantor) -> None:
-    """Enforce bool expect flags and reject expect=False in pre or under post='exists'."""
+    """Check bool expect flags and reject expect=False in pre or under post='exists'."""
     __tracebackhide__ = True
     for index, state in enumerate(states):
         state.validate_expect()
@@ -97,7 +97,7 @@ def validate_states(states: Any, field: str, *, allow_none: bool = True) -> None
 
 
 def normalize_args(args_raw: Any) -> tuple[Any, ...]:
-    """Normalize arguments into a tuple and prevent accidental string unpacking."""
+    """Normalize arguments into a tuple to avoid accidental string unpacking."""
     __tracebackhide__ = True
     if args_raw is None:
         return ()

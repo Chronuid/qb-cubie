@@ -9,7 +9,7 @@ each EBT instance; it does not claim to coordinate separate xdist workers.
 These desired contracts deliberately have no xfail markers. Recording
 executors exercise the real EBT/manager/mapper pipeline without spawning
 large pools. Independent assertions check resource requests and results.
-The final cases also verify execution in real child processes.
+The final cases also check execution in real child processes.
 """
 
 import os
@@ -95,7 +95,7 @@ def make_engine(backend, n_tasks, monkeypatch, **kwargs):
         "loky": multiprocessors.LokyProcessor,
     }[backend]
     processor = processor_type()
-    # Force one backend so resolver heuristics/fallback cannot hide a violation.
+    # Force one backend so resolver heuristics/fallback should not hide a violation.
     monkeypatch.setattr(processor, "check_condition", lambda pre, post: True)
     engine.MULTIPROCESSORS = [processor]
     return engine
@@ -123,7 +123,7 @@ def assert_run(result, n_tasks, n_posts=1):
 def test_default_pool_is_bounded_by_inputs_and_cpus(
     backend, executors, monkeypatch, cpu_count, n_tasks, expected,
 ):
-    """The existing API must stop requesting idle workers for small inputs."""
+    """The existing API should stop requesting idle workers for small inputs."""
     monkeypatch.setattr(multiprocessors.os, "cpu_count", lambda: cpu_count)
     engine = make_engine(backend, n_tasks, monkeypatch)
 
@@ -214,7 +214,7 @@ def test_invalid_limit_fails_before_resources_or_target(
             max_workers=invalid,
             reporter=None,
         ).run()
-    # A missing public parameter must not masquerade as successful validation.
+    # A missing public parameter should not masquerade as successful validation.
     assert "unexpected keyword argument" not in str(error.value)
     assert calls == []
     assert executors == []
@@ -296,7 +296,7 @@ def test_explicit_limit_is_not_silently_ignored_by_legacy_processor(executors):
 
 
 def test_real_backend_with_one_worker_still_uses_child_process(backend, monkeypatch):
-    """A limit of one keeps process isolation and executes every input once."""
+    """A limit of one should keep process isolation and execute every input once."""
     monkeypatch.setattr(multiprocessors.os, "cpu_count", lambda: 8)
     engine = make_engine(backend, 3, monkeypatch, max_workers=1)
     engine.target = identify_worker

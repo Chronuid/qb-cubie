@@ -24,7 +24,7 @@ class ForbidEvalRule(CstRule):
 
 class RequireReturnTypeRule(CstRule):
     """
-    Enforces type hints for return values (except for __init__).
+    Checks for return type hints (except for __init__).
     """
     def visit_FunctionDef(self, node: cst.FunctionDef) -> None:
         has_return_type = m.matches(node, m.FunctionDef(returns=m.Annotation()))
@@ -43,7 +43,7 @@ def calculate_summ(a: int, b: int) -> int:
     return a + b
 """
 def test_cstlinter_clean_code():
-    """The happy path: Clean code does not throw errors."""
+    """The happy path: Clean code should not produce errors."""
     target_code = clean_code
     EBT(
         target=CstLinter(rules=[ForbidEvalRule(), RequireReturnTypeRule()]).check,
@@ -53,7 +53,7 @@ def test_cstlinter_clean_code():
 
 
 def test_cstlinter_finds_eval():
-    """Check whether the eval rule triggers correctly and the coordinates are correct."""
+    """Check whether the eval rule triggers as expected with the expected coordinates."""
     bad_target_code = "x = 5\nresult = eval('x + 1')\n"
     def validate_eval_diagnostic(diagnostics: list) -> bool:
         if len(diagnostics) != 1: return False
@@ -102,7 +102,7 @@ def test_cstlinter_aggregation():
 
 @pytest.mark.parametrize("case", ["missing_file", "missing_dir", "broken_symlink"])
 def test_cstlinter_rejects_nonexistent_path(tmp_path: Path, case: str) -> None:
-    """Missing files, missing directories, and broken symlinks must raise FileNotFoundError."""
+    """Missing files, missing directories, and broken symlinks should raise FileNotFoundError."""
     if case == "missing_file":
         target = tmp_path / "nicht_vorhanden.py"
     elif case == "missing_dir":
@@ -119,7 +119,7 @@ def test_cstlinter_rejects_nonexistent_path(tmp_path: Path, case: str) -> None:
 
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="POSIX mkfifo required")
 def test_cstlinter_rejects_unsuitable_path(tmp_path: Path) -> None:
-    """Existing Path targets that are neither file nor directory must raise ValueError."""
+    """Existing Path targets that are neither file nor directory should raise ValueError."""
     fifo_path = tmp_path / "named_pipe"
     os.mkfifo(fifo_path)
     EBT(

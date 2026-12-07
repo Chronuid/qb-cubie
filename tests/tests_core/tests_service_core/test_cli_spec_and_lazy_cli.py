@@ -1,4 +1,4 @@
-"""**Tries to** specify Cycle 2 cli_spec primitives, lazy CLI dispatch, docframe check, and docensurance CLI."""
+"""Check Cycle 2 cli_spec primitives, lazy CLI dispatch, docframe check, and docensurance CLI."""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ def _run_subprocess_with_blocked_modules(
 
 
 def test_ebt_cli_spec_constants_and_command_result_contract() -> None:
-    """Exit code constants and immutable CommandResult follow schema and hashability contracts."""
+    """Exit code constants and immutable CommandResult should follow schema and hashability contracts."""
 
     def _probe() -> dict[str, Any]:
         spec = _cli_spec_module()
@@ -155,7 +155,7 @@ def test_ebt_cli_spec_constants_and_command_result_contract() -> None:
 
 
 def test_ebt_cli_spec_command_result_and_render_state_guards() -> None:
-    """Invalid exit_code types/values and unsupported render formats raise STATE-GUARD errors."""
+    """Invalid exit_code types/values and unsupported render formats should raise STATE-GUARD errors."""
 
     def _make_result(exit_code: Any) -> Any:
         return _cli_spec_module().CommandResult(exit_code=exit_code)
@@ -190,7 +190,7 @@ def test_ebt_cli_spec_command_result_and_render_state_guards() -> None:
 
 
 def test_ebt_cli_spec_render_falls_back_to_format_service_report_text() -> None:
-    """When CommandResult.text is empty, text rendering delegates to format_service_report_text."""
+    """When CommandResult.text is empty, text rendering should delegate to format_service_report_text."""
 
     def _probe() -> str:
         spec = _cli_spec_module()
@@ -212,7 +212,7 @@ def test_ebt_cli_spec_render_falls_back_to_format_service_report_text() -> None:
 
 
 def test_ebt_cli_spec_standard_arg_builders_and_command_spec_guards() -> None:
-    """Standard flag builders bind target/excludes/format and CommandSpec validates its fields."""
+    """Check whether standard flag builders bind target/excludes/format and CommandSpec checks its fields."""
 
     def _parse_standard(argv: list[str]) -> dict[str, Any]:
         spec = _cli_spec_module()
@@ -245,7 +245,7 @@ def test_ebt_cli_spec_standard_arg_builders_and_command_spec_guards() -> None:
 
 
 def test_ebt_service_cli_commands_implement_service_command_protocol() -> None:
-    """Both doc_frame.cli:COMMAND and doc_ensurance.cli:COMMAND implement ServiceCommandProtocol."""
+    """Both doc_frame.cli:COMMAND and doc_ensurance.cli:COMMAND should implement ServiceCommandProtocol."""
 
     def _probe() -> dict[str, Any]:
         spec = _cli_spec_module()
@@ -281,7 +281,7 @@ def test_ebt_service_cli_commands_implement_service_command_protocol() -> None:
 def test_ebt_cli_docframe_check_passes_and_fails_with_distinct_exit_codes(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """docframe check returns 0 on synced docs, 1 on frame failures, and 2 on STATE-GUARD errors."""
+    """docframe check should return 0 on synced docs, 1 on frame failures, and 2 on STATE-GUARD errors."""
     clean_root = _seed_docframe_workspace(tmp_path / "clean", synced=True)
     stale_root = _seed_docframe_workspace(tmp_path / "stale", synced=False)
     missing_root = tmp_path / "does_not_exist"
@@ -340,7 +340,7 @@ def test_ebt_cli_docframe_check_passes_and_fails_with_distinct_exit_codes(
 def test_ebt_cli_docframe_update_json_uses_schema_v1_and_keeps_compat_keys(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """H3(c): docframe update --format json emits schema_version=1 via report_to_dict plus legacy keys."""
+    """H3(c): docframe update --format json should emit schema_version=1 via report_to_dict plus legacy keys."""
     root = _seed_docframe_workspace(tmp_path / "upd", synced=False)
 
     def _run_update() -> dict[str, Any]:
@@ -383,7 +383,7 @@ def test_ebt_cli_docframe_update_json_uses_schema_v1_and_keeps_compat_keys(
 def test_ebt_cli_docensurance_check_exit_codes_excludes_and_json(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """docensurance check returns 0 on pass, 1 on DOC-OUT failure, 2 on missing path, and respects --exclude."""
+    """docensurance check should return 0 on pass, 1 on DOC-OUT failure, 2 on missing path, and respect --exclude."""
     ok_root = _seed_docensurance_workspace(tmp_path / "de_ok", passing=True)
     fail_root = _seed_docensurance_workspace(tmp_path / "de_fail", passing=False)
     (ok_root / "drafts").mkdir()
@@ -444,7 +444,7 @@ def test_ebt_cli_docensurance_check_exit_codes_excludes_and_json(
 
 
 def test_ebt_docensurance_module_entrypoint_executes_cleanly(tmp_path: Path) -> None:
-    """python -m qb_cubie.core.services.doc_ensurance check runs cleanly without RuntimeWarning."""
+    """python -m qb_cubie.core.services.doc_ensurance check should run without RuntimeWarning."""
     root = _seed_docensurance_workspace(tmp_path / "de_mod", passing=True)
 
     def _run_module() -> dict[str, Any]:
@@ -485,7 +485,7 @@ def test_ebt_docensurance_module_entrypoint_executes_cleanly(tmp_path: Path) -> 
 
 
 def test_ebt_cli_top_level_help_imports_zero_services() -> None:
-    """H5: qb-cubie --help lists docframe and docensurance without importing any service package."""
+    """H5: qb-cubie --help should list docframe and docensurance without importing any service package."""
 
     def _probe() -> dict[str, Any]:
         res = _run_subprocess_with_blocked_modules(
@@ -507,7 +507,7 @@ def test_ebt_cli_top_level_help_imports_zero_services() -> None:
 
 
 def test_ebt_cli_docframe_does_not_import_sibling_services(tmp_path: Path) -> None:
-    """Mutant M7: docframe --help and docframe check run cleanly with doc_ensurance blocked."""
+    """Mutant M7: docframe --help and docframe check should run with doc_ensurance blocked."""
     root = _seed_docframe_workspace(tmp_path / "iso_df", synced=True)
 
     def _probe() -> dict[str, Any]:
@@ -534,7 +534,7 @@ def test_ebt_cli_docframe_does_not_import_sibling_services(tmp_path: Path) -> No
 
 
 def test_ebt_cli_docensurance_does_not_import_sibling_services(tmp_path: Path) -> None:
-    """H5: docensurance --help and docensurance check run cleanly with doc_frame blocked."""
+    """H5: docensurance --help and docensurance check should run with doc_frame blocked."""
     root = _seed_docensurance_workspace(tmp_path / "iso_de", passing=True)
 
     def _probe() -> dict[str, Any]:

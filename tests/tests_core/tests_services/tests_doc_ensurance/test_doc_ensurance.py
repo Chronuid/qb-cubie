@@ -51,8 +51,8 @@ def run_ensurance(
 # ======================================================================================================================
 def test_ebt_valid_single_and_interleaved_markdown():
     """
-    Gesetz: Beliebige Markdown-Elemente (Überschriften, Listen, Fließtext) außerhalb der
-    direkten Anker-Nachbarschaft (Pre/Post) dürfen weder Fehlalarme auslösen noch die
+    Erwartung: Beliebige Markdown-Elemente (Überschriften, Listen, Fließtext) außerhalb der
+    direkten Anker-Nachbarschaft (Pre/Post) sollten weder Fehlalarme auslösen noch die
     Code-Ausführung beeinflussen.
     """
     minimal_valid = (
@@ -101,8 +101,8 @@ def test_ebt_valid_single_and_interleaved_markdown():
 # ======================================================================================================================
 def test_ebt_structural_pattern_violations():
     """
-    Gesetz: Jeder Python-Ankerblock, dem die geforderte Pre-Erklärung oder das
-    nachfolgende Post-Ergebnis fehlt, erzeugt eine strukturelle Diagnose mit Zeilenbezug.
+    Erwartung: Jeder Python-Ankerblock, dem die geforderte Pre-Erklärung oder das
+    nachfolgende Post-Ergebnis fehlt, sollte eine strukturelle Diagnose mit Zeilenbezug erzeugen.
     """
     missing_pre_explanation = (
         "```python\n"
@@ -157,11 +157,11 @@ def test_ebt_structural_pattern_violations():
 # ======================================================================================================================
 def test_ebt_explicit_session_state_sharing_and_interleaving():
     """
-    Gesetz:
-    1. Blöcke mit identischem `session=<id>` teilen sich Variablen, Imports und das
-       Dateisystem (CWD in TempFS) über beliebiges Zwischen-Markdown hinweg.
+    Erwartung:
+    1. Blöcke mit identischem `session=<id>` sollten sich Variablen, Imports und das
+       Dateisystem (CWD in TempFS) über beliebiges Zwischen-Markdown hinweg teilen.
     2. Verschiedene Sessions (`session=a` vs. `session=b`) und ungetaggte Blöcke
-       bleiben voneinander isoliert.
+       sollten voneinander isoliert bleiben.
     """
     interleaved_sessions_doc = (
         "Startet Session A und schreibt eine Datei in den Arena-Workspace.\n\n"
@@ -221,8 +221,8 @@ def test_ebt_explicit_session_state_sharing_and_interleaving():
 # ======================================================================================================================
 def test_ebt_custom_developer_pattern_injection():
     """
-    Gesetz: Andere Entwickler können ein eigenes Muster (z.B. ohne Erklärung,
-    Output als ```text-Block statt <details>) in DocEnsurance einspeisen.
+    Erwartung: Andere Entwickler sollten ein eigenes Muster (z.B. ohne Erklärung,
+    Output als ```text-Block statt <details>) in DocEnsurance einspeisen können.
     """
     custom_pattern = ExamplePattern(
         name="minimal-fence-pattern",
@@ -257,13 +257,13 @@ def test_ebt_custom_developer_pattern_injection():
 
 
 # ======================================================================================================================
-# 5. ÄQUIVALENZKLASSE: FUNKTIONALE LAUFZEIT-VERIFIKATION & REPORTER-INTEGRATION
+# 5. ÄQUIVALENZKLASSE: FUNKTIONALE LAUFZEIT-PRÜFUNG & REPORTER-INTEGRATION
 # ======================================================================================================================
 def test_ebt_runtime_mismatch_and_exception_detection():
     """
-    Gesetz: Weicht der reale stdout vom dokumentierten Ergebnis ab oder wirft das
-    Snippet einen unerwarteten Laufzeitfehler, schlägt der Check fehl; mit aktivem
-    PytestReporter wird ein AssertionError ausgelöst.
+    Erwartung: Weicht der reale stdout vom dokumentierten Ergebnis ab oder wirft das
+    Snippet einen unerwarteten Laufzeitfehler, sollte der Check fehlschlagen; mit aktivem
+    PytestReporter sollte ein AssertionError ausgelöst werden.
     """
     wrong_output_doc = (
         "Diese Berechnung verspricht 100, liefert aber 99.\n\n"
@@ -330,8 +330,8 @@ def test_ebt_runtime_mismatch_and_exception_detection():
 # ======================================================================================================================
 def test_ebt_state_guards_on_invalid_inputs():
     """
-    Gesetz: Ungültige Eingaben (nicht existierende Pfade, falscher Target-Typ, leerer String)
-    werden vor dem Start der Arena durch explizite STATE-GUARDs abgefangen.
+    Erwartung: Ungültige Eingaben (nicht existierende Pfade, falscher Target-Typ, leerer String)
+    sollten vor dem Start der Arena durch explizite STATE-GUARDs abgefangen werden.
     """
     EBT(
         target=run_ensurance,
@@ -365,11 +365,11 @@ def test_ebt_state_guards_on_invalid_inputs():
 # ======================================================================================================================
 def test_ebt_expected_exceptions_in_docs():
     """
-    Gesetz:
-    1. Mit `raises=<Exc>` getaggte Snippets bestehen, wenn die Exception (oder eine Subklasse)
+    Erwartung:
+    1. Mit `raises=<Exc>` getaggte Snippets sollten bestehen, wenn die Exception (oder eine Subklasse)
        geworfen wird und ihre Textrepräsentation dem <details>-Ergebnis entspricht.
-    2. Eine aktive Session (`session=alpha`) bleibt nach einer erwarteten Exception intakt.
-    3. Bleibt die erwartete Exception aus oder hat sie den falschen Typ, meldet DocEnsurance `DOC-RAISE`.
+    2. Eine aktive Session (`session=alpha`) sollte nach einer erwarteten Exception intakt bleiben.
+    3. Bleibt die erwartete Exception aus oder hat sie den falschen Typ, sollte DocEnsurance `DOC-RAISE` melden.
     """
     valid_raises_in_session = (
         "Schritt 1 legt eine Liste in der Session `alpha` an.\n\n"
@@ -475,7 +475,7 @@ def run_directory_ensurance() -> dict[str, Any]:
         encoding="utf-8",
     )
 
-    # Datei 2 nutzt ebenfalls den Namen session=demo, darf x aus guide_a.md aber NICHT sehen
+    # Datei 2 nutzt ebenfalls den Namen session=demo, sollte x aus guide_a.md aber NICHT sehen
     (docs_dir / "sub" / "guide_b.md").write_text(
         "Erklärung in Guide B mit gleichnamiger Session demo.\n\n"
         "```python session=demo\n"
@@ -485,7 +485,7 @@ def run_directory_ensurance() -> dict[str, Any]:
         encoding="utf-8",
     )
 
-    # Datei 3 liegt in .venv (DEFAULT_EXCLUDES) und wäre ein Strukturfehler, muss aber ignoriert werden
+    # Datei 3 liegt in .venv (DEFAULT_EXCLUDES) und wäre ein Strukturfehler, sollte aber ignoriert werden
     (docs_dir / ".venv" / "broken.md").write_text(
         "```python\nprint('unexplained in venv')\n```",
         encoding="utf-8",
@@ -496,9 +496,9 @@ def run_directory_ensurance() -> dict[str, Any]:
 
 def test_ebt_directory_crawling_and_cross_file_session_isolation():
     """
-    Gesetz: Beim Scannen eines Verzeichnisses werden alle *.md-Dateien außerhalb von
-    DEFAULT_EXCLUDES geprüft, wobei gleichnamige Session-Tags (`session=demo`) in
-    unterschiedlichen Dateien strikt getrennte Arena-Sessions erhalten.
+    Erwartung: Beim Scannen eines Verzeichnisses sollten alle *.md-Dateien außerhalb von
+    DEFAULT_EXCLUDES geprüft werden, wobei gleichnamige Session-Tags (`session=demo`) in
+    unterschiedlichen Dateien strikt getrennte Arena-Sessions erhalten sollten.
     """
     EBT(
         target=run_directory_ensurance,
@@ -560,9 +560,9 @@ def run_default_project_ensurance(with_pyproject: bool = False, start_in_subdir:
 
 def test_ebt_default_project_and_string_path_resolution():
     """
-    Gesetz: DocEnsurance löst target=None standardmäßig auf das gesamte Projekt-Root
-    (alle Ordner inkl. Root-Dateien) auf, während einzeilige Pfad-Strings ('docs',
-    'docs/guide.md') gezielt nur das angegebene Dateisystemziel prüfen.
+    Erwartung: DocEnsurance sollte target=None standardmäßig auf das gesamte Projekt-Root
+    (alle Ordner inkl. Root-Dateien) auflösen, während einzeilige Pfad-Strings ('docs',
+    'docs/guide.md') gezielt nur das angegebene Dateisystemziel prüfen sollten.
     """
     EBT(
         target=run_string_path_ensurance,

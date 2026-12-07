@@ -84,7 +84,7 @@ def run_with_custom_reporter(passed: bool):
 
 @pytest.mark.parametrize("passed", [True, False], ids=["pass", "fail"])
 def test_custom_reporter_receives_original_result_once(passed):
-    """A failed review also reaches the reporter without an internal assertion."""
+    """A failed review should also reach the reporter without an internal assertion."""
     EBT(
         target=run_with_custom_reporter,
         pre=WorldState(args=(passed,)),
@@ -283,7 +283,7 @@ def test_pytest_reporter_enforces_assertions_under_python_optimize(
     opt_flag: str,
     expected: dict[str, object],
 ) -> None:
-    """BUG-002: PytestReporter must deterministically raise AssertionError even under python -O/-OO."""
+    """BUG-002: PytestReporter should raise AssertionError even under python -O/-OO."""
     EBT(
         target=run_reporter_under_python_optimize,
         pre=WorldState(args=(kind, opt_flag)),

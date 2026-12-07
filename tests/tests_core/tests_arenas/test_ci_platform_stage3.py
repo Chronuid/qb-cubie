@@ -1,6 +1,6 @@
 """Frozen Red-Phase contracts for CI-Matrix Stage 3 (run 44735125009 / 98bf4247).
 
-These contracts intentionally have no xfail markers: they freeze the confirmed
+These contracts intentionally have no xfail markers: they freeze the observed
 cross-platform failures observed on macos-15 and windows-2022 before Green-Phase edits.
 """
 
@@ -26,7 +26,7 @@ BENCHMARKS_DATA = BENCHMARKS_SRC / "cubie_benchmarks" / "data"
 
 @pytest.mark.parametrize("platform", ["linux", "darwin", "win32"])
 def test_src_mypy_passes_for_all_ci_platforms(platform: str) -> None:
-    """Verify strict mypy with --warn-unreachable passes for Linux, macOS, and Windows."""
+    """Check whether strict mypy with --warn-unreachable passes for Linux, macOS, and Windows."""
     result = subprocess.run(
         [
             sys.executable, "-m", "mypy",
@@ -52,7 +52,7 @@ def test_src_mypy_passes_for_all_ci_platforms(platform: str) -> None:
 def test_relocation_rewrites_windows_python_exe_text_shebangs(
     tmp_path: Path, interpreter: str, line_ending: bytes,
 ) -> None:
-    """Verify Scripts/<tool> shebangs targeting python.exe/pythonw.exe (e.g. dill) relocate cleanly."""
+    """Check whether Scripts/<tool> shebangs targeting python.exe/pythonw.exe (e.g. dill) relocate."""
     base = tmp_path / "base_env"
     clone = tmp_path / "clone_env"
     (base / "Scripts").mkdir(parents=True)
@@ -70,7 +70,7 @@ def test_relocation_rewrites_windows_python_exe_text_shebangs(
 
 
 def test_relocation_rewrites_crlf_shell_trampoline(tmp_path: Path) -> None:
-    """Verify CRLF shell trampolines written on Windows relocate without rejecting the header."""
+    """Check whether CRLF shell trampolines written on Windows relocate without rejecting the header."""
     base = tmp_path / "base_env"
     clone = tmp_path / "clone_env"
     (base / "bin").mkdir(parents=True)
@@ -89,7 +89,7 @@ def test_relocation_rewrites_crlf_shell_trampoline(tmp_path: Path) -> None:
 
 
 def test_relocation_rejects_non_executable_unsupported_shebang_script(tmp_path: Path) -> None:
-    """Verify extensionless unsupported shebang scripts are rejected even without POSIX +x bits."""
+    """Check whether extensionless unsupported shebang scripts are rejected even without POSIX +x bits."""
     base = tmp_path / "base_env"
     clone = tmp_path / "clone_env"
     (base / "Scripts").mkdir(parents=True)
@@ -109,7 +109,7 @@ def test_relocation_rejects_non_executable_unsupported_shebang_script(tmp_path: 
 def test_smoke_benchmark_solution_matches_acceptance_under_crlf_default_write_text(
     tmp_path: Path, monkeypatch,
 ) -> None:
-    """Verify index-initial solution passes byte-exact acceptance when default write_text emits CRLF."""
+    """Check whether index-initial solution passes byte-exact acceptance when default write_text emits CRLF."""
     scenario = BENCHMARKS_DATA / "smoke" / "scenarios" / "index-initial"
     solution_src = (scenario / "evaluator" / "solution.py.txt").read_text(encoding="utf-8")
     acceptance_src = (scenario / "evaluator" / "acceptance.py.txt").read_text(encoding="utf-8")
@@ -142,7 +142,7 @@ def test_smoke_benchmark_solution_matches_acceptance_under_crlf_default_write_te
 
 
 def test_benchmark_templates_use_explicit_lf_newline_when_writing_text() -> None:
-    """Verify all smoke and base scenario templates pass explicit newline= to write_text."""
+    """Check whether all smoke and base scenario templates pass explicit newline= to write_text."""
     offenders: list[str] = []
     call_pattern = re.compile(r"\.write_text\(([^)]*)\)")
     for suite in ("smoke", "base"):
@@ -157,7 +157,7 @@ def test_benchmark_templates_use_explicit_lf_newline_when_writing_text() -> None
 
 
 def test_benchmark_wheel_hash_uses_url2pathname_for_windows_file_urls(tmp_path: Path, monkeypatch) -> None:
-    """Verify cubie_benchmarks wheel_hash resolves file:// URLs through url2pathname."""
+    """Check whether cubie_benchmarks wheel_hash resolves file:// URLs through url2pathname."""
     if str(BENCHMARKS_SRC) not in sys.path:
         sys.path.insert(0, str(BENCHMARKS_SRC))
     files_mod = importlib.import_module("cubie_benchmarks.reporting._files")

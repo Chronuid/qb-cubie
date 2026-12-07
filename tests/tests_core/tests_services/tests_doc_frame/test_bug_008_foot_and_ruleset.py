@@ -1,4 +1,4 @@
-"""**Tries to** specify BUG-008 contracts: optional_foot, curated/manual foot preservation, rule decoupling, and single-instance rules=."""
+"""Check BUG-008 contracts: optional_foot, curated/manual foot preservation, rule decoupling, and single-instance rules=."""
 
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ class _LegacyFileCheckProbe:
     context_key = "legacy"
 
     def prepare_context(self, target: str | Path, excludes: Sequence[str], patterns: Sequence[Any]) -> str:
-        """Return a marker string proving legacy prepare_context was called."""
+        """Return a marker string indicating legacy prepare_context was called."""
         _ = (target, excludes, patterns)
         return "legacy_ctx"
 
@@ -209,7 +209,7 @@ def _diag_summary(report: Any) -> list[tuple[str, str, str]]:
     ids=["frame-1-strict", "frame-2-optional", "frame-3-optional"],
 )
 def test_ebt_m1_preset_optional_foot_flags(pattern: FramePattern, expected_optional: bool) -> None:
-    """Mutant M1: Standard presets expose exact optional_foot booleans."""
+    """Mutant M1: Standard presets should expose exact optional_foot booleans."""
 
     def read_flag() -> bool:
         return pattern.optional_foot
@@ -223,7 +223,7 @@ def test_ebt_m1_preset_optional_foot_flags(pattern: FramePattern, expected_optio
 
 @pytest.mark.parametrize("bad_optional", [1, "true", None], ids=["int-1", "str-true", "none"])
 def test_ebt_m1_frame_pattern_optional_foot_state_guard(bad_optional: Any) -> None:
-    """Mutant M1: FramePattern.optional_foot rejects non-bool values with TypeError STATE-GUARD."""
+    """Mutant M1: FramePattern.optional_foot should reject non-bool values with TypeError STATE-GUARD."""
 
     def construct_invalid(value: Any) -> FramePattern:
         kwargs: dict[str, Any] = {"id": "CUSTOM_OPT", "optional_foot": value}
@@ -255,7 +255,7 @@ def test_ebt_m1_frame_pattern_optional_foot_state_guard(bad_optional: Any) -> No
 def test_ebt_m2_curated_footer_checked_and_preserved_byte_identical(
     preset_id: str, leading_blank: bool
 ) -> None:
-    """Mutant M2: Curated foot links pass REPO_DOCFRAME_RULES and stay byte-identical across DocFrame.update()."""
+    """Mutant M2: Curated foot links should pass REPO_DOCFRAME_RULES and stay byte-identical across DocFrame.update()."""
     links = _curated_links_for(preset_id)
     sep = "\n\n" if leading_blank else "\n"
     foot_block = f'<!-- qb:frame id="{preset_id}" zone="foot" -->{sep}{links}\n<!-- /qb:frame -->\n'
@@ -318,7 +318,7 @@ def test_ebt_m2_curated_footer_checked_and_preserved_byte_identical(
     ids=["frame2-manual-empty", "frame2-manual-centered", "frame3-manual-empty", "frame3-manual-centered"],
 )
 def test_ebt_m3_manual_mode_preserves_empty_and_centered_foot(preset_id: str, variant: str) -> None:
-    """Mutant M3: mode='manual' preserves empty and <div align='center'>+cubie-small.png footers on FRAME_2/3."""
+    """Mutant M3: mode='manual' should preserve empty and <div align='center'>+cubie-small.png footers on FRAME_2/3."""
     if variant == "empty":
         foot_block = f'<!-- qb:frame id="{preset_id}" zone="foot" mode="manual" -->\n<!-- /qb:frame -->\n'
     else:
@@ -371,7 +371,7 @@ def test_ebt_m3_manual_mode_preserves_empty_and_centered_foot(preset_id: str, va
 
 @pytest.mark.parametrize("action", ["update", "check"])
 def test_ebt_m3_invalid_foot_mode_raises_state_guard(action: str) -> None:
-    """Mutant M3: Invalid foot mode attribute raises ValueError STATE-GUARD."""
+    """Mutant M3: Invalid foot mode attribute should raise ValueError STATE-GUARD."""
     foot_block = '<!-- qb:frame id="CUBIE_DOC_FRAME_2" zone="foot" mode="invalid" -->\n<!-- /qb:frame -->\n'
 
     def trigger_invalid_mode(op: str) -> Any:
@@ -402,7 +402,7 @@ def test_ebt_m3_invalid_foot_mode_raises_state_guard(action: str) -> None:
 
 @pytest.mark.parametrize("action", ["update", "check"])
 def test_ebt_m4_strict_frame_1_rejects_manual_mode(action: str) -> None:
-    """Mutant M4: mode='manual' on strict CUBIE_DOC_FRAME_1 raises ValueError STATE-GUARD."""
+    """Mutant M4: mode='manual' on strict CUBIE_DOC_FRAME_1 should raise ValueError STATE-GUARD."""
     foot_block = '<!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" mode="manual" -->\n[QA](./GUIDE_Quality-Assurance.md)\n<!-- /qb:frame -->\n'
 
     def trigger_strict_manual(op: str) -> Any:
@@ -443,7 +443,7 @@ def test_ebt_m4_strict_frame_1_rejects_manual_mode(action: str) -> None:
 def test_ebt_m4_strict_frame_1_still_normalizes_and_flags_foot(
     foot_inner: str, expected_rules: list[tuple[str, str, str]]
 ) -> None:
-    """Mutant M4: Strict CUBIE_DOC_FRAME_1 without mode flags curated/empty foot and normalizes via update()."""
+    """Mutant M4: Strict CUBIE_DOC_FRAME_1 without mode should flag curated/empty foot and normalize via update()."""
     foot_block = f'<!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->\n{foot_inner}\n<!-- /qb:frame -->\n'
 
     def run_strict_check_and_update() -> dict[str, Any]:
@@ -539,7 +539,7 @@ def test_ebt_m5_auto_signature_default_empty_and_mode_auto(
     foot_inner: str,
     expected_before_diags: list[tuple[str, str, str]],
 ) -> None:
-    """Mutant M5: Empty default foot, stale auto-signature, and mode='auto' update to STD_FOOTER_BLOCKS."""
+    """Mutant M5: Empty default foot, stale auto-signature, and mode='auto' should update to STD_FOOTER_BLOCKS."""
     foot_block = f'<!-- qb:frame id="{preset_id}" zone="foot"{attr_part} -->\n{foot_inner}\n<!-- /qb:frame -->\n'
 
     def run_auto_flow() -> dict[str, Any]:
@@ -600,7 +600,7 @@ def test_ebt_m5_auto_signature_default_empty_and_mode_auto(
     ids=["footless-frame-2", "footless-frame-3"],
 )
 def test_ebt_m6_footless_frame_2_and_3_pass_with_warning(preset_id: str, expected_file: str) -> None:
-    """Mutant M6: Omitting zone='foot' on FRAME_2/3 emits DOCFRAME-FOOT-LINKS warning and passes."""
+    """Mutant M6: Omitting zone='foot' on FRAME_2/3 should emit DOCFRAME-FOOT-LINKS warning and pass."""
 
     def run_footless() -> dict[str, Any]:
         root = Path.cwd()
@@ -657,7 +657,7 @@ def test_ebt_m6_docframe_missing_require_foot_matrix(
     expected_passed: bool,
     expected_diags: list[tuple[str, str, str]],
 ) -> None:
-    """Mutant M6: DocFrameMissing(require_foot=None|True|False) enforces preset optionality and router requirement."""
+    """Mutant M6: Check whether DocFrameMissing(require_foot=None|True|False) applies preset optionality and router requirement."""
 
     def run_missing_matrix() -> dict[str, Any]:
         root = Path.cwd()
@@ -686,7 +686,7 @@ def test_ebt_m6_docframe_missing_require_foot_matrix(
 
 @pytest.mark.parametrize("bad_require_foot", ["yes", 1], ids=["str-yes", "int-1"])
 def test_ebt_m6_docframe_missing_require_foot_state_guard(bad_require_foot: Any) -> None:
-    """Mutant M6: DocFrameMissing.require_foot rejects non-bool values with TypeError STATE-GUARD."""
+    """Mutant M6: DocFrameMissing.require_foot should reject non-bool values with TypeError STATE-GUARD."""
 
     def construct_missing(value: Any) -> DocFrameMissing:
         kwargs: dict[str, Any] = {"require_foot": value}
@@ -738,7 +738,7 @@ def test_ebt_m6_docframe_missing_require_foot_state_guard(bad_require_foot: Any)
 def test_ebt_m7_footless_docs_still_check_head_and_router_anti_vacuous_pass(
     preset_id: str, fault_kind: str, expected_diags: list[tuple[str, str, str]]
 ) -> None:
-    """Mutant M7: Footless FRAME_2/3 still fail deterministically on broken provenance, head, or router."""
+    """Mutant M7: Footless FRAME_2/3 should still fail consistently on broken provenance, head, or router."""
 
     def run_anti_vacuous() -> dict[str, Any]:
         root = Path.cwd()
@@ -769,7 +769,7 @@ def test_ebt_m7_footless_docs_still_check_head_and_router_anti_vacuous_pass(
 
 @pytest.mark.parametrize("use_custom_strict_pattern", [False, True], ids=["frame2-profile", "custom-strict-profile"])
 def test_ebt_m7_decoupled_profile_without_allow_empty_foot_passes(use_custom_strict_pattern: bool) -> None:
-    """Mutant M7: Decoupled FrameRuleProfile with DocFrameFootLinks(warning) passes empty foot without allow_empty_foot."""
+    """Mutant M7: Decoupled FrameRuleProfile with DocFrameFootLinks(warning) should pass empty foot without allow_empty_foot."""
 
     def run_decoupled_profile() -> dict[str, Any]:
         root = Path.cwd()
@@ -843,7 +843,7 @@ def test_ebt_m7_decoupled_profile_without_allow_empty_foot_passes(use_custom_str
     ids=["frame2-broken-curated-link", "frame3-broken-curated-link"],
 )
 def test_ebt_m7_broken_link_in_curated_foot_reports_broken_route(preset_id: str, expected_file: str) -> None:
-    """Mutant M7: Broken local link in curated FRAME_2/3 foot reports DOCFRAME-BROKEN-ROUTE error."""
+    """Mutant M7: Broken local link in curated FRAME_2/3 foot should report DOCFRAME-BROKEN-ROUTE error."""
     foot_block = f'<!-- qb:frame id="{preset_id}" zone="foot" -->\n[Missing](./DOES_NOT_EXIST.md)\n<!-- /qb:frame -->\n'
 
     def run_broken_curated() -> dict[str, Any]:
@@ -892,7 +892,7 @@ def _build_docframe_rule_candidate(kind: str) -> Any:
     ids=["docframe-ruleset", "frame-rule-profile", "docframe-missing", "legacy-file-check"],
 )
 def test_ebt_m8_docframe_check_single_instance_rules_parity(kind: str) -> None:
-    """Mutant M8: DocFrame.check(rules=<single>) matches 1-tuple parity on both clean and faulty workspaces."""
+    """Mutant M8: DocFrame.check(rules=<single>) should match 1-tuple parity on both clean and faulty workspaces."""
 
     def run_parity() -> dict[str, Any]:
         clean_root = Path.cwd() / "clean"
@@ -945,7 +945,7 @@ def test_ebt_m8_docframe_check_single_instance_rules_parity(kind: str) -> None:
 
 
 def test_ebt_m8_docframe_check_rules_state_guards() -> None:
-    """Mutant M8: DocFrame.check rejects scalar/str/bytes/bool/int with TypeError and () with ValueError."""
+    """Mutant M8: DocFrame.check should reject scalar/str/bytes/bool/int with TypeError and () with ValueError."""
 
     def call_bad_type(bad_rules: Any) -> Any:
         root = Path.cwd()
@@ -1000,7 +1000,7 @@ def _build_doc_ensurance_candidate(kind: str) -> Any:
     ids=["doc-ruleset", "doc-rule", "workspace-rule", "file-check", "cst-linter"],
 )
 def test_ebt_m8_doc_ensurance_single_instance_rules_parity(kind: str) -> None:
-    """Mutant M8: DocEnsurance(rules=<single>) matches 1-tuple rule IDs and diagnostics parity."""
+    """Mutant M8: DocEnsurance(rules=<single>) should match 1-tuple rule IDs and diagnostics parity."""
 
     def run_parity() -> dict[str, Any]:
         root = Path.cwd()
@@ -1048,7 +1048,7 @@ def test_ebt_m8_doc_ensurance_single_instance_rules_parity(kind: str) -> None:
 
 
 def test_ebt_m8_doc_ensurance_rules_state_guards_and_empty_tuple_preserved() -> None:
-    """Mutant M8: DocEnsurance preserves rules=() (['DOC-OUT']) and rejects str/bytes/bool/int with TypeError STATE-GUARD."""
+    """Mutant M8: DocEnsurance should preserve rules=() (['DOC-OUT']) and reject str/bytes/bool/int with TypeError STATE-GUARD."""
 
     def call_bad_rules(bad_rules: Any) -> Any:
         return DocEnsurance(target=_EMPTY_OUT_CODE_DOC, rules=bad_rules, arena=TempFS(), reporter=None)

@@ -1,4 +1,4 @@
-"""Meta-Gate: Enforce BUG-012 PEP-561 py.typed packaging and consumer smoke contracts."""
+"""Meta-Gate: Check BUG-012 PEP-561 py.typed packaging and consumer smoke contracts."""
 
 from __future__ import annotations
 
@@ -297,7 +297,7 @@ def _imported_top_level_modules(tree: ast.Module) -> set[str]:
 
 
 def test_ebt_mp1_py_typed_marker_exists_and_is_empty() -> None:
-    """Mutant M-P1: src/qb_cubie/py.typed exists as a regular 0-byte PEP-561 marker file."""
+    """Mutant M-P1: src/qb_cubie/py.typed should exist as a regular 0-byte PEP-561 marker file."""
 
     def inspect_marker() -> dict[str, bool]:
         return _inspect_mp1_py_typed_marker(PY_TYPED_PATH)
@@ -317,7 +317,7 @@ def test_ebt_mp1_py_typed_marker_exists_and_is_empty() -> None:
 
 
 def test_ebt_mp2_pyproject_declares_pep561_package_data_and_classifier() -> None:
-    """Mutant M-P2: pyproject.toml includes qb_cubie py.typed package-data and Typing :: Typed."""
+    """Mutant M-P2: pyproject.toml should include qb_cubie py.typed package-data and Typing :: Typed."""
 
     def inspect_pyproject() -> dict[str, bool]:
         return _inspect_mp2_pyproject(PYPROJECT_PATH.read_text(encoding="utf-8"))
@@ -337,7 +337,7 @@ def test_ebt_mp2_pyproject_declares_pep561_package_data_and_classifier() -> None
 
 
 def test_ebt_mp3_check_wheel_zip_validator_enforces_empty_py_typed(tmp_path: Path) -> None:
-    """Mutant M-P3: verify_wheel_typing_marker accepts 0-byte qb_cubie/py.typed and rejects defects."""
+    """Mutant M-P3: verify_wheel_typing_marker should accept 0-byte qb_cubie/py.typed and reject defects."""
 
     def inspect_zip_validator() -> dict[str, bool]:
         mod = _load_check_wheel_module()
@@ -405,7 +405,7 @@ def test_ebt_mp3_check_wheel_zip_validator_enforces_empty_py_typed(tmp_path: Pat
 
 
 def test_ebt_mp4_public_base_exports_contract_matches_current_init() -> None:
-    """Mutant M-P4: check_wheel defines a forward-compatible public base-export contract from __init__."""
+    """Mutant M-P4: check_wheel should define a forward-compatible public base-export contract from __init__."""
 
     def inspect_public_exports_contract() -> dict[str, bool]:
         mod = _load_check_wheel_module()
@@ -491,7 +491,7 @@ def test_ebt_mp4_public_base_exports_contract_matches_current_init() -> None:
 
 
 def test_ebt_mp5_consumer_mypy_command_is_cross_platform_and_strict(tmp_path: Path) -> None:
-    """Mutant M-P5: consumer mypy avoids /dev/null and untyped relaxation, and catches untyped/Any mutants."""
+    """Mutant M-P5: consumer mypy should avoid /dev/null and untyped relaxation, and catch untyped/Any mutants."""
 
     def inspect_consumer_mypy_contract() -> dict[str, bool]:
         source = CHECK_WHEEL_PATH.read_text(encoding="utf-8")
@@ -538,7 +538,7 @@ def test_ebt_mp5_consumer_mypy_command_is_cross_platform_and_strict(tmp_path: Pa
             target_python=sample_target,
         )
 
-        # Synthetic pipless venv 1: qb_cubie WITHOUT py.typed must fail in verify_consumer_mypy.
+        # Synthetic pipless venv 1: qb_cubie WITHOUT py.typed should fail in verify_consumer_mypy.
         vpy_missing, purelib_missing = _create_pipless_venv(tmp_path / "venv-missing-marker")
         pkg_missing = purelib_missing / "qb_cubie"
         pkg_missing.mkdir(parents=True, exist_ok=True)
@@ -565,7 +565,7 @@ def test_ebt_mp5_consumer_mypy_command_is_cross_platform_and_strict(tmp_path: Pa
         )
 
         # Synthetic pipless venv 2: Any-typed qb_cubie WITH empty py.typed defeats positive checks
-        # but must be caught by the negative [assignment] counter-probe inside verify_consumer_mypy.
+        # but should be caught by the negative [assignment] counter-probe inside verify_consumer_mypy.
         vpy_any, purelib_any = _create_pipless_venv(tmp_path / "venv-any-mutant")
         pkg_any = purelib_any / "qb_cubie"
         pkg_any.mkdir(parents=True, exist_ok=True)
@@ -645,7 +645,7 @@ def test_ebt_mp5_consumer_mypy_command_is_cross_platform_and_strict(tmp_path: Pa
 
 
 def test_ebt_mp6_offline_consumer_mypy_accepts_installed_qb_cubie(tmp_path: Path) -> None:
-    """Mutant M-P6: offline consumer mypy accepts real qb_cubie exports and catches EBT-to-int assignment."""
+    """Mutant M-P6: offline consumer mypy should accept real qb_cubie exports and catch EBT-to-int assignment."""
 
     def inspect_offline_consumer_e2e() -> dict[str, bool]:
         venv_python, purelib = _create_pipless_venv(tmp_path / "consumer-venv")
@@ -719,7 +719,7 @@ def test_ebt_mp6_offline_consumer_mypy_accepts_installed_qb_cubie(tmp_path: Path
 
 
 def test_ebt_mp7_check_wheel_main_wires_all_consumer_checks() -> None:
-    """Mutant M-P7: scripts/check_wheel.py::main wires all three consumer checks in fail-fast order."""
+    """Mutant M-P7: scripts/check_wheel.py::main should wire all three consumer checks in fail-fast order."""
 
     def inspect_main_wiring() -> dict[str, bool]:
         source = CHECK_WHEEL_PATH.read_text(encoding="utf-8")
@@ -770,7 +770,7 @@ def test_ebt_mp7_check_wheel_main_wires_all_consumer_checks() -> None:
 
 
 def test_ebt_mp6_calibration_consumer_mypy_rejects_package_without_py_typed(tmp_path: Path) -> None:
-    """Calibration: isolated offline consumer mypy deterministically rejects qb_cubie without py.typed."""
+    """Calibration: isolated offline consumer mypy should consistently reject qb_cubie without py.typed."""
 
     def calibrate_untyped_rejection() -> dict[str, bool]:
         venv_python, purelib = _create_pipless_venv(tmp_path / "calibration-venv")

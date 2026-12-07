@@ -68,7 +68,7 @@ def exception_diff(post: WorldState, outcome: WorldState) -> dict[str, Any] | No
 
 
 def expected_exception_diff(expected: ExceptionExpectation, error: Exception | None) -> dict[str, Any] | None:
-    """Verify exception type and optional message match against an expected exception."""
+    """Check whether an observed exception matches the expected type and optional message."""
     matches = (
         qualified_name(expected.exception_type) in error.type_mro
         if isinstance(error, RemoteException) else isinstance(error, expected.exception_type)
@@ -156,7 +156,7 @@ def _check_lexical_depth(parts: tuple[str, ...], raw: str, field: str) -> None:
 
 
 def _confine_fs_path(outcome_root: Path, root_resolved: Path, relative: Any) -> Path:
-    """Walk path components, symlinks, and junctions to ensure confinement without dereferencing."""
+    """Walk path components, symlinks, and junctions to check confinement without dereferencing."""
     raw = validate_fs_key(relative, "post.fs")
     pending = deque(Path(raw).parts)
     current = root_resolved
@@ -178,7 +178,7 @@ def _confine_fs_path(outcome_root: Path, root_resolved: Path, relative: Any) -> 
 def _follow_confined_link(
     candidate: Path, current: Path, root_resolved: Path, raw: str, pending: deque[str], followed: int,
 ) -> tuple[Path, int]:
-    """Expand one workspace symlink into pending segments while enforcing confinement and loop limits."""
+    """Expand one workspace symlink into pending segments while checking confinement and loop limits."""
     followed += 1
     if followed > _MAX_SYMLINK_DEPTH:
         raise ValueError(f"STATE-GUARD: Invalid post.fs path '{raw}': symlink loop or excessive link depth.")
@@ -295,7 +295,7 @@ def cmp_regex(exp: re.Pattern[Any], act: Any) -> bool:
 
 
 def cmp_call(exp: Callable[..., Any], act: Any) -> bool:
-    """Safely evaluate a callable predicate without triggering broad exception warnings."""
+    """Evaluate a callable predicate and treat raised exceptions as mismatches."""
     try:
         return bool(exp(act))
     except (TypeError, ValueError, AttributeError, KeyError, IndexError):

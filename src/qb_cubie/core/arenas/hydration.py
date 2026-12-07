@@ -1,6 +1,6 @@
 """Copy trusted host inputs without writing outside the workspace."""
 
-# Sources and targets must be trusted; these checks do not guard concurrent changes.
+# Sources and targets are assumed to be trusted; these checks do not guard against concurrent changes.
 
 import shutil
 from collections import deque

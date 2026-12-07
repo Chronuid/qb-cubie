@@ -1,7 +1,7 @@
 """EBT cases for GUTACHTEN.md, section 8, priority 1.4.
 
 Only Mypy's success/diagnostic exit codes (0/1) may yield diagnostics.
-Unexpected exits must propagate as tool errors, even with empty or parseable
+Unexpected exits should propagate as tool errors, even with empty or parseable
 output. These desired contracts deliberately have no xfail markers.
 """
 
@@ -101,7 +101,7 @@ def test_unexpected_exit_is_a_tool_error_not_an_analysis_result(
     assert case.run_trace is None
     message = str(error.value)
     assert "Mypy" in message
-    # A code of 2 must not accidentally match the source literal 42.
+    # A code of 2 should not accidentally match the source literal 42.
     assert re.search(rf"(?<![\w-]){returncode}(?!\w)", message)
     for argument in calls[0]:
         assert argument in message

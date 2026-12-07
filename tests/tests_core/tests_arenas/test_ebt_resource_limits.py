@@ -32,7 +32,7 @@ def _same_live_process(identity):
         fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
     except (FileNotFoundError, ProcessLookupError):
         return False
-    # Zombies no longer execute or hold pipes open; their parent must reap them.
+    # Zombies no longer execute or hold pipes open; their parent should reap them.
     return fields[19] == started and fields[0] != "Z"
 
 
@@ -45,7 +45,7 @@ def _identities(directory):
 
 
 def _probe(directory, config, *, watchdog=15):
-    """Never use Cubie's own timeout or cleanup to protect the test runner."""
+    """Avoid using Cubie's own timeout or cleanup to protect the test runner."""
     directory.mkdir()
     config = dict(config, directory=str(directory))
     config_path = directory / "config.json"
@@ -144,7 +144,7 @@ def _assert_output_limit(result):
     assert result.get("is_runtime_error") is True, result
     assert "output" in result["message"].lower() and "limit" in result["message"].lower(), result
     assert result["run_trace_present"] is False, result
-    # The error itself must not duplicate unbounded captured output.
+    # The error itself should not duplicate unbounded captured output.
     assert len(result["message"].encode()) < 8192, result
     _assert_clean(result)
 

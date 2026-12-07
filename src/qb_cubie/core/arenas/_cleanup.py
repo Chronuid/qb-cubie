@@ -1,4 +1,4 @@
-"""Safe read-only cleanup helpers for arena workspace teardown."""
+"""Read-only-aware cleanup helpers for arena workspace teardown."""
 
 import os
 import shutil

@@ -22,7 +22,7 @@ def validate_rule_severity(value: Any) -> str:
 
 
 def validate_bool_flag(value: Any, field: str) -> bool:
-    """Validate that value is strictly a bool while rejecting ints and other types."""
+    """Check whether value is a bool while rejecting ints and other types."""
     if type(value) is not bool:
         raise TypeError(f"STATE-GUARD: {field} must be a bool; received {type(value).__name__}.")
     return value
@@ -147,7 +147,7 @@ def is_none_constant(node: Optional[ast.AST]) -> bool:
 
 
 def is_bool_constant(node: Optional[ast.AST], expected: bool) -> bool:
-    """Return True when node is strictly the static bool literal expected."""
+    """Return True when node matches the expected static bool literal."""
     return isinstance(node, ast.Constant) and node.value is expected
 
 

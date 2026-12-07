@@ -66,7 +66,7 @@ def test_mypy_default_command_matches_explicit_default_options(
     simulated_mypy_process: Callable[..., list[list[str]]],
     tmp_path: Path,
 ) -> None:
-    """Default MyPy() and explicit false/None options produce the exact legacy CLI command."""
+    """Default MyPy() and explicit false/None options should produce the legacy CLI command."""
     clean_file = tmp_path / "clean.py"
     clean_file.write_text(CLEAN_SOURCE, encoding="utf-8")
     calls = simulated_mypy_process(0)
@@ -115,7 +115,7 @@ def test_mypy_warn_unreachable_and_check_untyped_defs_flag_order(
     simulated_mypy_process: Callable[..., list[list[str]]],
     tmp_path: Path,
 ) -> None:
-    """warn_unreachable and check_untyped_defs flags precede -c and Path targets."""
+    """warn_unreachable and check_untyped_defs flags should precede -c and Path targets."""
     target_file = tmp_path / "sample.py"
     target_file.write_text(UNTYPED_CLEAN_SOURCE, encoding="utf-8")
     calls = simulated_mypy_process(0)
@@ -172,7 +172,7 @@ def test_mypy_real_subprocess_detects_unreachable_code(
     source: str,
     kwargs: dict[str, Any],
 ) -> None:
-    """Real MyPy detects unreachable statements in both typed and untyped functions."""
+    """Real MyPy should detect unreachable statements in both typed and untyped functions."""
     linter = _build_mypy(**kwargs)
 
     def has_unreachable_error(diagnostics: list[LinterDiagnostic]) -> bool:
@@ -198,7 +198,7 @@ def test_mypy_real_subprocess_detects_unreachable_code(
 
 
 def test_mypy_real_subprocess_accepts_clean_untyped_function_with_options() -> None:
-    """Positive control: clean untyped function passes with warn_unreachable and check_untyped_defs."""
+    """Positive control: clean untyped function should pass with warn_unreachable and check_untyped_defs."""
     linter = _build_mypy(warn_unreachable=True, check_untyped_defs=True)
     result = EBT(
         target=linter.check,
@@ -240,7 +240,7 @@ def test_mypy_single_options_produce_expected_cli_flags(
     option_kwargs: dict[str, Any],
     expected_flags: list[str],
 ) -> None:
-    """Each MyPy option maps deterministically to its CLI flag sequence."""
+    """Each MyPy option should map consistently to its CLI flag sequence."""
     calls = simulated_mypy_process(0)
     linter = _build_mypy(executable="mypy-test-double", **option_kwargs)
 
@@ -269,7 +269,7 @@ def test_mypy_combined_options_preserve_canonical_order_and_sorted_excludes(
     simulated_mypy_process: Callable[..., list[list[str]]],
     tmp_path: Path,
 ) -> None:
-    """All options and sorted excludes appear in canonical order before the Path target."""
+    """All options and sorted excludes should appear in canonical order before the Path target."""
     cfg = tmp_path / "mypy.ini"
     cfg.write_text("[mypy]\n", encoding="utf-8")
     target_file = tmp_path / "mod.py"
@@ -317,7 +317,7 @@ def test_mypy_combined_options_preserve_canonical_order_and_sorted_excludes(
 
 
 def test_mypy_real_subprocess_strict_flags_untyped_definition() -> None:
-    """Real MyPy with strict=True rejects an untyped function with no-untyped-def."""
+    """Real MyPy with strict=True should reject an untyped function with no-untyped-def."""
     linter = _build_mypy(strict=True)
 
     def has_no_untyped_def(diagnostics: list[LinterDiagnostic]) -> bool:
@@ -340,7 +340,7 @@ def test_mypy_real_subprocess_strict_flags_untyped_definition() -> None:
 
 
 def test_mypy_real_subprocess_applies_config_file_and_extra_args(tmp_path: Path) -> None:
-    """Real MyPy honors both config_file and extra_args on untyped unreachable code."""
+    """Real MyPy should honor both config_file and extra_args on untyped unreachable code."""
     cfg = tmp_path / "strict_tests.ini"
     cfg.write_text(
         "[mypy]\nwarn_unreachable = True\ncheck_untyped_defs = True\n",
@@ -423,7 +423,7 @@ def test_mypy_init_state_guards_reject_invalid_options(
     kwargs: dict[str, Any],
     expected_exc: type[Exception],
 ) -> None:
-    """MyPy.__init__ enforces strict STATE-GUARDs on all configuration options."""
+    """Check whether MyPy.__init__ applies strict STATE-GUARDs on all configuration options."""
     result = EBT(
         target=_build_mypy,
         pre=WorldState(kwargs=kwargs),
@@ -440,7 +440,7 @@ def test_mypy_init_state_guards_reject_invalid_options(
     ids=["bare-str", "bytes", "none", "dict", "non-str-item"],
 )
 def test_mypy_register_excludes_state_guard(bad_excludes: Any) -> None:
-    """MyPy.register_excludes rejects bare strings, bytes, None, mappings, and non-str items."""
+    """MyPy.register_excludes should reject bare strings, bytes, None, mappings, and non-str items."""
     linter: Any = MyPy(executable="mypy-test-double")
     result = EBT(
         target=linter.register_excludes,
@@ -469,7 +469,7 @@ def test_mypy_real_subprocess_fail_closed_on_cli_or_format_errors(
     case_kind: str,
     expected_pattern: str,
 ) -> None:
-    """Invalid flags, missing config files, and pretty multiline output raise RuntimeError."""
+    """Invalid flags, missing config files, and pretty multiline output should raise RuntimeError."""
     if case_kind == "unknown-flag":
         linter = _build_mypy(extra_args=["--definitely-unknown-flag"])
         source = CLEAN_SOURCE
@@ -498,7 +498,7 @@ def test_mypy_command_escapes_regex_metacharacters_in_excludes(
     simulated_mypy_process: Callable[..., list[list[str]]],
     tmp_path: Path,
 ) -> None:
-    """Mutant M-R7-04: MyPy escapes regex metacharacters like dots in DEFAULT_EXCLUDES."""
+    """Mutant M-R7-04: MyPy should escape regex metacharacters like dots in DEFAULT_EXCLUDES."""
     target_dir = tmp_path / "pkg"
     target_dir.mkdir()
     calls = simulated_mypy_process(0)
@@ -524,7 +524,7 @@ def test_mypy_command_escapes_regex_metacharacters_in_excludes(
 
 
 def test_mypy_escapes_default_dot_excludes_for_pyvenv_files(tmp_path: Path) -> None:
-    """Mutant M-R7-04: AstLinter(MyPy) checks pyvenv.py and digit.py while excluding .venv and .git."""
+    """Mutant M-R7-04: AstLinter(MyPy) should check pyvenv.py and digit.py while excluding .venv and .git."""
     pkg = tmp_path / "pkg"
     venv_dir = pkg / ".venv"
     git_dir = pkg / ".git"

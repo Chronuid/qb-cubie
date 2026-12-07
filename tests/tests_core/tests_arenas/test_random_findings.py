@@ -33,7 +33,7 @@ def _execute_in_decontaminated_pyvenv(codec: Any) -> float:
 
 
 def test_ebt_pyvenv_codecs_enforce_decontams_during_runtime_imports() -> None:
-    """Verifies that all PyVenv IPC codecs block decontaminated runtime imports equally."""
+    """Check whether all PyVenv IPC codecs block decontaminated runtime imports equally."""
     EBT(
         target=_execute_in_decontaminated_pyvenv,
         pre=[

@@ -47,7 +47,7 @@ def _make_engine(backend, target, pre, post, arena=None):
         post=post,
         multiprocessing=True,
     )
-    # A fallback must not make a failed backend look successful.
+    # A fallback should not make a failed backend look successful.
     engine.MULTIPROCESSORS = [processor]
     assert processor.check_condition(engine.pre, engine.post)
     return engine
@@ -56,7 +56,7 @@ def _make_engine(backend, target, pre, post, arena=None):
 def _overlapping_file_operations(label, barrier, ready, release):
     workspace = Path.cwd()
     Path("output.txt").write_text(label, encoding="utf-8")
-    # Both workers must be inside their TempFS targets before either reads.
+    # Both workers should be inside their TempFS targets before either reads.
     barrier.wait(timeout=20)
     ready.set()
     if not release.wait(timeout=20):

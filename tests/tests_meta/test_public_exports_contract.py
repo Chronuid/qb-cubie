@@ -45,7 +45,7 @@ def _run_isolated_python(script: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_top_level_exports_expose_all_six_run6_symbols_with_exact_identity() -> None:
-    """Mutant M-R6-4: qb_cubie.__all__ and attributes resolve all six RUN-6 symbols to their canonical objects."""
+    """Mutant M-R6-4: qb_cubie.__all__ and attributes should resolve all six RUN-6 symbols to their canonical objects."""
     exported_list = list(qb_cubie.__all__)
     assert len(exported_list) == len(set(exported_list)), "Duplicate entries in qb_cubie.__all__"
 
@@ -57,7 +57,7 @@ def test_top_level_exports_expose_all_six_run6_symbols_with_exact_identity() -> 
 
 
 def test_core_package_exports_five_run6_core_symbols_symmetrically() -> None:
-    """Mutant M-R6-4: qb_cubie.core.__all__ and attributes mirror the five RUN-6 core symbols."""
+    """Mutant M-R6-4: qb_cubie.core.__all__ and attributes should mirror the five RUN-6 core symbols."""
     exported_list = list(qb_cubie_core.__all__)
     assert len(exported_list) == len(set(exported_list)), "Duplicate entries in qb_cubie.core.__all__"
 
@@ -69,7 +69,7 @@ def test_core_package_exports_five_run6_core_symbols_symmetrically() -> None:
 
 
 def test_importing_qb_cubie_keeps_doc_ensurance_strictly_lazy_with_services_blocked() -> None:
-    """Mutant M-R6-5: importing qb_cubie succeeds with services blocked and loads zero service or tk modules."""
+    """Mutant M-R6-5: importing qb_cubie should succeed with services blocked and load zero service or tk modules."""
     expected_top_level = tuple(sorted(RUN6_TOP_LEVEL_SYMBOLS))
     expected_core = tuple(sorted(RUN6_CORE_SYMBOLS))
     probe_script = (
@@ -101,7 +101,7 @@ def test_importing_qb_cubie_keeps_doc_ensurance_strictly_lazy_with_services_bloc
 
 
 def test_lazy_doc_ensurance_import_succeeds_with_doc_frame_blocked() -> None:
-    """Mutant M-R6-5: from qb_cubie import DocEnsurance resolves lazily without leaking doc_frame or tkinter."""
+    """Mutant M-R6-5: from qb_cubie import DocEnsurance should resolve lazily without leaking doc_frame or tkinter."""
     probe_script = (
         "import importlib, sys\n"
         "BLOCKED = ('qb_cubie.core.services.doc_frame', 'tkinter')\n"
@@ -131,7 +131,7 @@ def test_lazy_doc_ensurance_import_succeeds_with_doc_frame_blocked() -> None:
 
 
 def test_docframe_and_unknown_attributes_are_not_exported_on_qb_cubie() -> None:
-    """Mutant M-R6-6 (negative guard): DocFrame and unknown names stay absent and raise AttributeError."""
+    """Mutant M-R6-6 (negative guard): DocFrame and unknown names should stay absent and raise AttributeError."""
     assert "DocFrame" not in qb_cubie.__all__
     assert "DocFrame" not in qb_cubie_core.__all__
     assert not hasattr(qb_cubie, "DocFrame")

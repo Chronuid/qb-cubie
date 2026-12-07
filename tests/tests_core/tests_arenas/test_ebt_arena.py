@@ -7,7 +7,7 @@ import qb_cubie
 from qb_cubie import EBT, PyVenv, WorldState
 
 # ======================================================================================================================
-# These tests verify that the arenas are isolated from the host (cubie).
+# These tests check whether the arenas are isolated from the host (cubie).
 # Since Cubie has the pytest package installed, the empty arenas should not have access to it.
 
 def check_host_isolation():
@@ -53,7 +53,7 @@ def test_mp_arena_isolation_red():
     ).run()
 
 # ======================================================================================================================
-# These tests verify whether the arenas are isolated from one another.
+# These tests check whether the arenas are isolated from one another.
 # The cowsay package is not installed on the host (Cubie), but only in the cowsay_env arena;
 # therefore, the import should succeed in the cowsay_env arena and fail in the empty_qa_venv_1 arena.
 
@@ -89,7 +89,7 @@ def get_virtual_env_path():
 
 
 def verify_cloned_env_vars(original_path_str: str):
-    """Checks whether the environment variables in the sandbox correctly point to the clone."""
+    """Checks whether the environment variables in the sandbox point to the clone."""
     import os
     venv_path = os.environ.get("VIRTUAL_ENV")
     if not venv_path: return False
@@ -119,7 +119,7 @@ def test_default_pyvenv_execution():
 
 
 def test_default_pyvenv_resolves_outside_core_package(tmp_path, monkeypatch):
-    """Verifies the default PyVenv base lives outside qb_cubie and runs independently of CWD."""
+    """Check whether the default PyVenv base lives outside qb_cubie and runs independently of CWD."""
     package_root = Path(qb_cubie.__file__).resolve().parent
     default_arena = PyVenv()
     assert not default_arena.env_path.resolve().is_relative_to(package_root)
@@ -133,7 +133,7 @@ def test_default_pyvenv_resolves_outside_core_package(tmp_path, monkeypatch):
 
 
 def test_default_pyvenv_env_override(monkeypatch):
-    """Verifies QB_CUBIE_DEFAULT_ARENA redirects PyVenv() to an explicit provisioned base."""
+    """Check whether QB_CUBIE_DEFAULT_ARENA redirects PyVenv() to an explicit provisioned base."""
     monkeypatch.setenv("QB_CUBIE_DEFAULT_ARENA", str(Path("tests/.arenas/cowsay_env").resolve()))
     EBT(
         arena=PyVenv(),
@@ -150,7 +150,7 @@ def test_default_pyvenv_env_override(monkeypatch):
 
 
 def test_default_pyvenv_missing_base_fails_without_installing(tmp_path, monkeypatch):
-    """Verifies unprovisioned default arenas fail via STATE-GUARD without auto-creating venvs."""
+    """Check whether unprovisioned default arenas fail via STATE-GUARD without auto-creating venvs."""
     missing = tmp_path / "unprovisioned_default_arena"
     monkeypatch.setenv("QB_CUBIE_DEFAULT_ARENA", str(missing))
     with pytest.raises(RuntimeError, match="Base arena not found"):
@@ -162,7 +162,7 @@ def test_default_pyvenv_missing_base_fails_without_installing(tmp_path, monkeypa
     assert not missing.exists()
 
 def test_default_pyvenv_isolation():
-    """Verifies that the default arena is correctly loaded as a cloned, isolated 'cubie_arena_' environment."""
+    """Check whether the default arena is loaded as a cloned, isolated 'cubie_arena_' environment."""
     checks_actual_cubie_arena_or_not = lambda actual: actual is not None and "cubie_arena_" in actual
     EBT(
         arena=PyVenv(),
@@ -179,7 +179,7 @@ def test_arena_env_vars():
         pre=WorldState(args=(abs_original,)),
         post=WorldState(returns=True)
     ).run()
-    # 2. Post-test assertion: VIRTUAL_ENV must not have been modified on the host (outside the arena).
+    # 2. Post-test assertion: VIRTUAL_ENV should not have been modified on the host (outside the arena).
     assert os.environ.get("VIRTUAL_ENV") != abs_original
 
 
@@ -253,21 +253,21 @@ def test_arena_teardown_destroys_clone():
 
 
 # ======================================================================================================================
-# --- PROOF of WORKSPACE / '.venv' SEPARATION
+# --- CHECK of WORKSPACE / '.venv' SEPARATION
 # ======================================================================================================================
 
 def check_workspace_is_empty():
-    """Verifies that the workspace working directory contains no arena or IPC artifacts."""
+    """Check whether the workspace working directory contains no arena or IPC artifacts."""
     return sorted(p.name for p in Path.cwd().iterdir()) == []
 
 def check_no_system_folders_in_root():
-    """Verifies that system folders like bin or lib do not exist directly in the workspace root."""
+    """Check whether system folders like bin or lib are absent directly in the workspace root."""
     root = Path.cwd()
     # Checks whether one of the system folders typical of uv is located in the bare root directory
     return any((root / folder).exists() for folder in ["bin", "Scripts", "lib", "Lib"])
 
 def check_system_folders_in_venv():
-    """Verifies that the system folders are located in the separated VIRTUAL_ENV outside CWD."""
+    """Check whether the system folders are located in the separated VIRTUAL_ENV outside CWD."""
     venv_path = os.environ.get("VIRTUAL_ENV")
     if not venv_path:
         return False
@@ -279,7 +279,7 @@ def check_system_folders_in_venv():
     return has_bin and has_lib
 
 def check_virtual_env_var_mapping():
-    """Verifies that VIRTUAL_ENV points to the sibling .venv directory outside the workspace."""
+    """Check whether VIRTUAL_ENV points to the sibling .venv directory outside the workspace."""
     venv_path = os.environ.get("VIRTUAL_ENV")
     if not venv_path or "cubie_arena_" not in venv_path:
         return False
@@ -290,7 +290,7 @@ def check_virtual_env_var_mapping():
 # ======================================================================================================================
 
 def test_clean_workspace_excludes_venv_folder():
-    """Evidence 1: The default workspace root contains no .venv, phantom, or IPC files."""
+    """Check whether the default workspace root contains no .venv, phantom, or IPC files."""
     EBT(
         custom_id="proof_clean_venv_excluded",
         arena=PyVenv(),
@@ -299,7 +299,7 @@ def test_clean_workspace_excludes_venv_folder():
     ).run()
 
 def test_bugreport_workspace_excludes_venv_folder():
-    """Evidence 2: The linter workspace root contains no .venv, phantom, or IPC files."""
+    """Check whether the linter workspace root contains no .venv, phantom, or IPC files."""
     EBT(
         custom_id="proof_bugreport_venv_excluded",
         arena=PyVenv("tests/.arenas/linter_env"),
@@ -308,16 +308,16 @@ def test_bugreport_workspace_excludes_venv_folder():
     ).run()
 
 def test_workspace_root_is_clean():
-    """Evidence 3: The workspace root is clean and contains NO system libraries."""
+    """Check whether the workspace root contains no system libraries."""
     EBT(
         custom_id="proof_root_is_clean",
         arena=PyVenv(),
         target=check_no_system_folders_in_root,
-        post=WorldState(returns=False) # We expect False, as the root must be clean.
+        post=WorldState(returns=False) # Expect False, as the root should remain clean.
     ).run()
 
 def test_venv_contains_system_folders():
-    """Evidence 4: The system folders are physically located in the separated VIRTUAL_ENV."""
+    """Check whether the system folders are located in the separated VIRTUAL_ENV."""
     EBT(
         custom_id="proof_venv_is_populated",
         arena=PyVenv(),
@@ -326,7 +326,7 @@ def test_venv_contains_system_folders():
     ).run()
 
 def test_virtual_env_var_is_correct():
-    """Evidence 5: VIRTUAL_ENV targets the sibling .venv folder outside the workspace."""
+    """Check whether VIRTUAL_ENV targets the sibling .venv folder outside the workspace."""
     EBT(
         custom_id="proof_env_var_mapping",
         arena=PyVenv(),

@@ -1,4 +1,4 @@
-"""Reusable quality assurance and verification services built on the qb-cubie core."""
+"""Reusable quality assurance and checking services built on the qb-cubie core."""
 
 from importlib import import_module
 from typing import TYPE_CHECKING, Any

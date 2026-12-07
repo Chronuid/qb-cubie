@@ -2,7 +2,7 @@
 
 These regression cases deliberately assert the desired behavior without xfail.
 Independent pytest assertions prevent EBT's own quantifier logic from masking
-stale results. Historical snapshots must survive later runs and mutations of
+stale results. Historical snapshots should survive later runs and mutations of
 caller-owned data; this does not prescribe a particular frozen trace API.
 """
 

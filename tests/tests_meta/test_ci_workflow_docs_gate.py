@@ -1,4 +1,4 @@
-"""Meta-Gate: Enforce BUG-009 CI path classifier and docs-only workflow routing in .github/workflows/ci.yml."""
+"""Meta-Gate: Check BUG-009 CI path classifier and docs-only workflow routing in .github/workflows/ci.yml."""
 
 from __future__ import annotations
 
@@ -179,7 +179,7 @@ def _extract_run_blocks(workflow_text: str) -> list[str]:
 
 @pytest.mark.parametrize("raw_paths", [[], (), None], ids=["empty-list", "empty-tuple", "none"])
 def test_ebt_m9_classify_paths_empty_or_none_forces_full_matrix(raw_paths: Any) -> None:
-    """Mutant M9: Empty or None path collections fail safe to run_full_matrix=True."""
+    """Mutant M9: Empty or None path collections should fail safe to run_full_matrix=True."""
 
     def run_classify() -> dict[str, bool]:
         mod = _load_classifier_module()
@@ -217,7 +217,7 @@ def test_ebt_m9_classify_paths_empty_or_none_forces_full_matrix(raw_paths: Any) 
     ids=["docs-guide", "docs-asset", "root-readme", "root-known-issues", "root-changelog", "tests-readme"],
 )
 def test_ebt_m10_docs_only_allowlist_positive_paths(path: str) -> None:
-    """Mutant M10: Allowed docs paths route exclusively to the fast docs gate."""
+    """Mutant M10: Allowed docs paths should route exclusively to the fast docs gate."""
 
     def classify_single() -> dict[str, Any]:
         mod = _load_classifier_module()
@@ -269,7 +269,7 @@ def test_ebt_m10_docs_only_allowlist_positive_paths(path: str) -> None:
     ],
 )
 def test_ebt_m10_non_docs_paths_force_full_matrix(path: str) -> None:
-    """Mutant M10: Non-docs, test, config, traversal, and blank paths fail safe to full matrix."""
+    """Mutant M10: Non-docs, test, config, traversal, and blank paths should fail safe to full matrix."""
 
     def classify_single() -> dict[str, Any]:
         mod = _load_classifier_module()
@@ -294,7 +294,7 @@ def test_ebt_m10_non_docs_paths_force_full_matrix(path: str) -> None:
 
 
 def test_ebt_m10_mixed_and_multi_docs_lists() -> None:
-    """Mutant M10: Mixed docs+code lists force full matrix while pure multi-docs lists take docs gate."""
+    """Mutant M10: Mixed docs+code lists should force full matrix while pure multi-docs lists take docs gate."""
 
     def run_multi(paths: list[str]) -> dict[str, bool]:
         mod = _load_classifier_module()
@@ -374,7 +374,7 @@ def test_ebt_m10_mixed_and_multi_docs_lists() -> None:
 def test_ebt_m11_git_event_classification_and_github_output(
     scenario: str, expected_outputs: dict[str, str]
 ) -> None:
-    """Mutant M11: Classifier resolves push/pull_request git diffs safely and writes GITHUB_OUTPUT."""
+    """Mutant M11: Classifier should resolve push/pull_request git diffs and write GITHUB_OUTPUT."""
 
     def run_event_subprocess() -> dict[str, Any]:
         assert CLASSIFIER_PATH.is_file(), f"Missing CI classifier script: {CLASSIFIER_PATH}"
@@ -442,7 +442,7 @@ def test_ebt_m11_git_event_classification_and_github_output(
 
 
 def test_ebt_m12_ci_workflow_changes_job_contract() -> None:
-    """Mutant M12: ci.yml defines changes job with outputs, fetch-depth: 0, script call, and env-only context."""
+    """Mutant M12: ci.yml should define changes job with outputs, fetch-depth: 0, script call, and env-only context."""
 
     def inspect_changes_job() -> dict[str, bool]:
         text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -475,7 +475,7 @@ def test_ebt_m12_ci_workflow_changes_job_contract() -> None:
 
 
 def test_ebt_m12_ci_workflow_docs_job_contract() -> None:
-    """Mutant M12: ci.yml defines docs job on ubuntu-24.04 gated on run_docs_gate running doc gates."""
+    """Mutant M12: ci.yml should define docs job on ubuntu-24.04 gated on run_docs_gate running doc gates."""
 
     def inspect_docs_job() -> dict[str, bool]:
         text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -504,7 +504,7 @@ def test_ebt_m12_ci_workflow_docs_job_contract() -> None:
 
 
 def test_ebt_m12_ci_workflow_full_matrix_gating_permissions_and_runners() -> None:
-    """Mutant M12: wheel & tests jobs gate on run_full_matrix, permissions stay read-only, 3-OS matrix is active."""
+    """Mutant M12: wheel & tests jobs should gate on run_full_matrix, permissions should stay read-only, 3-OS matrix active."""
 
     def inspect_gating_and_security() -> dict[str, bool]:
         text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")

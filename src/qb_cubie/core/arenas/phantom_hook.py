@@ -106,7 +106,7 @@ class PhantomFinder(MetaPathFinder):
 
 @contextmanager
 def activate_hook(decontams: List[str]) -> Generator[PhantomFinder, None, None]:
-    """Encapsulates the injection of MetaPathFinders and inserts the hook (at position 0) to ensure priority during import."""
+    """Manage MetaPathFinder injection and insert the hook at position 0 to prioritize it during import."""
     finder = PhantomFinder(decontams)
     sys.meta_path.insert(0, finder)
     try:

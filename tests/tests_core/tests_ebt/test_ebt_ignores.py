@@ -57,7 +57,7 @@ def install_package(package: str) -> bool:
 # ======================================================================================================================
 
 def test_standard_fs_critical_red(reference_fs):
-    """Verifies: A newly created, non-ignored file correctly fails the FS byte-diff."""
+    """Checks: A newly created, non-ignored file should fail the FS byte-diff."""
     EBT(
         target=create_critical_file,
         pre=WorldState(arena=TempFS(), fs={".": reference_fs}),
@@ -65,7 +65,7 @@ def test_standard_fs_critical_red(reference_fs):
             returns=True,
             fs={".": reference_fs} # Asserting against the FS explicitly
         ),
-        expect=False # Test must fail because 'important.txt' is strictly evaluated
+        expect=False # Test should fail because 'important.txt' is evaluated
     ).run()
 
 
@@ -74,7 +74,7 @@ def test_standard_fs_critical_red(reference_fs):
 # ======================================================================================================================
 
 def test_custom_fs_ignores_green(reference_fs):
-    """Verifies: Injecting a custom file into FS_IGNORES causes the engine to bypass it during diffing."""
+    """Checks: Injecting a custom file into FS_IGNORES should cause the engine to bypass it during diffing."""
     ebt_run = EBT(
         target=create_custom_log,
         pre=WorldState(arena=TempFS(), fs={".": reference_fs}),
@@ -89,7 +89,7 @@ def test_custom_fs_ignores_green(reference_fs):
 
 @pytest.mark.slow
 def test_empty_arena_ignores_red():
-    """Verifies: Wiping ARENA_IGNORES strictly forces PyVenv to evaluate all volatile environment metadata."""
+    """Checks: Wiping ARENA_IGNORES should cause PyVenv to evaluate all volatile environment metadata."""
     ebt_run = EBT(
         target=install_package,
         pre=WorldState(args="cowsay==6.1", arena=PyVenv(BASE_ARENA)),
@@ -109,7 +109,7 @@ def test_empty_arena_ignores_red():
 # ======================================================================================================================
 
 def test_fs_ignore_deep_directory_green(reference_fs):
-    """Verifies: Adding a top-level directory to FS_IGNORES cascades down to all deeply nested artifacts."""
+    """Checks: Adding a top-level directory to FS_IGNORES should cascade down to all deeply nested artifacts."""
     ebt_run = EBT(
         target=create_deep_build_artifacts,
         pre=WorldState(arena=TempFS(), fs={".": reference_fs}),
@@ -127,7 +127,7 @@ def test_fs_ignore_deep_directory_green(reference_fs):
 # ======================================================================================================================
 
 def test_fs_ignores_with_forall_green(reference_fs):
-    """Verifies: The logical AND (∀) holds true even if each iteration produces individually ignored side-effects."""
+    """Checks: The logical AND (∀) should hold even if each iteration produces individually ignored side-effects."""
     ebt_run = EBT(
         target=create_custom_log,
         pre=[
@@ -149,7 +149,7 @@ def test_fs_ignores_with_forall_green(reference_fs):
 # ======================================================================================================================
 
 def test_fs_ignores_with_expect_false_red(reference_fs):
-    """Verifies: Ignored files do not bypass the assertion engine if a negative expectation is strictly declared."""
+    """Checks: Ignored files should not bypass the assertion engine if a negative expectation is declared."""
     ebt_run = EBT(
         target=create_custom_log,
         pre=WorldState(arena=TempFS()),

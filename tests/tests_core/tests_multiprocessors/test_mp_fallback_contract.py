@@ -103,7 +103,7 @@ def assert_no_fallback(case, preferred, fallback, recwarn):
     BrokenProcessPool,
 ])
 def test_task_exception_is_propagated_without_replay(error_type, recwarn):
-    """Origin matters even when the task raises an infrastructure-like type."""
+    """Origin should matter even when the task raises an infrastructure-like type."""
     error = error_type("deliberate task failure")
     calls = []
 
@@ -172,7 +172,7 @@ def test_infrastructure_failure_before_dispatch_allows_fallback(phase, error, re
 
 @pytest.mark.parametrize("fail_at", [0, 1], ids=["before-first-result", "partial-result"])
 def test_broken_pool_replays_batch_and_warns_about_duplicate_effects(fail_at, recwarn):
-    """Discarding partial results does not undo already executed side effects."""
+    """Discarding partial results would not undo already executed side effects."""
     preferred = ContractProcessor(
         100, fail_at=fail_at, error=BrokenProcessPool("worker disappeared"),
     )

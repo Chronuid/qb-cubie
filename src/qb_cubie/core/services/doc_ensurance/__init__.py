@@ -1,4 +1,4 @@
-"""Documentation verification service, structural patterns, rules, and protocols."""
+"""Documentation checking service, structural patterns, rules, and protocols."""
 
 from . import doc_ensurance, doc_patterns, doc_rules, protocols
 from ._markdown_scanner import _MarkdownScanner as _MarkdownScanner

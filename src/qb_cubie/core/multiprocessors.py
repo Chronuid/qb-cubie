@@ -23,18 +23,18 @@ class _TaskFailure(Exception):
     """Transport a task exception separately from executor/serialization errors."""
 
     # Transport the original exception as bytes so a failing exception reducer or
-    # constructor cannot break the pool and accidentally initiate task replay.
+    # constructor should not break the pool or accidentally trigger task replay.
     # Executors retain the remote traceback as this wrapper's cause.
 
     def __reduce__(self):
         error = self.args[0]
         try:
             payload = cloudpickle.dumps(error)
-        except Exception:  # Arbitrary exception reducers must not cause infrastructure replay
+        except Exception:  # Arbitrary exception reducers should not trigger infrastructure replay
             payload = None
         try:
             message = str(error)
-        except Exception:  # A broken __str__ must not hide task origin
+        except Exception:  # A broken __str__ should not hide the task origin
             message = "<exception message unavailable>"
         return _restore_task_failure, (payload, type(error).__qualname__, message)
 
@@ -46,7 +46,7 @@ def _restore_task_failure(payload, error_type, message):
         error = cloudpickle.loads(payload)
         if not isinstance(error, Exception):
             raise TypeError("exception reconstruction did not return an Exception")
-    except Exception:  # A broken constructor must not turn a task error into pool loss
+    except Exception:  # A broken constructor should not turn a task error into pool loss
         error = RuntimeError(f"Task raised {error_type}: {message}. The original exception could not be transported.")
     return _TaskFailure(error)
 
@@ -421,7 +421,7 @@ class MultiprocessRunner:
         """Collect results and close the mapper on success or failure."""
         try:
             results = self._collect(mapper)
-        except BaseException as error:  # All mapping failures must pass through cleanup
+        except BaseException as error:  # Mapping failures should still pass through cleanup
             failure = error
         else:
             context.__exit__(None, None, None)

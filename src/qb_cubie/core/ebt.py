@@ -206,7 +206,7 @@ class EBT:
     # ---------- PROCESSING-STRATEGIES ---------------------------------------------------------------------------------
 
     def _build_context(self) -> EBTContext:
-        """Safely encapsulates the volatile OOP state into an FP record."""
+        """Snapshot the mutable OOP state into an immutable record."""
         return EBTContext(
             target=self.target,
             arena=self.arena,

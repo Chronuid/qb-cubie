@@ -165,7 +165,7 @@ def crawl_files(
 
 
 def _validate_crawl_dir(root: Path) -> Path:
-    """Ensure root is an existing directory Path and return its resolved path."""
+    """Check that root is an existing directory Path and return its resolved path."""
     if not isinstance(root, Path):
         raise TypeError(f"STATE-GUARD: root must be a Path; received {type(root).__name__}.")
     if not root.exists():

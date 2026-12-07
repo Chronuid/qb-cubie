@@ -1,4 +1,4 @@
-"""**Tries to** verify Pass 1 catalog extraction and Pass 2 relative path routing in DocFrame."""
+"""Check Pass 1 catalog extraction and Pass 2 relative path routing in DocFrame."""
 
 from pathlib import Path
 from typing import Any
@@ -176,7 +176,7 @@ def _project_catalog_table(root: Path) -> dict[str, Any]:
 
 
 def _run_catalog_links_mode() -> dict[str, Any]:
-    """Seeds a CUBIE_DOC_FRAME_3 index in mode='links' and verifies generated route links."""
+    """Seeds a CUBIE_DOC_FRAME_3 index in mode='links' and checks generated route links."""
     root = Path.cwd()
     _seed_base_tree(root)
     (root / "docs/misc/README.md").write_text(_make_index_readme(mode="links"), encoding="utf-8")
@@ -193,7 +193,7 @@ def _run_catalog_links_mode() -> dict[str, Any]:
 # 1. ÄQUIVALENZKLASSE: PASS 1 – ZERO-CONFIG-EXTRAKTION & DOCUMENT-CATALOG
 # ======================================================================================================================
 def test_ebt_catalog_zero_config_extraction() -> None:
-    """Verifies that Pass 1 automatically extracts H1 title, label, and first summary paragraph."""
+    """Checks whether Pass 1 automatically extracts H1 title, label, and first summary paragraph."""
     summary = "Standard-Zusammenfassung unterhalb des Banners."
     expected = {"title": "QA Handbuch", "label": "QA Handbuch", "summary": summary, "routable": True}
     EBT(
@@ -206,7 +206,7 @@ def test_ebt_catalog_zero_config_extraction() -> None:
 
 
 def test_ebt_catalog_handles_missing_summary_paragraph() -> None:
-    """Verifies that a document without a paragraph below the banner receives an empty summary."""
+    """Checks whether a document without a paragraph below the banner receives an empty summary."""
     EBT(
         target=_inspect_catalog_scenario,
         arena=TempFS(),
@@ -217,7 +217,7 @@ def test_ebt_catalog_handles_missing_summary_paragraph() -> None:
 
 
 def test_ebt_catalog_explicit_label_and_order_override() -> None:
-    """Verifies that label and order marker attributes override H1 titles and alphabetical sorting."""
+    """Checks whether label and order marker attributes override H1 titles and alphabetical sorting."""
     expected = {
         "ordered_paths": ["docs/misc/README.md", "docs/misc/Z_Last.md", "docs/misc/A_First.md"],
         "labels": ["Misc Index", "Zuerst", "Danach"],
@@ -232,7 +232,7 @@ def test_ebt_catalog_explicit_label_and_order_override() -> None:
 
 
 def test_ebt_catalog_default_sorting_puts_readme_first() -> None:
-    """Verifies deterministic alphabetical sorting with README.md always on position 1."""
+    """Checks consistent alphabetical sorting with README.md on position 1."""
     expected = {
         "ordered_paths": ["docs/misc/README.md", "docs/misc/Alpha.md", "docs/misc/Zebra.md"],
         "labels": ["Misc Readme", "Alpha", "Zebra"],
@@ -250,7 +250,7 @@ def test_ebt_catalog_default_sorting_puts_readme_first() -> None:
 # 2. ÄQUIVALENZKLASSE: PASS 2 – RELATIVES PFAD-ROUTING & DYNAMISCHE ROUTER
 # ======================================================================================================================
 def test_ebt_relative_path_depth_resolution() -> None:
-    """Verifies exact ./, ../, ../../, and ../../../ link and banner resolution across directory depths."""
+    """Checks exact ./, ../, ../../, and ../../../ link and banner resolution across directory depths."""
     keys = ("root_has_dot_docs", "deep_has_three_up", "deep_has_two_up_asset")
     EBT(
         target=_run_routing_scenario,
@@ -262,7 +262,7 @@ def test_ebt_relative_path_depth_resolution() -> None:
 
 
 def test_ebt_folder_router_dynamic_discovery_and_routable_false() -> None:
-    """Verifies that FolderRouter discovers new guides automatically while hiding routable='false' docs."""
+    """Checks whether FolderRouter discovers new guides automatically while hiding routable='false' docs."""
     keys = ("new_guide_in_footer", "scratch_hidden_in_others", "scratch_own_footer_updated")
     EBT(
         target=_run_routing_scenario,
@@ -274,7 +274,7 @@ def test_ebt_folder_router_dynamic_discovery_and_routable_false() -> None:
 
 
 def test_ebt_sibling_router_top_level_shows_only_hubs() -> None:
-    """Verifies that top-level guides in docs/ only show subfolder hubs in their footer."""
+    """Checks whether top-level guides in docs/ only show subfolder hubs in their footer."""
     keys = ("has_dev_hub", "has_misc_hub", "hides_dev_sibling", "hides_misc_sibling")
     EBT(
         target=_run_routing_scenario,
@@ -286,7 +286,7 @@ def test_ebt_sibling_router_top_level_shows_only_hubs() -> None:
 
 
 def test_ebt_sibling_router_subfolder_expands_siblings() -> None:
-    """Verifies that documents inside a subfolder automatically expand all sibling documents in the footer."""
+    """Checks whether documents inside a subfolder automatically expand all sibling documents in the footer."""
     EBT(
         target=_run_routing_scenario,
         arena=TempFS(),
@@ -297,7 +297,7 @@ def test_ebt_sibling_router_subfolder_expands_siblings() -> None:
 
 
 def test_ebt_catalog_router_table_mode() -> None:
-    """Verifies that CatalogRouter builds Markdown index tables with summaries in zone='router'."""
+    """Checks whether CatalogRouter builds Markdown index tables with summaries in zone='router'."""
     keys = ("has_table_header", "has_essay_a_row", "has_essay_b_row", "excludes_self_readme")
     EBT(
         target=_run_routing_scenario,
@@ -309,7 +309,7 @@ def test_ebt_catalog_router_table_mode() -> None:
 
 
 def test_ebt_catalog_router_links_mode() -> None:
-    """Verifies that CatalogRouter builds route link lists in mode='links' while preserving body text."""
+    """Checks whether CatalogRouter builds route link lists in mode='links' while preserving body text."""
     EBT(
         target=_run_catalog_links_mode,
         arena=TempFS(),

@@ -26,7 +26,7 @@ def _is_named_call(node: cst.BaseExpression, target_name: str) -> bool:
 
 
 def _literal_string(module: cst.Module, node: cst.BaseExpression) -> str | None:
-    """Safely evaluate a static string literal CST node."""
+    """Evaluate a static string literal CST node."""
     if not isinstance(node, (cst.SimpleString, cst.ConcatenatedString)):
         return None
     try:
@@ -246,7 +246,7 @@ def _format_diagnostics(diagnostics: list[LinterDiagnostic]) -> str:
     ],
 )
 def test_lonely_negation_rule_accepts_clean_probes(clean_source: str) -> None:
-    """Clean probe: positive, mixed, dynamic, and tagged negative-invariant contracts pass."""
+    """Clean probe: positive, mixed, dynamic, and tagged negative-invariant contracts should pass."""
     linter = build_lonely_negation_linter()
     EBT(
         target=linter.check,
@@ -354,7 +354,7 @@ def test_lonely_negation_rule_detects_fault_probes(
     expected_line: int,
     expected_node_name: str,
 ) -> None:
-    """Fault probe: lonely-negation EBT contracts trigger META-EBT-LONELY-NEGATION."""
+    """Fault probe: lonely-negation EBT contracts should trigger META-EBT-LONELY-NEGATION."""
     linter = build_lonely_negation_linter()
 
     def has_expected_diagnostic(diagnostics: list[LinterDiagnostic]) -> bool:
@@ -377,7 +377,7 @@ def test_lonely_negation_rule_detects_fault_probes(
 
 
 def test_lonely_negation_rule_reports_file_path_on_disk(tmp_path: Path) -> None:
-    """File probe: diagnostics report the concrete file path and line on disk."""
+    """File probe: diagnostics should report the concrete file path and line on disk."""
     bad_file = tmp_path / "broken_lonely_negation_sample.py"
     bad_file.write_text(
         "from qb_cubie import EBT, WorldState\n"
@@ -393,7 +393,7 @@ def test_lonely_negation_rule_reports_file_path_on_disk(tmp_path: Path) -> None:
 
 
 def test_repository_has_no_lonely_ebt_negations() -> None:
-    """Repository gate: no Python file under tests/ has an untagged lonely EBT negation."""
+    """Repository gate: no Python file under tests/ should have an untagged lonely EBT negation."""
     diagnostics = build_lonely_negation_linter().check(PROJECT_ROOT / "tests")
     assert diagnostics == [], (
         "Lonely EBT negations found in tests/ :\n"

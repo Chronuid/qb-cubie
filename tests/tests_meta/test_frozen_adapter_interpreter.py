@@ -1,4 +1,4 @@
-"""Regression tests ensuring frozen process adapters keep the active venv interpreter."""
+"""Regression tests checking whether frozen process adapters keep the active venv interpreter."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ EXPERIMENTS_PATHS = (
 
 
 def _ensure_experiments_on_sys_path() -> None:
-    """Ensure local experiment package roots are importable without site-packages installation."""
+    """Keep local experiment package roots importable without site-packages installation."""
     for path in EXPERIMENTS_PATHS:
         resolved = str(path)
         if resolved not in sys.path:
@@ -72,7 +72,7 @@ sys.stdout.flush()
 
 
 def _base_executable() -> str:
-    """Read sys._base_executable cleanly for type checkers."""
+    """Read sys._base_executable for type checkers."""
     base = getattr(sys, "_base_executable", "")
     assert isinstance(base, str) and base
     return base
@@ -94,7 +94,7 @@ def test_frozen_developer_adapter_preserves_venv_python_for_pytest(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Frozen adapters using bare interpreter names must still invoke pytest with the active venv Python."""
+    """Frozen adapters using bare interpreter names should still invoke pytest with the active venv Python."""
     base_executable = _base_executable()
     assert sys.executable != base_executable, "Test requires running inside an active venv"
     base_check = subprocess.run(
@@ -164,7 +164,7 @@ def test_execution_invoke_preserves_venv_python_for_bare_command(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Direct subprocess execution must resolve bare interpreter names before Windows CreateProcessW search."""
+    """Direct subprocess execution should resolve bare interpreter names before Windows CreateProcessW search."""
     assert sys.executable != _base_executable()
     monkeypatch.setattr(
         benchmark_process.subprocess,
@@ -187,7 +187,7 @@ def test_bare_windows_python_names_resolve_to_active_venv(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Resolve bare python/python.exe names to sys.executable while leaving explicit or missing paths intact."""
+    """Should resolve bare python/python.exe names to sys.executable while leaving explicit or missing paths intact."""
     fake_venv_python = r"C:\Temp\qb-wheel\venv\Scripts\python.exe"
     monkeypatch.setattr(benchmark_process.sys, "executable", fake_venv_python)
     monkeypatch.setattr(benchmark_process.os, "name", "nt")
@@ -207,7 +207,7 @@ def test_bare_windows_python_names_resolve_to_active_venv(
     assert benchmark_process._command([r".\agent.py", "--flag"], env) == [r".\agent.py", "--flag"]
     assert benchmark_process._command(["missing-agent-executable"], env) == ["missing-agent-executable"]
 
-    # Must not pick up an executable from cwd instead of PATH.
+    # Should not pick up an executable from cwd instead of PATH.
     (tmp_path / "tool-exe").write_text("", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     assert benchmark_process._command(["tool-exe"], env) == ["tool-exe"]

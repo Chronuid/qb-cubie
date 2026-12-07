@@ -1,4 +1,4 @@
-"""**Tries to** specify Cycle 1 RuleRegistry, FileContextCache, FileCheckRunner, and DocFrame.check() decoupling."""
+"""Check Cycle 1 RuleRegistry, FileContextCache, FileCheckRunner, and DocFrame.check() decoupling."""
 
 from __future__ import annotations
 
@@ -91,14 +91,14 @@ class _CountingWorkspaceRule:
 
 
 class _LegacyFileCheckProbe:
-    """Legacy FileCheckProtocol probe verifying backward compatibility in FileCheckRunner."""
+    """Legacy FileCheckProtocol probe checking backward compatibility in FileCheckRunner."""
 
     rule_id = "LEGACY-FILE-RULE"
     severity = "error"
     context_key = "legacy"
 
     def prepare_context(self, target: str | Path, excludes: Sequence[str], patterns: Sequence[Any]) -> str:
-        """Returns a marker string proving legacy prepare_context was invoked."""
+        """Return a marker string indicating legacy prepare_context was invoked."""
         _ = (target, excludes, patterns)
         return "legacy_ctx"
 
@@ -141,7 +141,7 @@ def _seed_synced_docframe_workspace(root: Path) -> Path:
 
 
 def test_ebt_file_context_cache_computes_once_including_falsy_values() -> None:
-    """FileContextCache calls each factory at most once even when the cached value is None, [], 0, or False."""
+    """FileContextCache should call each factory at most once even when the cached value is None, [], 0, or False."""
 
     def run_cache_probe() -> dict[str, Any]:
         mod = _rules_module()
@@ -176,7 +176,7 @@ def test_ebt_file_context_cache_computes_once_including_falsy_values() -> None:
 
 
 def test_ebt_file_context_cache_rejects_invalid_keys() -> None:
-    """Blank keys raise ValueError STATE-GUARD; non-string keys raise TypeError STATE-GUARD."""
+    """Blank keys should raise ValueError STATE-GUARD; non-string keys should raise TypeError STATE-GUARD."""
 
     def call_with_key(bad_key: Any) -> Any:
         cache = _rules_module().FileContextCache()
@@ -202,7 +202,7 @@ def test_ebt_file_context_cache_rejects_invalid_keys() -> None:
 
 
 def test_ebt_rule_registry_flattens_instantiates_and_overrides_by_rule_id() -> None:
-    """RuleRegistry flattens nested sequences, auto-instantiates classes, and overrides duplicate rule_ids."""
+    """RuleRegistry should flatten nested sequences, auto-instantiate classes, and override duplicate rule_ids."""
 
     def run_registry_override() -> dict[str, Any]:
         mod = _rules_module()
@@ -235,7 +235,7 @@ def test_ebt_rule_registry_flattens_instantiates_and_overrides_by_rule_id() -> N
 
 
 def test_ebt_rule_registry_merge_hook_supports_merging_and_collision_slots() -> None:
-    """Custom merge hook either combines matching rule_ids or preserves both via collision-free slots."""
+    """Custom merge hook should either combine matching rule_ids or preserve both via collision-free slots."""
 
     def run_registry_collision() -> dict[str, Any]:
         mod = _rules_module()
@@ -280,7 +280,7 @@ def test_ebt_rule_registry_merge_hook_supports_merging_and_collision_slots() -> 
 
 
 def test_ebt_rule_registry_rejects_invalid_rule_objects() -> None:
-    """Objects lacking rule_id/severity raise TypeError STATE-GUARD."""
+    """Objects lacking rule_id/severity should raise TypeError STATE-GUARD."""
 
     def register_invalid(bad_rule: Any) -> Any:
         return _rules_module().RuleRegistry(rules=[bad_rule])
@@ -299,7 +299,7 @@ def test_ebt_rule_registry_rejects_invalid_rule_objects() -> None:
 
 
 def test_file_check_runner_computes_cached_parse_once_per_file(tmp_path: Path) -> None:
-    """Mutant M3: 4 rules sharing FileContextCache over 3 files call workspace prep 1x and parse exactly 3x."""
+    """Mutant M3: 4 rules sharing FileContextCache over 3 files should call workspace prep 1x and parse 3x."""
     for name in ("a.md", "b.md", "c.md"):
         (tmp_path / name).write_text(f"# {name}\nok\n", encoding="utf-8")
 
@@ -342,7 +342,7 @@ def test_file_check_runner_computes_cached_parse_once_per_file(tmp_path: Path) -
 
 
 def test_ebt_file_check_runner_depends_on_skips_only_failed_file_and_not_warnings(tmp_path: Path) -> None:
-    """depends_on skips dependent rules only on files where a dependency emitted an error (not warning)."""
+    """depends_on should skip dependent rules only on files where a dependency emitted an error (not warning)."""
     (tmp_path / "err_file.md").write_text("ERR_DEP\nDEP_TARGET\n", encoding="utf-8")
     (tmp_path / "warn_file.md").write_text("WARN_DEP\nDEP_TARGET\n", encoding="utf-8")
     (tmp_path / "clean_dep_file.md").write_text("OK\nDEP_TARGET\n", encoding="utf-8")
@@ -396,7 +396,7 @@ def test_ebt_file_check_runner_depends_on_skips_only_failed_file_and_not_warning
 
 
 def test_ebt_file_check_runner_supports_legacy_file_check_protocol_and_reporters(tmp_path: Path) -> None:
-    """FileCheckRunner executes legacy FileCheckProtocol rules and supports PytestReporter and JsonReporter."""
+    """FileCheckRunner should execute legacy FileCheckProtocol rules and support PytestReporter and JsonReporter."""
     (tmp_path / "bad.md").write_text("LEGACY_FAIL\n", encoding="utf-8")
     json_out = tmp_path / "runner.json"
 
@@ -433,7 +433,7 @@ def test_ebt_file_check_runner_supports_legacy_file_check_protocol_and_reporters
 
 
 def test_ebt_file_check_runner_rejects_empty_rules_empty_dir_and_bare_excludes(tmp_path: Path) -> None:
-    """Guards prevent vacuous passes on 0 files, empty rule lists, and bare string excludes."""
+    """Guards should prevent vacuous passes on 0 files, empty rule lists, and bare string excludes."""
     empty_dir = tmp_path / "empty"
     empty_dir.mkdir()
     (tmp_path / "ok.md").write_text("# ok\n", encoding="utf-8")
@@ -476,7 +476,7 @@ def test_ebt_file_check_runner_rejects_empty_rules_empty_dir_and_bare_excludes(t
 def test_ebt_docframe_check_runs_natively_and_parses_each_file_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Mutant M3 + H1: DocFrame.check() verifies synced workspaces cleanly and parses each file at most once."""
+    """Mutant M3 + H1: Check whether DocFrame.check() handles synced workspaces and parses each file at most once."""
     root = _seed_synced_docframe_workspace(tmp_path / "synced")
 
     def run_counted_check() -> dict[str, Any]:
@@ -518,7 +518,7 @@ def test_ebt_docframe_check_runs_natively_and_parses_each_file_once(
 
 
 def test_doc_frame_check_runs_with_doc_ensurance_blocked(tmp_path: Path) -> None:
-    """Mutant M4: DocFrame.check() must execute cleanly when doc_ensurance is blocked via sys.meta_path."""
+    """Mutant M4: DocFrame.check() should execute when doc_ensurance is blocked via sys.meta_path."""
     root = _seed_synced_docframe_workspace(tmp_path / "isolated")
     broken_root = _seed_synced_docframe_workspace(tmp_path / "isolated_fault")
     (broken_root / "docs" / "UNFRAMED.md").write_text("# Missing Frame\n", encoding="utf-8")
@@ -563,7 +563,7 @@ def test_doc_frame_check_runs_with_doc_ensurance_blocked(tmp_path: Path) -> None
 
 
 def test_ebt_docframe_dummy_methods_are_removed() -> None:
-    """H1 #2: FramePattern has no dummy scan() method and DocFrame rules have no dummy check() method."""
+    """H1 #2: FramePattern should have no dummy scan() method and DocFrame rules should have no dummy check() method."""
 
     def inspect_dummy_methods() -> dict[str, bool]:
         rule_classes = (
@@ -585,7 +585,7 @@ def test_ebt_docframe_dummy_methods_are_removed() -> None:
 
 
 def test_ebt_docframe_check_preserves_span_level_cascade_granularity(tmp_path: Path) -> None:
-    """H1 Risk: broken route in head still reports outdated foot on the same file, while missing foot skips outdated."""
+    """H1 Risk: broken route in head should still report outdated foot on the same file, while missing foot should skip outdated."""
     root = _seed_synced_docframe_workspace(tmp_path / "cascade")
     qa = root / "docs" / "GUIDE_Quality-Assurance.md"
     text = qa.read_text(encoding="utf-8")
@@ -594,7 +594,7 @@ def test_ebt_docframe_check_preserves_span_level_cascade_granularity(tmp_path: P
         "![Cubie](.assets/cubie-small.png)", "![StaleAlt](.assets/cubie-small.png)", 1
     )
     qa.write_text(mutated, encoding="utf-8")
-    # Also add a file missing its foot zone (must emit ONLY DOCFRAME-MISSING, not DOCFRAME-OUTDATED):
+    # Also add a file missing its foot zone (should emit ONLY DOCFRAME-MISSING, not DOCFRAME-OUTDATED):
     (root / "docs" / "NO_FOOT.md").write_text(
         '<!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="head" -->\n# Missing Foot\n<!-- /qb:frame -->\n',
         encoding="utf-8",
@@ -622,7 +622,7 @@ def test_ebt_docframe_check_preserves_span_level_cascade_granularity(tmp_path: P
 def test_ebt_doc_ensurance_compatibility_bridge_runs_docframe_rules_without_frame_pattern_in_pattern(
     tmp_path: Path,
 ) -> None:
-    """E2 Bridge: DocEnsurance still executes CUBIE_DOCFRAME_RULES orthogonally with pattern=CUBIE_DOC_STYLE."""
+    """E2 Bridge: DocEnsurance should still execute CUBIE_DOCFRAME_RULES orthogonally with pattern=CUBIE_DOC_STYLE."""
     root = _seed_synced_docframe_workspace(tmp_path / "bridge")
     qa = root / "docs" / "GUIDE_Quality-Assurance.md"
     qa.write_text(
@@ -743,7 +743,7 @@ def _build_tiered_rule_set() -> Any:
 
 
 def test_ebt_docframe_foot_links_strict_error_on_frame_1(tmp_path: Path) -> None:
-    """Mutant M1: Missing link list in CUBIE_DOC_FRAME_1 foot zone must fail with error."""
+    """Mutant M1: Missing link list in CUBIE_DOC_FRAME_1 foot zone should fail with error."""
     root = _seed_preset_workspace(tmp_path / "f1_empty", "CUBIE_DOC_FRAME_1", "")
 
     def run_check() -> dict[str, Any]:
@@ -765,7 +765,7 @@ def test_ebt_docframe_foot_links_strict_error_on_frame_1(tmp_path: Path) -> None
 
 @pytest.mark.parametrize("preset_id, filename", [("CUBIE_DOC_FRAME_2", "REPORT.md"), ("CUBIE_DOC_FRAME_3", "README.md")])
 def test_ebt_docframe_foot_links_warning_on_frame_2_and_3(tmp_path: Path, preset_id: str, filename: str) -> None:
-    """Mutant M2: Missing link list in FRAME_2/FRAME_3 foot zone emits warning and keeps passed=True."""
+    """Mutant M2: Missing link list in FRAME_2/FRAME_3 foot zone should emit warning and keep passed=True."""
     root = _seed_preset_workspace(tmp_path / preset_id, preset_id, "")
 
     def run_check() -> dict[str, Any]:
@@ -783,7 +783,7 @@ def test_ebt_docframe_foot_links_warning_on_frame_2_and_3(tmp_path: Path, preset
 
 
 def test_ebt_docframe_broken_route_still_errors_on_frame_2_and_3(tmp_path: Path) -> None:
-    """Mutant M3: Broken Markdown links in FRAME_2/FRAME_3 foot zone still fail with DOCFRAME-BROKEN-ROUTE."""
+    """Mutant M3: Broken Markdown links in FRAME_2/FRAME_3 foot zone should still fail with DOCFRAME-BROKEN-ROUTE."""
     root2 = _seed_preset_workspace(tmp_path / "f2_broken", "CUBIE_DOC_FRAME_2", "[Missing](./DOES_NOT_EXIST.md)")
     root3 = _seed_preset_workspace(tmp_path / "f3_broken", "CUBIE_DOC_FRAME_3", "[Missing](./DOES_NOT_EXIST.md)")
 
@@ -805,7 +805,7 @@ def test_ebt_docframe_broken_route_still_errors_on_frame_2_and_3(tmp_path: Path)
 
 
 def test_ebt_docframe_rule_set_preserves_distinct_preset_severities() -> None:
-    """Mutant M4: DocFrameRuleSet preserves separate FrameRuleProfiles without RuleRegistry overwriting."""
+    """Mutant M4: DocFrameRuleSet should preserve separate FrameRuleProfiles without RuleRegistry overwriting."""
 
     def inspect_profiles() -> dict[str, Any]:
         rule_set = _build_tiered_rule_set()
@@ -833,7 +833,7 @@ def test_ebt_docframe_rule_set_preserves_distinct_preset_severities() -> None:
 
 
 def test_ebt_docframe_srp_rule_state_guards() -> None:
-    """Mutant M5: STATE-GUARDs reject bools, invalid severities, and empty profiles/rule sets."""
+    """Mutant M5: STATE-GUARDs should reject bools, invalid severities, and empty profiles/rule sets."""
     svc = _services_module()
 
     EBT(
@@ -859,7 +859,7 @@ def test_ebt_docframe_srp_rule_state_guards() -> None:
 
 
 def test_ebt_doc_rule_set_symmetry_and_state_guards(tmp_path: Path) -> None:
-    """Symmetry H3: DocRuleSet in DocEnsurance matches CUBIE_DOC_RULES and enforces STATE-GUARDs."""
+    """Symmetry H3: Check whether DocRuleSet in DocEnsurance matches CUBIE_DOC_RULES and applies STATE-GUARDs."""
     svc = _services_module()
     doc = tmp_path / "GUIDE_Demo.md"
     doc.write_text(

@@ -1,4 +1,4 @@
-"""Meta-Gate: Enforce BUG-011 release workflow CI-matrix and docs gating via workflow_call."""
+"""Meta-Gate: Check BUG-011 release workflow CI-matrix and docs gating via workflow_call."""
 
 from __future__ import annotations
 
@@ -316,7 +316,7 @@ def _has_broken_workflow_call_event_check(workflow_text: str) -> bool:
 
 
 def _inspect_mr1_release_ci_dependency(release_text: str) -> dict[str, bool]:
-    """Evaluate M-R1: release.yml defines a ci gate job and release depends on it cleanly."""
+    """Evaluate M-R1: release.yml defines a ci gate job and release depends on it."""
     jobs = _extract_jobs_blocks(release_text)
     ci_lines = jobs.get("ci", [])
     release_lines = jobs.get("release", [])
@@ -415,7 +415,7 @@ def _inspect_mr5_ci_matrix_and_docs_conditions(ci_text: str) -> dict[str, bool]:
 
 
 def _inspect_mr6_ci_push_trigger(ci_text: str) -> dict[str, bool]:
-    """Evaluate M-R6: ci.yml on.push scopes to branches: ['**'] to avoid duplicate tag runs safely."""
+    """Evaluate M-R6: ci.yml on.push scopes to branches: ['**'] to avoid duplicate tag runs."""
     on_lines = _extract_top_section(ci_text, "on")
     push_lines = _extract_indented_block(on_lines, "push", indent=2)
     branches = _parse_yaml_list_field(push_lines, "branches", indent=4)
@@ -431,7 +431,7 @@ def _inspect_mr6_ci_push_trigger(ci_text: str) -> dict[str, bool]:
 
 
 def _inspect_mr7_release_permissions_and_runs(release_text: str) -> dict[str, bool]:
-    """Evaluate M-R7: release.yml enforces least-privilege per job and zero inline ${{ in run: blocks."""
+    """Evaluate M-R7: Check whether release.yml applies least-privilege per job and zero inline ${{ in run: blocks."""
     top_perms = _parse_permissions_from_section(_extract_top_section(release_text, "permissions"))
     jobs = _extract_jobs_blocks(release_text)
     run_bodies = _extract_run_blocks(release_text)
@@ -455,7 +455,7 @@ def _inspect_mr7_release_permissions_and_runs(release_text: str) -> dict[str, bo
 
 
 def test_ebt_mr1_release_job_depends_on_local_ci_workflow_call() -> None:
-    """Mutant M-R1: release.yml gates release behind a local ci workflow_call job without bypass."""
+    """Mutant M-R1: release.yml should gate release behind a local ci workflow_call job without bypass."""
 
     def inspect_release() -> dict[str, bool]:
         return _inspect_mr1_release_ci_dependency(RELEASE_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -478,7 +478,7 @@ def test_ebt_mr1_release_job_depends_on_local_ci_workflow_call() -> None:
 
 
 def test_ebt_mr2_pypi_publish_requires_ci_and_release_without_bypass() -> None:
-    """Mutant M-R2: pypi-publish requires both ci and release without always()/failure() bypass."""
+    """Mutant M-R2: pypi-publish should require both ci and release without always()/failure() bypass."""
 
     def inspect_pypi() -> dict[str, bool]:
         return _inspect_mr2_pypi_publish_gating(RELEASE_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -498,7 +498,7 @@ def test_ebt_mr2_pypi_publish_requires_ci_and_release_without_bypass() -> None:
 
 
 def test_ebt_mr3_ci_gate_pins_local_workflow_without_external_ref() -> None:
-    """Mutant M-R3: jobs.ci calls exact ./.github/workflows/ci.yml on GITHUB_SHA with valid caller schema."""
+    """Mutant M-R3: jobs.ci should call exact ./.github/workflows/ci.yml on GITHUB_SHA with valid caller schema."""
 
     def inspect_local_ref() -> dict[str, bool]:
         return _inspect_mr3_local_ci_ref(RELEASE_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -520,7 +520,7 @@ def test_ebt_mr3_ci_gate_pins_local_workflow_without_external_ref() -> None:
 
 
 def test_ebt_mr4_ci_workflow_call_and_force_full_ci_contract() -> None:
-    """Mutant M-R4: ci.yml declares workflow_call.inputs.force_full_ci and release.yml passes true."""
+    """Mutant M-R4: ci.yml should declare workflow_call.inputs.force_full_ci and release.yml should pass true."""
 
     def inspect_workflow_call() -> dict[str, bool]:
         ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -544,7 +544,7 @@ def test_ebt_mr4_ci_workflow_call_and_force_full_ci_contract() -> None:
 
 
 def test_ebt_mr5_ci_matrix_and_docs_never_skipped_on_force_full_ci() -> None:
-    """Mutant M-R5: docs, wheel, and tests always run on inputs.force_full_ci == true without event_name bug."""
+    """Mutant M-R5: docs, wheel, and tests should run on inputs.force_full_ci == true without event_name bug."""
 
     def inspect_ci_conditions() -> dict[str, bool]:
         return _inspect_mr5_ci_matrix_and_docs_conditions(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -566,7 +566,7 @@ def test_ebt_mr5_ci_matrix_and_docs_never_skipped_on_force_full_ci() -> None:
 
 
 def test_ebt_mr6_ci_push_trigger_avoids_duplicate_tag_runs_without_branch_blackout() -> None:
-    """Mutant M-R6: ci.yml scopes on.push to branches: ['**'] so tags avoid duplicate runs while branches stay active."""
+    """Mutant M-R6: ci.yml should scope on.push to branches: ['**'] so tags avoid duplicate runs while branches stay active."""
 
     def inspect_push_trigger() -> dict[str, bool]:
         return _inspect_mr6_ci_push_trigger(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -588,7 +588,7 @@ def test_ebt_mr6_ci_push_trigger_avoids_duplicate_tag_runs_without_branch_blacko
 
 
 def test_ebt_mr7_release_permissions_least_privilege_and_run_hygiene() -> None:
-    """Mutant M-R7: release.yml enforces least-privilege permissions per job and zero ${{ inside run: blocks."""
+    """Mutant M-R7: Check whether release.yml applies least-privilege permissions per job and zero ${{ inside run: blocks."""
 
     def inspect_permissions_and_runs() -> dict[str, bool]:
         return _inspect_mr7_release_permissions_and_runs(RELEASE_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -615,7 +615,7 @@ def test_ebt_mr7_release_permissions_least_privilege_and_run_hygiene() -> None:
 
 
 def test_ebt_mr8_classifier_fail_safe_on_workflow_call_event() -> None:
-    """Mutant M-R8: classify_ci_changes.py stays fail-safe and mutually exclusive on workflow_call and tag pushes."""
+    """Mutant M-R8: classify_ci_changes.py should stay fail-safe and mutually exclusive on workflow_call and tag pushes."""
 
     def inspect_classifier() -> dict[str, Any]:
         mod = _load_classifier_module()
@@ -649,7 +649,7 @@ def test_ebt_mr8_classifier_fail_safe_on_workflow_call_event() -> None:
 
 
 def test_ebt_mr9_yaml_contract_parser_rejects_commented_and_misplaced_directives() -> None:
-    """Mutant M-R9: Stdlib YAML parser rejects comments, misplaced keys, bypasses, and accepts valid YAML variants."""
+    """Mutant M-R9: Stdlib YAML parser should reject comments, misplaced keys, bypasses, and accept valid YAML variants."""
 
     def calibrate_parser() -> dict[str, bool]:
         commented_and_misplaced_release = (

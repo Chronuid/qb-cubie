@@ -1,4 +1,4 @@
-"""**Tries to** verify scanner, matcher, path-heuristic, and runtime edge cases in DocEnsurance."""
+"""Check scanner, matcher, path-heuristic, and runtime edge cases in DocEnsurance."""
 
 import re
 from typing import Any
@@ -166,7 +166,7 @@ def _run_edge_doc(doc: str, arena: Any = None, scope: Any = None) -> dict[str, A
 # 1. ÄQUIVALENZKLASSE: 4-BACKTICK-, TILDE- & EINGERÜCKTE FENCES INKL. MULTILINE-STRINGS
 # ======================================================================================================================
 def test_ebt_four_backtick_tilde_and_indented_fences() -> None:
-    """Verifies 4-backtick isolation, tilde fences, multiline-string dedenting, and empty inner fences."""
+    """Checks 4-backtick isolation, tilde fences, multiline-string dedenting, and empty inner fences."""
     EBT(
         target=_run_edge_doc,
         pre=WorldState(args=(_FOUR_BACKTICK_AND_EMPTY_FENCE_DOC,)),
@@ -203,7 +203,7 @@ def test_ebt_four_backtick_tilde_and_indented_fences() -> None:
 # 2. ÄQUIVALENZKLASSE: LISTEN, TABELLEN, BLOCKQUOTES & UNGESCHLOSSENE <DETAILS>
 # ======================================================================================================================
 def test_ebt_lists_tables_blockquotes_and_unclosed_details() -> None:
-    """Verifies that lists, tables, and blockquotes fail Explanation and unclosed details fail DOC-POST."""
+    """Checks whether lists, tables, and blockquotes fail Explanation and unclosed details fail DOC-POST."""
     EBT(
         target=_run_edge_doc,
         pre=[WorldState(args=(doc,)) for doc in _NON_PARAGRAPH_PRE_DOCS],
@@ -221,7 +221,7 @@ def test_ebt_lists_tables_blockquotes_and_unclosed_details() -> None:
 
 
 def test_ebt_unclosed_details_does_not_swallow_subsequent_examples() -> None:
-    """Verifies that an unclosed details tag stops at the next details block without swallowing code."""
+    """Checks whether an unclosed details tag stops at the next details block without swallowing code."""
     EBT(
         target=_run_edge_doc,
         pre=WorldState(args=(_UNCLOSED_DETAILS_BEFORE_VALID_DOC,)),
@@ -253,7 +253,7 @@ def _scan_multi_pre_explanation(doc: str) -> str | None:
 
 
 def test_ebt_multiple_pre_rules_and_tag_word_boundaries() -> None:
-    """Verifies multi-pre explanation preservation, tag word boundaries, and untagged error skipping."""
+    """Checks multi-pre explanation preservation, tag word boundaries, and untagged error skipping."""
     EBT(
         target=_scan_multi_pre_explanation,
         pre=WorldState(args=(_MULTI_PRE_DOC,)),
@@ -294,7 +294,7 @@ def test_ebt_multiple_pre_rules_and_tag_word_boundaries() -> None:
 # 4. ÄQUIVALENZKLASSE: EINZEILIGE IN-MEMORY-MARKDOWN-STRINGS VS. PFAD-HEURISTIK
 # ======================================================================================================================
 def test_ebt_single_line_in_memory_markdown() -> None:
-    """Verifies that single-line Markdown constructs and prose mentioning .md are treated as IN_MEMORY."""
+    """Checks whether single-line Markdown constructs and prose mentioning .md are treated as IN_MEMORY."""
     EBT(
         target=_run_edge_doc,
         pre=[
@@ -329,7 +329,7 @@ def _run_sys_exit_in_pyvenv(doc: str) -> dict[str, Any]:
 
 
 def test_ebt_system_exit_interception_and_raises() -> None:
-    """Verifies that sys.exit(0) and sys.exit() are caught as DOC-EXEC or satisfied via raises=SystemExit."""
+    """Checks whether sys.exit(0) and sys.exit() are caught as DOC-EXEC or satisfied via raises=SystemExit."""
     EBT(
         target=_run_sys_exit_in_pyvenv,
         arena=TempFS(),
@@ -390,7 +390,7 @@ def _reuse_instance_after_failure() -> Any:
 
 
 def test_ebt_instance_reuse_resets_report_result() -> None:
-    """Verifies that a failing second run() clears the stale report_result from the first run."""
+    """Checks whether a failing second run() clears the stale report_result from the first run."""
     EBT(
         target=_reuse_instance_after_failure,
         pre=WorldState(),
@@ -422,7 +422,7 @@ _SESSION_SURVIVES_ALL_NON_FATAL_VIOLATIONS_DOC = (
 
 
 def test_ebt_session_continues_across_post_out_and_raise_violations() -> None:
-    """Verifies that TaggedScope sessions preserve state across DOC-POST, DOC-OUT, and DOC-RAISE."""
+    """Checks whether TaggedScope sessions preserve state across DOC-POST, DOC-OUT, and DOC-RAISE."""
     EBT(
         target=_run_edge_doc,
         pre=WorldState(args=(_SESSION_SURVIVES_ALL_NON_FATAL_VIOLATIONS_DOC,)),
@@ -465,7 +465,7 @@ _EXPLANATION_20_CHARS_AND_DETAILS_VARIANTS_DOC = (
 
 
 def test_ebt_explanation_boundary_details_variants_and_stderr_isolation() -> None:
-    """Verifies the 19/20 char boundary, <details open>/inline variants, stderr, and foreign lang tags."""
+    """Checks the 19/20 char boundary, <details open>/inline variants, stderr, and foreign lang tags."""
     EBT(
         target=_run_edge_doc,
         pre=WorldState(args=(_EXPLANATION_19_CHARS_DOC,)),
@@ -514,7 +514,7 @@ _RAISES_INHERITANCE_AND_SYNTAX_DOC = (
 
 
 def test_ebt_raises_mro_reversed_tags_empty_msg_and_syntax_error() -> None:
-    """Verifies MRO exception matching, reversed tags with hyphens, empty messages, and SyntaxError."""
+    """Checks MRO exception matching, reversed tags with hyphens, empty messages, and SyntaxError."""
     EBT(
         target=_run_edge_doc,
         pre=WorldState(args=(_RAISES_INHERITANCE_AND_SYNTAX_DOC,)),
@@ -579,7 +579,7 @@ def _run_all_excluded_dir() -> Any:
 
 
 def test_ebt_pyvenv_cloudpickle_timeout_precedence_and_empty_excludes() -> None:
-    """Verifies PyVenv with CloudpickleCodec, arena timeout precedence, and trailing-slash excludes."""
+    """Checks PyVenv with CloudpickleCodec, arena timeout precedence, and trailing-slash excludes."""
     EBT(
         target=_run_pyvenv_cloudpickle_doc,
         arena=TempFS(),

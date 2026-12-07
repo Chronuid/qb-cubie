@@ -92,7 +92,7 @@ def test_astlinter_keeps_default_excludes_despite_pyproject_toml(
     tmp_path: Path,
     backend: str,
 ) -> None:
-    """AstLinter excludes .venv, __pycache__, and .git even when pyproject.toml exists."""
+    """AstLinter should exclude .venv, __pycache__, and .git even when pyproject.toml exists."""
     subdirs = (".venv", "__pycache__", ".git", "src")
     if backend == "pylint":
         _seed_workspace(tmp_path, "def broken(:\n", with_pyproject=True, subdirs=subdirs)
@@ -152,7 +152,7 @@ def test_astlinter_keep_default_excludes_false_scans_venv_without_pyproject(
     tmp_path: Path,
     backend: str,
 ) -> None:
-    """Opting out with keep_default_excludes=False prevents automatic DEFAULT_EXCLUDES injection."""
+    """Opting out with keep_default_excludes=False should prevent automatic DEFAULT_EXCLUDES injection."""
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "clean.py").write_text(
         '"""Clean control module."""\nVALUE = 1\n',
@@ -198,7 +198,7 @@ def test_astlinter_propagation_depends_only_on_keep_default_excludes(
     tmp_path: Path,
     with_pyproject: bool,
 ) -> None:
-    """AstLinter propagates DEFAULT_EXCLUDES iff keep_default_excludes=True, ignoring pyproject.toml."""
+    """AstLinter should propagate DEFAULT_EXCLUDES iff keep_default_excludes=True, ignoring pyproject.toml."""
     if with_pyproject:
         (tmp_path / "pyproject.toml").write_text('[project]\nname = "demo"\n', encoding="utf-8")
 
@@ -218,7 +218,7 @@ def test_astlinter_propagation_depends_only_on_keep_default_excludes(
 def test_astlinter_excludes_and_register_excludes_are_additive_with_defaults(
     tmp_path: Path,
 ) -> None:
-    """Custom excludes and register_excludes combine additively with DEFAULT_EXCLUDES."""
+    """Custom excludes and register_excludes should combine additively with DEFAULT_EXCLUDES."""
     _seed_workspace(
         tmp_path,
         'eval("1")\n',
@@ -274,7 +274,7 @@ def test_astlinter_excludes_and_register_excludes_are_additive_with_defaults(
     ],
 )
 def test_astlinter_init_state_guards(kwargs: dict[str, Any]) -> None:
-    """AstLinter.__init__ rejects non-bool keep_default_excludes and invalid excludes."""
+    """AstLinter.__init__ should reject non-bool keep_default_excludes and invalid excludes."""
     result = EBT(
         target=_build_ast_linter,
         pre=WorldState(args=(_RecordingLinter(),), kwargs=kwargs),
@@ -291,7 +291,7 @@ def test_astlinter_init_state_guards(kwargs: dict[str, Any]) -> None:
     ids=["bare-str", "bytes", "none", "dict", "non-str-item"],
 )
 def test_astlinter_register_excludes_state_guard(bad_excludes: Any) -> None:
-    """AstLinter.register_excludes enforces STATE-GUARD against bare str, None, and non-str."""
+    """Checks whether AstLinter.register_excludes applies STATE-GUARD against bare str, None, and non-str."""
     linter: Any = AstLinter(_RecordingLinter())
     result = EBT(
         target=linter.register_excludes,
@@ -307,7 +307,7 @@ def test_astlinter_register_excludes_state_guard(bad_excludes: Any) -> None:
 
 
 def test_cstlinter_standalone_keeps_default_excludes_by_default(tmp_path: Path) -> None:
-    """Standalone CstLinter excludes .venv, __pycache__, and .git by default."""
+    """Standalone CstLinter should exclude .venv, __pycache__, and .git by default."""
     _seed_workspace(
         tmp_path,
         'eval("1")\n',
@@ -337,7 +337,7 @@ def test_cstlinter_standalone_keeps_default_excludes_by_default(tmp_path: Path) 
 
 
 def test_cstlinter_standalone_opt_out_scans_default_excluded_dirs(tmp_path: Path) -> None:
-    """Standalone CstLinter(keep_default_excludes=False) scans .venv and __pycache__."""
+    """Standalone CstLinter(keep_default_excludes=False) should scan .venv and __pycache__."""
     _seed_workspace(
         tmp_path,
         'eval("1")\n',
@@ -369,7 +369,7 @@ def test_cstlinter_standalone_opt_out_scans_default_excluded_dirs(tmp_path: Path
 
 
 def test_cstlinter_standalone_excludes_are_additive_with_defaults(tmp_path: Path) -> None:
-    """Standalone CstLinter preserves DEFAULT_EXCLUDES when user excludes are supplied."""
+    """Standalone CstLinter should preserve DEFAULT_EXCLUDES when user excludes are supplied."""
     _seed_workspace(
         tmp_path,
         'eval("1")\n',
@@ -418,7 +418,7 @@ def test_cstlinter_standalone_excludes_are_additive_with_defaults(tmp_path: Path
     ],
 )
 def test_cstlinter_init_state_guards(kwargs: dict[str, Any]) -> None:
-    """CstLinter.__init__ rejects non-bool keep_default_excludes and invalid excludes."""
+    """CstLinter.__init__ should reject non-bool keep_default_excludes and invalid excludes."""
     result = EBT(
         target=_build_cst_linter,
         pre=WorldState(args=([_ForbidEvalRule()],), kwargs=kwargs),
@@ -435,7 +435,7 @@ def test_cstlinter_init_state_guards(kwargs: dict[str, Any]) -> None:
     ids=["bare-str", "bytes", "none", "dict", "non-str-item"],
 )
 def test_cstlinter_register_excludes_state_guard(bad_excludes: Any) -> None:
-    """CstLinter.register_excludes enforces STATE-GUARD against bare str, None, and non-str."""
+    """Checks whether CstLinter.register_excludes applies STATE-GUARD against bare str, None, and non-str."""
     linter: Any = CstLinter(rules=[_ForbidEvalRule()])
     result = EBT(
         target=linter.register_excludes,

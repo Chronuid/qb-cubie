@@ -1,4 +1,4 @@
-"""**Tries to** verify actionable, unswallowed linter diagnostics and end-to-end reporter UX in DocEnsurance."""
+"""Check actionable, unswallowed linter diagnostics and end-to-end reporter UX in DocEnsurance."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -172,7 +172,7 @@ def _run_pytest_reporter_ux(
 
 
 def test_ebt_guide_scenario_reproduction_and_actionable_output() -> None:
-    """Reproduces the AstLinter vs AST-Linter DOC-OUT trap and enforces concrete message output."""
+    """Reproduces the AstLinter vs AST-Linter DOC-OUT trap and checks concrete message output."""
     EBT(
         target=_run_linter_ux_scenario,
         pre=WorldState(args=(_STALE_GUIDE_LINTER_DOC, CUBIE_DOC_RULES)),
@@ -216,7 +216,7 @@ def test_ebt_guide_scenario_reproduction_and_actionable_output() -> None:
 
 
 def test_ebt_ast_and_cst_linter_preserve_concrete_messages_and_lines() -> None:
-    """Verifies that AstLinter and CstLinter preserve the full rule message and exact Markdown line."""
+    """Checks whether AstLinter and CstLinter preserve the full rule message and exact Markdown line."""
     ast_linter = AstLinter(CstLinter(rules=[_NoEvalArchRule()]))
     EBT(
         target=_run_linter_ux_scenario,
@@ -240,7 +240,7 @@ def test_ebt_ast_and_cst_linter_preserve_concrete_messages_and_lines() -> None:
 
 
 def test_ebt_structural_or_output_errors_never_swallow_linter_diagnostics() -> None:
-    """Verifies that DOC-OUT and DOC-PRE errors do not mute or swallow concrete linter messages."""
+    """Checks whether DOC-OUT and DOC-PRE errors avoid muting or swallowing concrete linter messages."""
     ast_linter = AstLinter(CstLinter(rules=[_NoEvalArchRule()]))
     EBT(
         target=_run_linter_ux_scenario,
@@ -280,7 +280,7 @@ def test_ebt_structural_or_output_errors_never_swallow_linter_diagnostics() -> N
 
 
 def test_ebt_multistep_session_linter_preserves_context_and_concrete_message() -> None:
-    """Verifies that multi-step sessions keep step-1 types in MyPy and report step-2 linter messages."""
+    """Checks whether multi-step sessions keep step-1 types in MyPy and report step-2 linter messages."""
     combined_linter = AstLinter(CstLinter(rules=[_NoEvalArchRule()]), MyPy())
     EBT(
         target=_run_linter_ux_scenario,
@@ -304,7 +304,7 @@ def test_ebt_multistep_session_linter_preserves_context_and_concrete_message() -
 
 
 def test_ebt_pytest_reporter_surfaces_concrete_linter_messages_end_to_end() -> None:
-    """Verifies that PytestReporter includes rule_id, file, line, and concrete linter message."""
+    """Checks whether PytestReporter includes rule_id, file, line, and concrete linter message."""
     err_linter = AstLinter(CstLinter(rules=[_NoEvalArchRule()]))
     warn_linter = DocLinterRule(linter=err_linter, severity="warning")
     EBT(
@@ -360,7 +360,7 @@ _SESSION_MYPY_ERROR_DOC = (
 
 @dataclass
 class _InfoSeverityLinter:
-    """Stub linter emitting an info-level diagnostic to verify non-error mapping."""
+    """Stub linter emitting an info-level diagnostic to check non-error mapping."""
 
     name: str = "InfoStub"
 
@@ -383,7 +383,7 @@ class _InfoSeverityLinter:
 
 
 def test_ebt_mypy_pylint_and_info_severity_reach_reporter() -> None:
-    """Verifies that MyPy, Pylint, and info-level diagnostics reach DocEnsurance and PytestReporter."""
+    """Checks whether MyPy, Pylint, and info-level diagnostics reach DocEnsurance and PytestReporter."""
     EBT(
         target=_run_pytest_reporter_ux,
         pre=WorldState(args=(_SESSION_MYPY_ERROR_DOC, [*CUBIE_DOC_RULES, AstLinter(MyPy())])),
@@ -433,7 +433,7 @@ def test_ebt_mypy_pylint_and_info_severity_reach_reporter() -> None:
 
 
 class _NoPrintArchRule(CstRule):
-    """Flags print() calls to verify multi-linter registration without slot collisions."""
+    """Flags print() calls to check multi-linter registration without slot collisions."""
 
     def visit_Call(self, node: cst.Call) -> None:
         """Records an ARCH-NO-PRINT diagnostic with a concrete message."""
@@ -490,7 +490,7 @@ def _run_registration_and_file_flows(mode: str) -> dict[str, Any]:
 
 
 def test_ebt_all_registration_and_file_reporting_interfaces() -> None:
-    """Verifies register_rule slot preservation, block-attached linters, and real file path reporting."""
+    """Checks register_rule slot preservation, block-attached linters, and real file path reporting."""
     EBT(
         target=_run_registration_and_file_flows,
         pre=WorldState(args=("register_rule_collision_safe",)),

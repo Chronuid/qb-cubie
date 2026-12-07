@@ -135,7 +135,7 @@ def _configure_mock_tk_session(
     reviewer: HumanReviewer,
     *sessions: tuple[str, str],
 ) -> None:
-    """Replace Tkinter widgets so HumanReviewer executes deterministically without a display."""
+    """Replace Tkinter widgets so HumanReviewer can execute without a display."""
     pending = deque(sessions)
 
     def create_window() -> SimpleNamespace:
@@ -174,7 +174,7 @@ def _configure_mock_tk_session(
 
 
 def test_m1_tag_metadata_ssot_export_and_public_all() -> None:
-    """M1: TagMetadata is defined in protocols and re-exported identically in core and top-level."""
+    """M1: TagMetadata should be defined in protocols and re-exported identically in core and top-level."""
     protocols_mod: Any = importlib.import_module("qb_cubie.core.protocols")
     core_mod: Any = importlib.import_module("qb_cubie.core")
     root_mod: Any = importlib.import_module("qb_cubie")
@@ -191,7 +191,7 @@ def test_m1_tag_metadata_ssot_export_and_public_all() -> None:
 
 
 def test_m1_mypy_accepts_covariant_tag_metadata_across_ebt_rbt_and_review_data(tmp_path: Path) -> None:
-    """M1 (positive probe): MyPy accepts None, dict, TypedDict, MappingProxyType, list, and tuple."""
+    """M1 (positive probe): MyPy should accept None, dict, TypedDict, MappingProxyType, list, and tuple."""
     snippet = """\
 from types import MappingProxyType
 from typing import Any, TypedDict
@@ -267,7 +267,7 @@ ReviewData(passed=True, tags=None)
 
 
 def test_m1_mypy_rejects_invalid_tag_types_across_ebt_rbt_and_review_data(tmp_path: Path) -> None:
-    """M1 (negative probe): MyPy emits [arg-type] on every invalid tag call for EBT, RBT, and ReviewData."""
+    """M1 (negative probe): MyPy should emit [arg-type] on every invalid tag call for EBT, RBT, and ReviewData."""
     header = [
         "from qb_cubie import EBT",
         "from qb_cubie.core.protocols import ReviewData",
@@ -362,7 +362,7 @@ _M4_INVALID_CONTAINER_ELEMENT_FACTORIES: list[tuple[str, Callable[[], Any], str 
     ids=[case_id for case_id, _ in _M2_STRING_AND_RANGE_FACTORIES],
 )
 def test_m2_state_guard_rejects_string_bytes_and_range_tags(value_factory: Callable[[], Any]) -> None:
-    """M2: str, bytes, bytearray, memoryview, and range raise STATE-GUARD TypeError on EBT, RBT, and ReviewData."""
+    """M2: str, bytes, bytearray, memoryview, and range should raise STATE-GUARD TypeError on EBT, RBT, and ReviewData."""
     spy_target = _SpyTarget()
     with pytest.raises(TypeError, match=STATE_GUARD_TAGS_PATTERN):
         EBT(target=spy_target, tags=value_factory(), reporter=None)
@@ -384,7 +384,7 @@ def test_m2_state_guard_rejects_string_bytes_and_range_tags(value_factory: Calla
     ids=[case_id for case_id, _ in _M3_SET_SCALAR_AND_GENERATOR_FACTORIES],
 )
 def test_m3_state_guard_rejects_sets_scalars_generators_and_objects(value_factory: Callable[[], Any]) -> None:
-    """M3: set, frozenset, scalars, generators, and arbitrary objects raise STATE-GUARD TypeError."""
+    """M3: set, frozenset, scalars, generators, and arbitrary objects should raise STATE-GUARD TypeError."""
     spy_target = _SpyTarget()
     with pytest.raises(TypeError, match=STATE_GUARD_TAGS_PATTERN):
         EBT(target=spy_target, tags=value_factory(), reporter=None)
@@ -409,7 +409,7 @@ def test_m4_state_guard_rejects_non_str_keys_and_items(
     value_factory: Callable[[], Any],
     detail_token: str | None,
 ) -> None:
-    """M4: Mappings with non-str keys and sequences with non-str items raise STATE-GUARD TypeError."""
+    """M4: Mappings with non-str keys and sequences with non-str items should raise STATE-GUARD TypeError."""
     spy_target = _SpyTarget()
     with pytest.raises(TypeError, match=STATE_GUARD_TAGS_PATTERN) as ebt_err:
         EBT(target=spy_target, tags=value_factory(), reporter=None)
@@ -432,7 +432,7 @@ def test_m4_state_guard_rejects_non_str_keys_and_items(
 
 
 def test_m4_mapping_accepts_arbitrary_any_values_with_str_keys() -> None:
-    """M4 positive counterpart: Mapping[str, Any] tolerates heterogeneous metadata values."""
+    """M4 positive counterpart: Mapping[str, Any] should tolerate heterogeneous metadata values."""
     payload: Any = {"count": 42, "active": True, "nested": [1, 2], "missing": None}
     ebt = EBT(target=_SpyTarget(), tags=payload, reporter=None)
     rbt = RBT(check="Check", reviewer=_StubReviewer(ReviewData(passed=True)), tags=payload, reporter=None)
@@ -448,7 +448,7 @@ def test_m4_mapping_accepts_arbitrary_any_values_with_str_keys() -> None:
 
 
 def test_m5_omitted_tags_default_to_none_symmetrically() -> None:
-    """M5: Omitting tags yields None on EBT, RBT, and ReviewData (eliminating RBT's tags or [])."""
+    """M5: Omitting tags should yield None on EBT, RBT, and ReviewData (eliminating RBT's tags or [])."""
     ebt = EBT(target=_SpyTarget(), reporter=None)
     rbt = RBT(check="Check", reviewer=_StubReviewer(ReviewData(passed=True)), reporter=None)
     review = ReviewData(passed=True)
@@ -486,7 +486,7 @@ def test_m5_symmetric_normalization_preserves_container_semantics(
     expected_type: type[Any],
     expected_value: Any,
 ) -> None:
-    """M5: None stays None, Mapping normalizes to dict, Sequence normalizes to list across all three types."""
+    """M5: None should stay None, Mapping should normalize to dict, and Sequence should normalize to list across all three types."""
     ebt = EBT(target=_SpyTarget(), tags=raw_factory(), reporter=None)
     raw_rbt: Any = raw_factory()
     rbt = RBT(check="Check", reviewer=_StubReviewer(ReviewData(passed=True)), tags=raw_rbt, reporter=None)
@@ -499,7 +499,7 @@ def test_m5_symmetric_normalization_preserves_container_semantics(
 
 
 def test_m5_normalized_tags_are_deepcopy_and_pickle_safe() -> None:
-    """M5 / H3: Normalized dict/list tags remain deepcopy- and pickle-compatible (e.g. from MappingProxyType)."""
+    """M5 / H3: Normalized dict/list tags should remain deepcopy- and pickle-compatible (e.g. from MappingProxyType)."""
     proxy: Any = MappingProxyType({"origin": "core", "rank": 2})
     ebt = EBT(target=_SpyTarget(), tags=proxy, reporter=None)
     rbt = RBT(check="Check", reviewer=_StubReviewer(ReviewData(passed=True)), tags=proxy, reporter=None)
@@ -516,7 +516,7 @@ def test_m5_normalized_tags_are_deepcopy_and_pickle_safe() -> None:
 
 
 def test_m6_constructor_creates_shallow_copy_for_dict_and_list_inputs() -> None:
-    """M6: Mutating caller-owned dict or list after construction does not mutate EBT, RBT, or ReviewData."""
+    """M6: Mutating caller-owned dict or list after construction should not mutate EBT, RBT, or ReviewData."""
     dict_input: Any = {"origin": "core"}
     list_input: Any = ["smoke"]
 
@@ -543,7 +543,7 @@ def test_m6_constructor_creates_shallow_copy_for_dict_and_list_inputs() -> None:
 
 
 def test_m6_rbt_propagation_isolates_review_data_tags_from_later_rbt_mutation() -> None:
-    """M6: Mutating rbt.tags after rbt.run() does not alias or mutate the reported ReviewData.tags."""
+    """M6: Mutating rbt.tags after rbt.run() should not alias or mutate the reported ReviewData.tags."""
     dict_reporter = _RecordingReporter()
     rbt_dict = RBT(
         check="Audit",
@@ -597,7 +597,7 @@ def test_m7_ebt_revalidates_mutated_tags_before_target_execution(
     initial_tags: Any,
     mutate: Callable[[Any], None],
 ) -> None:
-    """M7: EBT._arrange() rejects reassigned or in-place mutated tags before calling the target."""
+    """M7: EBT._arrange() should reject reassigned or in-place mutated tags before calling the target."""
     spy = _SpyTarget(return_value="ok")
     case = EBT(target=spy, post=WorldState(returns="ok"), tags=initial_tags, reporter=None)
     mutate(case)
@@ -628,7 +628,7 @@ def test_m7_rbt_revalidates_mutated_tags_before_reviewer_execution(
     initial_tags: Any,
     mutate: Callable[[Any], None],
 ) -> None:
-    """M7: RBT._arrange() rejects reassigned or in-place mutated tags before calling the reviewer."""
+    """M7: RBT._arrange() should reject reassigned or in-place mutated tags before calling the reviewer."""
     reviewer = _StubReviewer(ReviewData(passed=True))
     case = RBT(check="Check", reviewer=reviewer, tags=initial_tags, reporter=None)
     mutate(case)
@@ -638,7 +638,7 @@ def test_m7_rbt_revalidates_mutated_tags_before_reviewer_execution(
 
 
 def test_m7_reused_ebt_and_rbt_reject_tags_mutated_before_second_run() -> None:
-    """M7: Revalidating tags in _arrange() also guards reused EBT and RBT instances on subsequent runs."""
+    """M7: Revalidating tags in _arrange() should also guard reused EBT and RBT instances on subsequent runs."""
     spy = _SpyTarget(return_value="ok")
     ebt = EBT(target=spy, post=WorldState(returns="ok"), tags=["valid"], reporter=None)
     first_trace = ebt.run()
@@ -682,7 +682,7 @@ def test_m8_rbt_propagates_tags_preserving_identity_and_report_payload(
     expected_type: type[Any],
     expected_tags: Any,
 ) -> None:
-    """M8: RBT._report() attaches normalized tags to ReviewData without mutating report or breaking identity."""
+    """M8: RBT._report() should attach normalized tags to ReviewData without mutating report or breaking identity."""
     result = ReviewData(passed=passed, report={"text": "Original note", "score": 9})
     reviewer = _StubReviewer(result)
     reporter = _RecordingReporter()
@@ -699,7 +699,7 @@ def test_m8_rbt_propagates_tags_preserving_identity_and_report_payload(
 
 
 def test_m8_untagged_rbt_preserves_none_tags_and_baseline_equality() -> None:
-    """M8: Untagged RBT keeps result.tags as None and preserves equality with ReviewData(passed, report)."""
+    """M8: Untagged RBT should keep result.tags as None and preserve equality with ReviewData(passed, report)."""
     result = ReviewData(passed=True, report={"text": "Clean"})
     reporter = _RecordingReporter()
     rbt = RBT(check="Audit", reviewer=_StubReviewer(result), reporter=reporter)
@@ -712,7 +712,7 @@ def test_m8_untagged_rbt_preserves_none_tags_and_baseline_equality() -> None:
 
 
 def test_m8_silent_mode_still_propagates_tags_to_result() -> None:
-    """M8: Even when reporter=None, RBT._report() populates self._result.tags."""
+    """M8: Even when reporter=None, RBT._report() should populate self._result.tags."""
     result = ReviewData(passed=True, report={"text": "Silent"})
     rbt = RBT(
         check="Audit",
@@ -728,7 +728,7 @@ def test_m8_silent_mode_still_propagates_tags_to_result() -> None:
 
 
 def test_m8_explicit_reviewer_tags_take_precedence_over_rbt_tags() -> None:
-    """M8: Reviewer-populated ReviewData.tags are preserved instead of overwritten by RBT.tags."""
+    """M8: Reviewer-populated ReviewData.tags should be preserved instead of overwritten by RBT.tags."""
     result = _construct_review_data(
         passed=True,
         report={"text": "Reviewer provided tags"},
@@ -750,7 +750,7 @@ def test_m8_explicit_reviewer_tags_take_precedence_over_rbt_tags() -> None:
 
 
 def test_m8_invalid_mutated_reviewer_tags_rejected_before_reporter() -> None:
-    """M8: If a reviewer returns ReviewData whose tags were mutated to an invalid type, _report() guards it."""
+    """M8: If a reviewer returns ReviewData whose tags were mutated to an invalid type, _report() should guard it."""
     result = _construct_review_data(passed=True, tags={"source": "reviewer"})
     dynamic_result: Any = result
     dynamic_result.tags = 123
@@ -770,7 +770,7 @@ def test_m8_invalid_mutated_reviewer_tags_rejected_before_reporter() -> None:
 def test_m8_headless_and_human_reviewers_receive_propagated_rbt_tags(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """M8: Built-in HeadlessReviewer and HumanReviewer paths propagate RBT.tags cleanly."""
+    """M8: Built-in HeadlessReviewer and HumanReviewer paths should propagate RBT.tags."""
     headless_reporter = _RecordingReporter()
     RBT(
         check="Headless check",
@@ -803,7 +803,7 @@ def test_m8_headless_and_human_reviewers_receive_propagated_rbt_tags(
 
 
 def test_m9_pytest_reporter_renders_mapping_tags_in_insertion_order() -> None:
-    """M9: Failed RBT with Mapping tags renders 'Tags: k1=v1, k2=v2' directly under --- Report ---."""
+    """M9: Failed RBT with Mapping tags should render 'Tags: k1=v1, k2=v2' directly under --- Report ---."""
     result = ReviewData(passed=False, report={"text": "Audit rejected"})
     rbt = RBT(
         check="Audit",
@@ -827,7 +827,7 @@ def test_m9_pytest_reporter_renders_mapping_tags_in_insertion_order() -> None:
     ids=["list-tags", "tuple-tags"],
 )
 def test_m9_pytest_reporter_renders_sequence_tags(raw_tags: Any) -> None:
-    """M9: Failed RBT with Sequence tags renders 'Tags: smoke, ui' directly under --- Report ---."""
+    """M9: Failed RBT with Sequence tags should render 'Tags: smoke, ui' directly under --- Report ---."""
     result = ReviewData(passed=False, report={"text": "Visual defect"})
     rbt = RBT(check="Visual check", reviewer=_StubReviewer(result), tags=raw_tags)
 
@@ -847,7 +847,7 @@ def test_m9_pytest_reporter_renders_sequence_tags(raw_tags: Any) -> None:
     ids=["none", "empty-dict", "empty-list", "empty-tuple"],
 )
 def test_m9_pytest_reporter_omits_tags_line_when_none_or_empty(empty_tags: Any) -> None:
-    """M9: Failed RBT with None or empty tags keeps the baseline report output byte-identical."""
+    """M9: Failed RBT with None or empty tags should keep the baseline report output byte-identical."""
     result = ReviewData(passed=False, report={"text": "Plain failure"})
     rbt = RBT(check="Plain check", reviewer=_StubReviewer(result), tags=empty_tags)
 
@@ -860,7 +860,7 @@ def test_m9_pytest_reporter_omits_tags_line_when_none_or_empty(empty_tags: Any) 
 
 
 def test_m9_pytest_reporter_tags_line_does_not_collide_with_report_tags_key() -> None:
-    """M9: A 'tags' key inside result.report stays intact alongside the dedicated Tags: header line."""
+    """M9: A 'tags' key inside result.report should stay intact alongside the dedicated Tags: header line."""
     tagged_result = ReviewData(passed=False, report={"tags": "from-report", "text": "Failure"})
     rbt_tagged = RBT(
         check="Collision check",
@@ -895,7 +895,7 @@ def test_m9_pytest_reporter_renders_rbt_tags_under_python_optimize(
     tags_literal: str,
     expected_tags_line: str,
 ) -> None:
-    """M9: Under python -O, failed tagged RBT still raises AssertionError with the rendered Tags: line."""
+    """M9: Under python -O, failed tagged RBT should still raise AssertionError with the rendered Tags: line."""
     script = (
         f"import sys\nsys.path.insert(0, {SRC_PATH!r})\n"
         "if __debug__:\n    raise RuntimeError('Optimization mode not active')\n"

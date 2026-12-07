@@ -23,7 +23,7 @@ class ChangeDecision:
 
 
 def is_docs_only_path(raw_path: object) -> bool:
-    """Return True only when raw_path belongs strictly to the documentation allowlist."""
+    """Return True when raw_path matches the documentation allowlist."""
     if not isinstance(raw_path, str):
         return False
     norm = raw_path.strip().replace("\\", "/")
@@ -40,7 +40,7 @@ def is_docs_only_path(raw_path: object) -> bool:
 
 
 def classify_paths(paths: Sequence[str] | None) -> ChangeDecision:
-    """Classify a collection of changed paths with fail-safe fallback to the full matrix."""
+    """Classify a collection of changed paths with a conservative fallback to the full matrix."""
     if paths is None:
         return ChangeDecision(docs_only=False, run_docs_gate=False, run_full_matrix=True, reason="unresolved-diff")
     path_list = list(paths)
@@ -57,7 +57,7 @@ def classify_paths(paths: Sequence[str] | None) -> ChangeDecision:
 
 
 def _run_git(args: Sequence[str], *, cwd: Path | None = None) -> subprocess.CompletedProcess[bytes] | None:
-    """Execute a git command safely and return None on OS or timeout failure."""
+    """Execute a git command and return None on OS or timeout failure."""
     try:
         return subprocess.run(
             ["git", *args],

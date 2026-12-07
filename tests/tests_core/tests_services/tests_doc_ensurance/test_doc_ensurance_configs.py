@@ -1,4 +1,4 @@
-"""**Tries to** verify target resolution, project root discovery, exclusions, and TTL timeouts in DocEnsurance."""
+"""Check target resolution, project root discovery, exclusions, and TTL timeouts in DocEnsurance."""
 
 from pathlib import Path
 from typing import Any, Sequence
@@ -72,7 +72,7 @@ def _run_config_scenario(
 # 1. PROJEKT-ROOT-DISCOVERY (target=None) & KOMBINIERTE EXCLUDES
 # ======================================================================================================================
 def test_ebt_default_project_scan_and_excludes() -> None:
-    """Verifies that target=None scans the project root and honors folder, file, and subpath excludes."""
+    """Checks whether target=None scans the project root and honors folder, file, and subpath excludes."""
     EBT(
         target=_run_config_scenario,
         arena=TempFS(),
@@ -87,7 +87,7 @@ def test_ebt_default_project_scan_and_excludes() -> None:
 
 
 def test_ebt_unexcluded_broken_files_trigger_alarm() -> None:
-    """Verifies that omitting an exclude exposes the broken Markdown files in the project tree."""
+    """Checks whether omitting an exclude exposes the broken Markdown files in the project tree."""
     EBT(
         target=_run_config_scenario,
         arena=TempFS(),
@@ -101,7 +101,7 @@ def test_ebt_unexcluded_broken_files_trigger_alarm() -> None:
 # 2. GEZIELTE EINZELDATEI-PRÜFUNG (STRING & PATH)
 # ======================================================================================================================
 def test_ebt_single_file_target_resolution() -> None:
-    """Verifies that single Markdown files can be checked via str or Path."""
+    """Checks whether single Markdown files can be checked via str or Path."""
     EBT(
         target=_run_config_scenario,
         arena=TempFS(),
@@ -127,7 +127,7 @@ def _parent_collision_scenario() -> dict[str, Any]:
 
 
 def test_ebt_exclude_does_not_match_parent_directories_above_root() -> None:
-    """Verifies that excludes only match relative to the scan root, never parent segments above it."""
+    """Checks whether excludes only match relative to the scan root, rather than parent segments above it."""
     EBT(
         target=_parent_collision_scenario,
         arena=TempFS(),
@@ -141,7 +141,7 @@ def test_ebt_exclude_does_not_match_parent_directories_above_root() -> None:
 # 4. TIPPFEHLER BEI STRING-PFADEN & PFAD-HEURISTIK (_looks_like_path)
 # ======================================================================================================================
 def test_ebt_missing_string_or_path_targets_raise_file_not_found() -> None:
-    """Verifies that non-existent directory or file strings raise FileNotFoundError."""
+    """Checks whether non-existent directory or file strings raise FileNotFoundError."""
     EBT(
         target=_run_config_scenario,
         arena=TempFS(),
@@ -169,7 +169,7 @@ def test_ebt_missing_string_or_path_targets_raise_file_not_found() -> None:
 
 
 def test_ebt_spaced_filename_with_md_extension_raises_file_not_found() -> None:
-    """Verifies that a non-existent .md filename with spaces triggers STATE-GUARD FileNotFoundError."""
+    """Checks whether a non-existent .md filename with spaces triggers STATE-GUARD FileNotFoundError."""
     EBT(
         target=_run_config_scenario,
         arena=TempFS(),
@@ -192,7 +192,7 @@ def _run_with_ttl_timeout(
 
 
 def test_ebt_configurable_ttl_timeout_execution_and_propagation() -> None:
-    """Verifies that TTL timeouts propagate to arenas and abort blocking snippets with TimeoutError."""
+    """Checks whether TTL timeouts propagate to arenas and abort blocking snippets with TimeoutError."""
     EBT(
         target=_run_with_ttl_timeout,
         pre=[
@@ -215,7 +215,7 @@ def test_ebt_configurable_ttl_timeout_execution_and_propagation() -> None:
 
 
 def test_ebt_invalid_ttl_timeout_state_guards() -> None:
-    """Verifies that non-positive, non-finite, or non-numeric timeouts trigger STATE-GUARDs."""
+    """Checks whether non-positive, non-finite, or non-numeric timeouts trigger STATE-GUARDs."""
     EBT(
         target=_run_with_ttl_timeout,
         pre=[
@@ -259,7 +259,7 @@ def _run_exclude_collision_scenario(excludes: Sequence[str]) -> dict[str, Any]:
 
 
 def test_ebt_exclude_prefix_collision_and_root_name_excludes() -> None:
-    """Verifies that root-name excludes only match the inner 'docs' subfolder while '/' and '' are ignored."""
+    """Checks whether root-name excludes only match the inner 'docs' subfolder while '/' and '' are ignored."""
     EBT(
         target=_run_exclude_collision_scenario,
         arena=TempFS(),
@@ -287,7 +287,7 @@ def test_ebt_exclude_prefix_collision_and_root_name_excludes() -> None:
     ).run()
 
 def test_ebt_exclude_subpath_does_not_swallow_nested_same_basename() -> None:
-    """Soll-Gesetz: excludes=('docs/guide.md',) darf 'docs/tutorials/guide.md' NICHT ausschließen."""
+    """Erwartung: excludes=('docs/guide.md',) sollte 'docs/tutorials/guide.md' NICHT ausschließen."""
     EBT(
         target=_run_exclude_collision_scenario,
         arena=TempFS(),

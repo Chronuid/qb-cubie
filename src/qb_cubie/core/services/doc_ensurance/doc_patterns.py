@@ -354,7 +354,7 @@ class ExamplePattern:
     def _build_example(
         self, block: MdBlock, file_path: str, explanation: str | None, expected_out: str | None
     ) -> ExtractedExample:
-        """Constructs an ExtractedExample instance from a verified anchor block."""
+        """Construct an ExtractedExample instance from a matched anchor block."""
         tags = CodeSnippet.parse_tags(block.meta)
         return ExtractedExample(
             file_path=file_path,

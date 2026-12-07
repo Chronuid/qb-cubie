@@ -1,4 +1,4 @@
-"""Verify the qb-cubie core CLI and module entrypoints for docframe update."""
+"""Check the qb-cubie core CLI and module entrypoints for docframe update."""
 
 import json
 from pathlib import Path
@@ -32,7 +32,7 @@ def _seed_doc_project(root: Path) -> Path:
 
 
 def test_cli_docframe_update_text_and_idempotence(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Runs cli_main(['docframe', 'update', ...]) twice and verifies text output and idempotence."""
+    """Runs cli_main(['docframe', 'update', ...]) twice and checks text output and idempotence."""
     root = _seed_doc_project(tmp_path / "proj")
     first_code = cli_main(["docframe", "update", str(root)])
     first_out = capsys.readouterr().out
@@ -47,7 +47,7 @@ def test_cli_docframe_update_text_and_idempotence(tmp_path: Path, capsys: pytest
 
 
 def test_cli_docframe_update_json_and_excludes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Verifies JSON output and repeatable --exclude filtering for docframe update."""
+    """Check JSON output and repeatable --exclude filtering for docframe update."""
     root = _seed_doc_project(tmp_path / "proj_json")
     (root / "drafts").mkdir()
     (root / "drafts" / "notes.md").write_text(
@@ -63,7 +63,7 @@ def test_cli_docframe_update_json_and_excludes(tmp_path: Path, capsys: pytest.Ca
 
 
 def test_cli_docframe_update_reports_state_guard_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Verifies that STATE-GUARD errors exit with status 2 and a clear stderr message."""
+    """Check whether STATE-GUARD errors exit with status 2 and a clear stderr message."""
     missing = tmp_path / "does_not_exist"
 
     def _run_missing() -> int:
@@ -83,7 +83,7 @@ def test_cli_docframe_update_reports_state_guard_errors(tmp_path: Path, capsys: 
     ],
 )
 def test_module_entrypoints_execute_cleanly(tmp_path: Path, module_args: list[str]) -> None:
-    """Executes all python -m CLI entrypoints in a subprocess without warnings."""
+    """Check whether all python -m CLI entrypoints execute in a subprocess without warnings."""
     root = _seed_doc_project(tmp_path / "proj_mod")
     proc = subprocess.run(
         [sys.executable, *module_args, str(root), "--format", "json"],

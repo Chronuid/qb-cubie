@@ -56,7 +56,7 @@ class RehydrationTarget:
 # ======================================================================================================================
 
 def test_import_toplevel(arena):
-    """Verifies the baseline: Regular functions are cleanly serialized or executed directly."""
+    """Checks the baseline: Regular functions should be serialized or executed directly."""
     EBT(
         arena=arena,
         target=target_toplevel,
@@ -66,7 +66,7 @@ def test_import_toplevel(arena):
 
 
 def test_import_staticmethod(arena):
-    """Verifies the resolution of a static method (ticket origin)."""
+    """Checks the resolution of a static method (ticket origin)."""
     EBT(
         arena=arena,
         target=TargetClass.target_static,
@@ -76,7 +76,7 @@ def test_import_staticmethod(arena):
 
 
 def test_import_classmethod(arena):
-    """Verified that class methods retain their class reference (cls)."""
+    """Checks whether class methods retain their class reference (cls)."""
     EBT(
         arena=arena,
         target=TargetClass.target_class,
@@ -116,7 +116,7 @@ def test_import_rehydration_instance(arena):
 
 # ======================================================================================================================
 # GROUP A.2: THE DECONTAMINATION MATRIX (Encapsulation & Phantom Imports)
-# Verifies the targeted isolation of the target from toxic (missing) import branches via `decontams`.
+# Checks the targeted isolation of the target from toxic (missing) import branches via `decontams`.
 # ======================================================================================================================
 
 @pytest.mark.parametrize("toxic_arena", [PyVenv("tests/.arenas/empty_venv", decontams=["heavy_data_lib"])])
@@ -140,7 +140,7 @@ def test_encapsulation_toxic_module(toxic_arena, tmp_path):
 def test_encapsulation_deep_tree(deep_arena, tmp_path):
     """
     Scenario 2: Deep-Tree Decontamination (Sub-modules).
-    Verifies whether PhantomFinder correctly prunes nested branch imports (`from A.B import C`)
+    Checks whether PhantomFinder prunes nested branch imports (`from A.B import C`)
     when only the root module is declared in `decontams`.
     """
     host_file = tmp_path / "deep_module.py"
@@ -157,7 +157,7 @@ def test_encapsulation_deep_tree(deep_arena, tmp_path):
 def test_encapsulation_import_aliasing(alias_arena, tmp_path):
     """
     Scenario 3: Import aliasing.
-    Demonstrates that the hook in `sys.meta_path` resolves the architectural truth (the actual module name)
+    Checks whether the hook in `sys.meta_path` resolves the actual module name
     and is not misled by syntactic sugar (`import ... as ...`).
     """
     host_file = tmp_path / "alias_module.py"
@@ -173,8 +173,8 @@ def test_encapsulation_import_aliasing(alias_arena, tmp_path):
 def test_encapsulation_boomerang_collision(tmp_path):
     """
     Scenario 4: The Boomerang Collision (State-Guard negative test).
-    Demonstrates that phantom objects save only the import. If the target actively
-    accesses the mocked logic at runtime, the EBT run fails—as is formally correct.
+    Tests whether phantom objects save only the import. If the target actively
+    accesses the mocked logic at runtime, the EBT run should fail.
     """
     host_file = tmp_path / "boomerang_module.py"
     host_file.write_text("import blocked_lib\n\ndef run(): return blocked_lib.calculate() + 10", encoding="utf-8")
@@ -224,7 +224,7 @@ def test_import_arena_package():
 
 @pytest.mark.parametrize("path_arena", [PyVenv("tests/.arenas/empty_venv")])
 def test_import_absolute_shadowing(path_arena, tmp_path):
-    """Verifies that dynamic modules in the workspace shadow identically named host modules."""
+    """Checks whether dynamic modules in the workspace shadow identically named host modules."""
     host_file = tmp_path / "utils.py"
     host_file.write_text("def run(): return 'arena_shadow'", encoding="utf-8")
     EBT(

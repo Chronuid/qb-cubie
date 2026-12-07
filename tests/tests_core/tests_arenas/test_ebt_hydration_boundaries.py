@@ -39,7 +39,7 @@ def hydration_base(tmp_path_factory):
 
 @pytest.fixture(params=["tempfs", "pyvenv"])
 def arena(request, tmp_path, monkeypatch):
-    # ../ escapes land here, never in a shared /tmp or the repository.
+    # ../ escapes should land here rather than in a shared /tmp or the repository.
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))
@@ -144,7 +144,7 @@ def test_copied_tree_cannot_expose_external_symlinks(arena, tmp_path, link_kind,
         (outside / "secret.txt").write_text("host secret", encoding="utf-8")
     elif link_kind == "file":
         outside.write_text("host secret", encoding="utf-8")
-    # Both the source tree and the hydrated tree must resolve this link outside
+    # Both the source tree and the hydrated tree should resolve this link outside
     # themselves. The destination of a dangling link also needs validation.
     link_target = outside if link_form == "absolute" else "../../../outside"
     _symlink(source / "external", link_target, directory=link_kind == "directory")
@@ -358,7 +358,7 @@ def test_internal_forward_and_dangling_links_are_preserved(arena, tmp_path):
 
 
 def test_workspace_does_not_prevent_target_host_access(arena, tmp_path, monkeypatch):
-    """A passing capability demonstration, never a sandbox security promise."""
+    """A passing capability demonstration, not a sandbox security promise."""
     outside = tmp_path / "host-file.txt"
     outside.write_text("host original", encoding="utf-8")
     monkeypatch.setenv("CUBIE_HYDRATION_TEST_TOKEN", "test-only-token")
@@ -378,7 +378,7 @@ def test_workspace_does_not_prevent_target_host_access(arena, tmp_path, monkeypa
 
 
 def test_cloudpickle_result_deserialization_can_execute_in_host(arena):
-    """Use a harmless PID probe to show that results must also be trusted."""
+    """Use a harmless PID probe to show that results should also be trusted."""
     class PidOnLoad:
         def __reduce__(self):
             return os.getpid, ()

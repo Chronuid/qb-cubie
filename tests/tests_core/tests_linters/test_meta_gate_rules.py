@@ -69,7 +69,7 @@ def _format_diagnostics(diagnostics: list[LinterDiagnostic]) -> str:
 
 
 def _has_dict_tag_hint(message: str, key: str) -> bool:
-    """Return True when message recommends dict syntax and never an invalid set literal."""
+    """Return True when message recommends dict syntax and not an invalid set literal."""
     set_single = f"tags={{'{key}'}}"
     set_double = f'tags={{"{key}"}}'
     dict_single = f"'{key}':"
@@ -103,7 +103,7 @@ class _ForbidEvalCstRule(CstRule):
 
 
 class _CustomSourceRule:
-    """Minimal user-defined SourceRule for @runtime_checkable protocol verification."""
+    """Minimal user-defined SourceRule for @runtime_checkable protocol checks."""
 
     def analyze(self, source: str, path: Path | None = None) -> list[LinterDiagnostic]:
         _ = (source, path)
@@ -116,7 +116,7 @@ class _CustomSourceRule:
 
 
 def test_source_linter_default_excludes_and_basic_targets(tmp_path: Path) -> None:
-    """M1: SourceLinter excludes DEFAULT_EXCLUDES and handles str, file, empty dir, and dir."""
+    """M1: SourceLinter should exclude DEFAULT_EXCLUDES and handle str, file, empty dir, and dir."""
     rule = _build_rule("NoInlineSuppressionRule")
     linter = _build_source_linter(rules=[rule])
     assert linter.name == "Source-Linter"
@@ -155,7 +155,7 @@ def test_source_linter_default_excludes_and_basic_targets(tmp_path: Path) -> Non
 
 
 def test_source_linter_keep_default_excludes_false_scans_default_dirs(tmp_path: Path) -> None:
-    """M1: SourceLinter(keep_default_excludes=False) scans .venv and __pycache__."""
+    """M1: SourceLinter(keep_default_excludes=False) should scan .venv and __pycache__."""
     _seed_files(tmp_path, "value = 1  # noqa\n", (".venv", "__pycache__", "src"))
     linter = _build_source_linter(
         rules=[_build_rule("NoInlineSuppressionRule")],
@@ -173,7 +173,7 @@ def test_source_linter_keep_default_excludes_false_scans_default_dirs(tmp_path: 
 
 
 def test_source_linter_additive_excludes_and_register_excludes(tmp_path: Path) -> None:
-    """M1: Custom excludes and register_excludes combine additively with DEFAULT_EXCLUDES."""
+    """M1: Custom excludes and register_excludes should combine additively with DEFAULT_EXCLUDES."""
     _seed_files(tmp_path, "value = 1  # noqa\n", (".venv", "extra", "added", "src"))
     linter = _build_source_linter(
         rules=[_build_rule("NoInlineSuppressionRule")],
@@ -187,7 +187,7 @@ def test_source_linter_additive_excludes_and_register_excludes(tmp_path: Path) -
 
 @pytest.mark.parametrize("case", ["missing_file", "missing_dir", "broken_symlink"])
 def test_source_linter_rejects_nonexistent_path(tmp_path: Path, case: str) -> None:
-    """M1: SourceLinter.check rejects missing files, missing dirs, and broken symlinks."""
+    """M1: SourceLinter.check should reject missing files, missing dirs, and broken symlinks."""
     if case == "missing_file":
         target = tmp_path / "does_not_exist.py"
     elif case == "missing_dir":
@@ -203,7 +203,7 @@ def test_source_linter_rejects_nonexistent_path(tmp_path: Path, case: str) -> No
 
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="POSIX mkfifo required")
 def test_source_linter_rejects_unsuitable_path(tmp_path: Path) -> None:
-    """M1: SourceLinter.check rejects existing paths that are neither files nor directories."""
+    """M1: SourceLinter.check should reject existing paths that are neither files nor directories."""
     fifo_path = tmp_path / "named_pipe"
     os.mkfifo(fifo_path)
     linter = _build_source_linter(rules=[_build_rule("NoInlineSuppressionRule")])
@@ -213,7 +213,7 @@ def test_source_linter_rejects_unsuitable_path(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("bad_target", [123, None], ids=["int-target", "none-target"])
 def test_source_linter_rejects_non_path_or_str_target(bad_target: Any) -> None:
-    """M1: SourceLinter.check rejects targets that are neither str nor Path."""
+    """M1: SourceLinter.check should reject targets that are neither str nor Path."""
     linter = _build_source_linter(rules=[_build_rule("NoInlineSuppressionRule")])
     with pytest.raises(TypeError, match=r"STATE-GUARD:"):
         linter.check(bad_target)
@@ -251,7 +251,7 @@ def test_source_linter_rejects_non_path_or_str_target(bad_target: Any) -> None:
     ],
 )
 def test_source_linter_init_state_guards(args: Any, kwargs: dict[str, Any]) -> None:
-    """M1: SourceLinter.__init__ enforces strict STATE-GUARD validation."""
+    """M1: Check whether SourceLinter.__init__ applies strict STATE-GUARD validation."""
     with pytest.raises(TypeError, match=r"STATE-GUARD:"):
         _build_source_linter(args, **kwargs)
 
@@ -262,14 +262,14 @@ def test_source_linter_init_state_guards(args: Any, kwargs: dict[str, Any]) -> N
     ids=["bare-str", "bytes", "none", "dict", "non-str-item"],
 )
 def test_source_linter_register_excludes_state_guard(bad_excludes: Any) -> None:
-    """M1: SourceLinter.register_excludes enforces STATE-GUARD against invalid excludes."""
+    """M1: Check whether SourceLinter.register_excludes applies STATE-GUARD against invalid excludes."""
     linter = _build_source_linter(rules=[])
     with pytest.raises(TypeError, match=r"STATE-GUARD:"):
         linter.register_excludes(bad_excludes)
 
 
 def test_source_linter_and_builtin_rules_work_without_libcst_subprocess(tmp_path: Path) -> None:
-    """M1: Subprocess blocking libcst via sys.meta_path runs SourceLinter + all 4 rules cleanly."""
+    """M1: Subprocess blocking libcst via sys.meta_path should run SourceLinter + all 4 rules."""
     script = (
         "import importlib, sys\n"
         "from pathlib import Path\n"
@@ -326,7 +326,7 @@ def test_source_linter_and_builtin_rules_work_without_libcst_subprocess(tmp_path
 
 
 def test_public_exports_and_all_identity_across_four_package_levels() -> None:
-    """M2: All 4 rules, SourceRule, and SourceLinter are exported with identity and __all__."""
+    """M2: All 4 rules, SourceRule, and SourceLinter should be exported with identity and __all__."""
     linter_mod: Any = importlib.import_module("qb_cubie.core.linter")
     rules_mod: Any = _resolve_rules_module()
     linters_mod: Any = importlib.import_module("qb_cubie.core.linters")
@@ -358,7 +358,7 @@ def test_public_exports_and_all_identity_across_four_package_levels() -> None:
 
 
 def test_source_rule_protocol_is_runtime_checkable() -> None:
-    """M2: SourceRule is @runtime_checkable and matches all 4 built-in rules plus custom rules."""
+    """M2: SourceRule should be @runtime_checkable and match all 4 built-in rules plus custom rules."""
     source_rule_proto = _resolve_linter_symbol("SourceRule")
     instances = [
         _build_rule("NoInlineSuppressionRule"),
@@ -373,7 +373,7 @@ def test_source_rule_protocol_is_runtime_checkable() -> None:
 
 
 def test_cstlinter_mixed_mode_runs_cst_and_source_rules_together(tmp_path: Path) -> None:
-    """M2: CstLinter executes CstRule and SourceRule together on strings and disk files."""
+    """M2: CstLinter should execute CstRule and SourceRule together on strings and disk files."""
     seen_paths: list[Path | None] = []
 
     def _origin_for(path: Path) -> str | None:
@@ -455,7 +455,7 @@ def test_cstlinter_mixed_mode_runs_cst_and_source_rules_together(tmp_path: Path)
     ],
 )
 def test_no_inline_suppression_accepts_clean_probes(clean_source: str) -> None:
-    """M3: Strings, docstrings, f-strings, and regular comments yield zero diagnostics."""
+    """M3: Strings, docstrings, f-strings, and regular comments should yield zero diagnostics."""
     rule = _build_rule("NoInlineSuppressionRule")
     assert rule.analyze(clean_source) == []
 
@@ -492,7 +492,7 @@ def test_no_inline_suppression_detects_fault_probes(
     expected_line: int,
     expected_col: int,
 ) -> None:
-    """M3: All default suppression families trigger exactly 1 diagnostic with exact coordinates."""
+    """M3: All default suppression families should trigger 1 diagnostic with expected coordinates."""
     rule = _build_rule("NoInlineSuppressionRule")
     diags = rule.analyze(bad_source)
     assert len(diags) == 1, _format_diagnostics(diags)
@@ -505,7 +505,7 @@ def test_no_inline_suppression_detects_fault_probes(
 
 
 def test_no_inline_suppression_custom_patterns_case_sensitive_and_path(tmp_path: Path) -> None:
-    """M4: Custom patterns, case_sensitive=True, custom rule_id/severity, and file path work."""
+    """M4: Custom patterns, case_sensitive=True, custom rule_id/severity, and file path should work."""
     custom_rule = _build_rule(
         "NoInlineSuppressionRule",
         patterns=["# nosec", r"\bmy-ignore\b"],
@@ -539,7 +539,7 @@ def test_no_inline_suppression_converts_token_and_indent_errors_to_e999(
     tmp_path: Path,
     broken_source: str,
 ) -> None:
-    """M4: TokenError and IndentationError produce a fatal E999 diagnostic instead of crashing."""
+    """M4: TokenError and IndentationError should produce a fatal E999 diagnostic instead of crashing."""
     rule = _build_rule("NoInlineSuppressionRule")
     sample = tmp_path / "broken.py"
     diags = rule.analyze(broken_source, path=sample)
@@ -617,7 +617,7 @@ def test_no_inline_suppression_converts_token_and_indent_errors_to_e999(
     ],
 )
 def test_no_cross_product_accepts_clean_probes(clean_source: str) -> None:
-    """M5/M6: 1xN, Nx1, post quantor=all, 1pos+1neg, and justified NxM calls pass."""
+    """M5/M6: 1xN, Nx1, post quantor=all, 1pos+1neg, and justified NxM calls should pass."""
     rule = _build_rule("NoCrossProductRule")
     assert rule.analyze(clean_source) == []
 
@@ -731,7 +731,7 @@ def test_no_cross_product_detects_fault_probes(
     expected_line: int,
     expected_matrix: str,
 ) -> None:
-    """M5/M6: Unjustified cross-products report META-EBT-CROSS-PRODUCT with dict hint."""
+    """M5/M6: Unjustified cross-products should report META-EBT-CROSS-PRODUCT with dict hint."""
     rule = _build_rule("NoCrossProductRule")
     diags = rule.analyze(bad_source)
     assert len(diags) == 1, _format_diagnostics(diags)
@@ -744,7 +744,7 @@ def test_no_cross_product_detects_fault_probes(
 
 
 def test_no_cross_product_custom_wrapper_names_and_reason_key() -> None:
-    """M5/M6: Custom ebt_names, worldstate_names, and reason_tag_key are respected."""
+    """M5/M6: Custom ebt_names, worldstate_names, and reason_tag_key should be respected."""
     rule = _build_rule(
         "NoCrossProductRule",
         reason_tag_key="custom:matrix-reason",
@@ -833,7 +833,7 @@ def test_no_cross_product_custom_wrapper_names_and_reason_key() -> None:
     ],
 )
 def test_no_lonely_negation_accepts_clean_probes(clean_source: str) -> None:
-    """M7/M8: Positive, ExceptionExpectation, mixed, dynamic, default EBT(expect=False), and RUN-1 tags pass."""
+    """M7/M8: Positive, ExceptionExpectation, mixed, dynamic, default EBT(expect=False), and RUN-1 tags should pass."""
     rule = _build_rule("NoLonelyNegationRule")
     assert rule.analyze(clean_source) == []
 
@@ -938,7 +938,7 @@ def test_no_lonely_negation_detects_fault_probes_and_rejects_set_tags(
     expected_line: int,
     expected_node_name: str,
 ) -> None:
-    """M7: 0pos/Kneg contracts (including invalid RUN-1 set tags) report META-EBT-LONELY-NEGATION."""
+    """M7: 0pos/Kneg contracts (including invalid RUN-1 set tags) should report META-EBT-LONELY-NEGATION."""
     rule = _build_rule("NoLonelyNegationRule")
     diags = rule.analyze(bad_source)
     assert len(diags) == 1, _format_diagnostics(diags)
@@ -961,7 +961,7 @@ def test_no_lonely_negation_detects_fault_probes_and_rejects_set_tags(
     ids=["keyword-expect-false", "positional-expect-false", "kwargs-expect-false", "set-tag-rejected"],
 )
 def test_no_lonely_negation_opt_in_flag_ebt_expect_false(source: str) -> None:
-    """M8: flag_ebt_expect_false=True flags untagged EBT(..., expect=False) with node_name=ebt-expect-false."""
+    """M8: flag_ebt_expect_false=True should flag untagged EBT(..., expect=False) with node_name=ebt-expect-false."""
     strict_rule = _build_rule("NoLonelyNegationRule", flag_ebt_expect_false=True)
     diags = strict_rule.analyze(source)
     assert len(diags) == 1, _format_diagnostics(diags)
@@ -973,7 +973,7 @@ def test_no_lonely_negation_opt_in_flag_ebt_expect_false(source: str) -> None:
 
 
 def test_no_lonely_negation_opt_in_exemptions_and_double_negation_dedup() -> None:
-    """M8: Opt-in flag respects RUN-1 exemptions, ignores expect=0, and emits 1 diag on double negation."""
+    """M8: Opt-in flag should respect RUN-1 exemptions, ignore expect=0, and emit 1 diag on double negation."""
     strict_rule = _build_rule("NoLonelyNegationRule", flag_ebt_expect_false=True)
 
     assert (
@@ -1044,7 +1044,7 @@ def test_no_lonely_negation_opt_in_exemptions_and_double_negation_dedup() -> Non
     ],
 )
 def test_tag_contract_accepts_clean_probes(clean_source: str) -> None:
-    """M9: Valid EBT/RBT calls (keyword, positional, kwargs, aliases, extra keys) pass."""
+    """M9: Valid EBT/RBT calls (keyword, positional, kwargs, aliases, extra keys) should pass."""
     rule = _build_rule(
         "TagContractRule",
         required_keys=("origin", "kind", "authority"),
@@ -1054,7 +1054,7 @@ def test_tag_contract_accepts_clean_probes(clean_source: str) -> None:
 
 
 def test_tag_contract_allowed_values_only_allows_omitted_tags() -> None:
-    """M9: allowed_values-only rule allows calls without tags but rejects invalid values."""
+    """M9: allowed_values-only rule should allow calls without tags but reject invalid values."""
     rule = _build_rule("TagContractRule", allowed_values={"kind": ("unit", "contract")})
     assert rule.analyze("EBT(target=f)\nRBT(check='c')\n") == []
     assert rule.analyze("EBT(target=f, tags={'other': 'ok'})\n") == []
@@ -1087,7 +1087,7 @@ def test_tag_contract_reports_meta_tag_missing(
     expected_line: int,
     expected_node_name: str,
 ) -> None:
-    """M9: Missing or None tags trigger META-TAG-MISSING on EBT and RBT."""
+    """M9: Missing or None tags should trigger META-TAG-MISSING on EBT and RBT."""
     rule = _build_rule("TagContractRule", required_keys=("origin", "kind"))
     diags = rule.analyze(bad_source)
     assert len(diags) == 1, _format_diagnostics(diags)
@@ -1098,7 +1098,7 @@ def test_tag_contract_reports_meta_tag_missing(
 
 
 def test_tag_contract_detects_missing_keys_in_declaration_order_and_aliases() -> None:
-    """M9: Missing required keys are reported in declaration order for EBT, RBT, and aliases."""
+    """M9: Missing required keys should be reported in declaration order for EBT, RBT, and aliases."""
     rule = _build_rule("TagContractRule", required_keys=("origin", "kind", "authority"))
     source = (
         "from qb_cubie.core.rbt import RBT as Review\n"
@@ -1136,7 +1136,7 @@ def test_tag_contract_detects_missing_keys_in_declaration_order_and_aliases() ->
     ],
 )
 def test_tag_contract_reports_meta_tag_invalid_value(bad_source: str, expected_key: str) -> None:
-    """M9: Blank/None required values and disallowed/non-str enum values report META-TAG-INVALID-VALUE."""
+    """M9: Blank/None required values and disallowed/non-str enum values should report META-TAG-INVALID-VALUE."""
     rule = _build_rule(
         "TagContractRule",
         required_keys=("kind",),
@@ -1162,7 +1162,7 @@ def test_tag_contract_reports_meta_tag_invalid_value(bad_source: str, expected_k
     ids=["list", "tuple", "set", "str", "int", "bool"],
 )
 def test_tag_contract_reports_meta_tag_invalid_type(tags_literal: str, expected_type_name: str) -> None:
-    """M10: Static non-dict tag literals report META-TAG-INVALID-TYPE with observed type name."""
+    """M10: Static non-dict tag literals should report META-TAG-INVALID-TYPE with observed type name."""
     rule = _build_rule("TagContractRule", required_keys=("kind",))
     diags = rule.analyze(f"EBT(target=f, tags={tags_literal})\n")
     assert len(diags) == 1, _format_diagnostics(diags)
@@ -1189,7 +1189,7 @@ def test_tag_contract_reports_meta_tag_invalid_type(tags_literal: str, expected_
     ],
 )
 def test_tag_contract_reports_meta_tag_dynamic(bad_source: str, expected_node_name: str) -> None:
-    """M10: Dynamic tags expressions and dynamic checked values report META-TAG-DYNAMIC."""
+    """M10: Dynamic tags expressions and dynamic checked values should report META-TAG-DYNAMIC."""
     rule = _build_rule("TagContractRule", required_keys=("kind",))
     diags = rule.analyze(bad_source)
     assert len(diags) == 1, _format_diagnostics(diags)
@@ -1199,7 +1199,7 @@ def test_tag_contract_reports_meta_tag_dynamic(bad_source: str, expected_node_na
 
 
 def test_tag_contract_path_to_origin_semantics_and_guard(tmp_path: Path) -> None:
-    """M10: path_to_origin validates mismatch, missing dedup, path=None skip, None opt-out, and callback guards."""
+    """M10: Check whether path_to_origin rejects mismatches, missing dedup, path=None skip, None opt-out, and callback guards."""
     core_file = tmp_path / "tests_core" / "test_engine.py"
     helper_file = tmp_path / "helpers" / "conftest.py"
 
@@ -1236,7 +1236,7 @@ def test_tag_contract_path_to_origin_semantics_and_guard(tmp_path: Path) -> None
     assert missing_layer_key[0].rule_id == "META-TAG-MISSING-KEY"
     assert missing_layer_key[0].node_name == "layer"
 
-    # 3. path=None MUST NOT invoke path_to_origin
+    # 3. path=None should not invoke path_to_origin
     called: list[Path] = []
 
     def _never_called(path: Path) -> str | None:
@@ -1247,7 +1247,7 @@ def test_tag_contract_path_to_origin_semantics_and_guard(tmp_path: Path) -> None
     assert in_mem_rule.analyze("EBT(target=f, tags={'origin': 'anything'})\n", path=None) == []
     assert called == []
 
-    # 4. Invalid callback return values trigger STATE-GUARD
+    # 4. Invalid callback return values should trigger STATE-GUARD
     bad_type_rule = _build_rule("TagContractRule", path_to_origin=lambda _p: 123)
     with pytest.raises(TypeError, match=r"STATE-GUARD:"):
         bad_type_rule.analyze("EBT(target=f, tags={'origin': 'core'})\n", path=core_file)
@@ -1333,7 +1333,7 @@ def test_builtin_rules_constructor_state_guards(
     kwargs: dict[str, Any],
     expected_exc: type[Exception],
 ) -> None:
-    """M11: All 4 built-in rules enforce strict constructor STATE-GUARD checks."""
+    """M11: Check whether all 4 built-in rules apply strict constructor STATE-GUARD checks."""
     with pytest.raises(expected_exc, match=r"STATE-GUARD:"):
         _build_rule(rule_name, **kwargs)
 
@@ -1352,7 +1352,7 @@ def test_ast_rules_convert_syntax_error_to_fatal_e999(
     rule_name: str,
     kwargs: dict[str, Any],
 ) -> None:
-    """M11: AST-based rules return a fatal E999 diagnostic on SyntaxError instead of crashing."""
+    """M11: AST-based rules should return a fatal E999 diagnostic on SyntaxError instead of crashing."""
     rule = _build_rule(rule_name, **kwargs)
     broken = "def broken(:\n"
 
@@ -1376,7 +1376,7 @@ def test_ast_rules_convert_syntax_error_to_fatal_e999(
 
 
 def test_end_to_end_third_party_multilayer_meta_gate_suite(tmp_path: Path) -> None:
-    """M12: 10-15 line third-party SourceLinter + AstLinter composition passes clean and flags all 4 rules."""
+    """M12: 10-15 line third-party SourceLinter + AstLinter composition should pass clean and flag all 4 rules."""
     origin_map = {"tests_core": "core", "tests_cli": "cli"}
 
     (tmp_path / "tests_core").mkdir()
@@ -1491,7 +1491,7 @@ def test_end_to_end_third_party_multilayer_meta_gate_suite(tmp_path: Path) -> No
 
 
 def test_repo_dogfooding_builtin_ebt_meta_gates_on_qb_cubie_tests() -> None:
-    """M12: Built-in NoCrossProductRule and NoLonelyNegationRule report zero findings on qb-cubie/tests/."""
+    """M12: Built-in NoCrossProductRule and NoLonelyNegationRule should report zero findings on qb-cubie/tests/."""
     linter = _build_source_linter(
         rules=[
             _build_rule("NoCrossProductRule"),
@@ -1510,7 +1510,7 @@ def test_repo_dogfooding_builtin_ebt_meta_gates_on_qb_cubie_tests() -> None:
 
 
 def test_gate_3_and_builtin_lonely_negation_both_recommend_run1_dict_syntax() -> None:
-    """M12: Both test_gate_3.py and NoLonelyNegationRule avoid RUN-1-invalid set-literal hints."""
+    """M12: Both test_gate_3.py and NoLonelyNegationRule should avoid RUN-1-invalid set-literal hints."""
     gate_3: Any = importlib.import_module("tests.tests_meta.test_gate_3")
     sample = "EBT(target=f, post=WorldState(returns=99, expect=False))\n"
 

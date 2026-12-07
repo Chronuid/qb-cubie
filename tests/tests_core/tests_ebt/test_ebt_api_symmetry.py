@@ -19,7 +19,7 @@ def _double(value: int) -> int:
 
 
 def test_ebt_run_and_report_return_annotations_are_non_optional_run_trace() -> None:
-    """Mutant M-R6-1: EBT.run() and EBT._report() declare non-Optional RunTrace return types."""
+    """Mutant M-R6-1: EBT.run() and EBT._report() should declare non-Optional RunTrace return types."""
     run_hints = get_type_hints(EBT.run)
     report_hints = get_type_hints(EBT._report)
 
@@ -28,7 +28,7 @@ def test_ebt_run_and_report_return_annotations_are_non_optional_run_trace() -> N
 
 
 def test_ebt_default_reporter_is_shared_module_singleton() -> None:
-    """Mutant M-R6-2: EBT.__init__ binds reporter default to module-level _DEFAULT_REPORTER."""
+    """Mutant M-R6-2: EBT.__init__ should bind reporter default to module-level _DEFAULT_REPORTER."""
     assert hasattr(ebt_mod, "_DEFAULT_REPORTER")
     default_reporter: Any = getattr(ebt_mod, "_DEFAULT_REPORTER", None)
     assert isinstance(default_reporter, PytestReporter)
@@ -47,7 +47,7 @@ def test_ebt_default_reporter_is_shared_module_singleton() -> None:
 
 
 def test_ebt_run_returns_trace_even_if_reporter_clears_run_trace_and_aborts_stay_none() -> None:
-    """Mutant M-R6-3: EBT._report()/run() return local RunTrace despite reporter mutation; abort leaves None."""
+    """Mutant M-R6-3: EBT._report()/run() should return local RunTrace despite reporter mutation; abort should leave None."""
     reported: list[RunTrace] = []
     case_holder: list[EBT] = []
 

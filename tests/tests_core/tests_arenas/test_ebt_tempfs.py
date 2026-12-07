@@ -1,7 +1,7 @@
 """TempFS lifecycle contracts and regressions for process-wide CWD.
 
 Thread probes coordinate their child targets through files. Separate processes
-(including xdist workers) do not share CWD. A fatal target exit must leave the
+(including xdist workers) do not share CWD. A fatal target exit should leave the
 host CWD intact and still allow workspace cleanup.
 """
 
@@ -88,7 +88,7 @@ def test_target_exception_restores_cwd_and_cleans_workspace(
     def interrupt():
         assert Path.cwd() == arena.workspace_path
         error.add_note(f"workspace: {Path.cwd()}")
-        # Restoration must also work if the target changes directory itself.
+        # Restoration should also work if the target changes directory itself.
         Path("nested").mkdir()
         os.chdir("nested")
         raise error
@@ -140,7 +140,7 @@ def _wait(path):
 def _probe_overlapping_execution(coordination):
     """Force A-enter, B-enter, A-exit, B-exit and observe reads/writes/restore.
 
-    Workspaces survive both execute calls so a deleted directory cannot mask
+    Workspaces survive both execute calls so a deleted directory should not mask
     the CWD restoration bug. The harness restores CWD before removing either.
     """
     original = Path.cwd()
@@ -201,7 +201,7 @@ def _probe_overlapping_execution(coordination):
     "host_cwd_stable",
 ])
 def test_overlapping_threads_preserve_workspace_isolation(contract, tmp_path):
-    # The probe itself must run without an arena: its two execute calls are the
+    # The probe itself should run without an arena: its two execute calls are the
     # operations under test, and an outer CWD switch would hide host corruption.
     EBT(
         target=_probe_overlapping_execution,

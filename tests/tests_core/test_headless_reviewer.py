@@ -17,7 +17,7 @@ from qb_cubie.core.protocols import ReviewData, WorldState
 
 @pytest.fixture(autouse=True)
 def forbid_gui_and_unexpected_input(monkeypatch):
-    """A regression must neither open a window nor wait for real stdin."""
+    """A regression should neither open a window nor wait for real stdin."""
     def unexpected_gui(*args, **kwargs):
         pytest.fail("Headless reviews must not start a Tkinter GUI")
 

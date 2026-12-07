@@ -1,8 +1,8 @@
 """Exercise real pytest-xdist workers containing real EBT process pools.
 
 The tests launch their own two-worker pytest session, so normal serial pytest
-runs cover both concurrency layers too. Four filesystem rendezvous files prove
-that both xdist workers and both EBT pools overlap, without shared CWD assumptions.
+runs cover both concurrency layers too. Four filesystem rendezvous files check
+whether both xdist workers and both EBT pools overlap, without shared CWD assumptions.
 """
 
 import json
@@ -70,7 +70,7 @@ def _isolated_result(actual):
 
 
 def _run_nested_ebt(backend_name, worker_id, shared, monkeypatch):
-    """Called inside each xdist worker, never in the outer pytest process."""
+    """Called inside each xdist worker rather than in the outer pytest process."""
     original = Path.cwd()
     monkeypatch.setattr(multiprocessors.os, "cpu_count", lambda: 2)
     monkeypatch.setattr(
@@ -102,7 +102,7 @@ def _run_nested_ebt(backend_name, worker_id, shared, monkeypatch):
         post=WorldState(returns=predicate),
         multiprocessing=True,
     )
-    # Isolate the chosen backend so fallback cannot hide a nested-pool failure.
+    # Isolate the chosen backend so fallback should not hide a nested-pool failure.
     engine.MULTIPROCESSORS = [processor]
     assert processor.check_condition(engine.pre, engine.post)
 

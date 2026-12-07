@@ -39,7 +39,7 @@ def target_execute_in_venv(code: str) -> int:
 
 _global_memory_state = []
 def target_mutate_in_memory(val: str) -> str:
-    """Mutates the RAM state. In multiprocessing scenarios, the host state must remain unchanged."""
+    """Mutates the RAM state. In multiprocessing scenarios, the host state should remain unchanged."""
     _global_memory_state.append(val)
     return val
 
@@ -184,7 +184,7 @@ def test_multiprocess_with_types(
         target
     ):
     """
-    Demonstrates the ability to handle pure type comparisons within the WorldStates.
+    Tests the ability to handle pure type comparisons within the WorldStates.
     """
     active_arena = arena_factory()
     active_processor = processor_factory()
@@ -213,7 +213,7 @@ def test_forall_multiprocessing_scaling(
         processor_factory
     ):
     """
-    Demonstrates formal-logical universal quantifier satisfaction (∀) under multiprocessing load.
+    Tests formal-logical universal quantifier satisfaction (∀) under multiprocessing load.
     """
     active_arena = arena_factory()
     active_processor = processor_factory()
@@ -274,7 +274,7 @@ def test_multiprocessing_mutations_scaling(
         target
     ):
     """
-    Demonstrates that side effects are isolated and correctly evaluated during parallel execution within the arenas.
+    Tests whether side effects are isolated and evaluated during parallel execution within the arenas.
     """
     active_arena = arena_factory()
     active_processor = processor_factory()
@@ -303,7 +303,7 @@ def test_custom_processor_injections(
         target
     ):
     """
-    Demonstrates the functionality of the DI injection.
+    Tests the functionality of the DI injection.
     """
     active_arena = arena_factory()
     active_processor = processor_factory()
@@ -334,7 +334,7 @@ def test_multiprocess_with_lambda_predicates(
         processor_factory
     ):
     """
-    Demonstrates that dynamic predicates from loky are correctly serialized across all arenas.
+    Tests whether dynamic predicates from loky are serialized across all arenas.
     """
     active_processor = processor_factory()
     kwargs = {"multiprocessors": [active_processor]} if active_processor else {}
@@ -357,7 +357,7 @@ def test_multiprocess_with_local_closures(
         processor_factory
     ):
     """
-    Demonstrates that closures are cleanly transferred to the workers across all arenas using Loky.
+    Tests whether closures are transferred to the workers across all arenas using Loky.
     """
     active_processor = processor_factory()
     kwargs = {"multiprocessors": [active_processor]} if active_processor else {}
@@ -381,7 +381,7 @@ def test_multiprocess_resolutions(
         expected_error_match
     ):
     """
-    Demonstrates that the MultiprocessResolver correctly sorts injected processors by priority,
+    Tests whether the MultiprocessResolver sorts injected processors by priority,
     skips inactive or unsuitable ones, and triggers the state guard in an emergency.
     """
     engine = EBT(

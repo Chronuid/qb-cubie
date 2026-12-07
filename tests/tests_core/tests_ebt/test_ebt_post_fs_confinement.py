@@ -1,4 +1,4 @@
-"""**Tries to** specify M5 post.fs path confinement contracts for EBT."""
+"""Check M5 post.fs path confinement expectations for EBT."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ pytestmark = pytest.mark.ebt
 
 
 def _mark_execution(marker: Path) -> str:
-    """Record target execution on disk so fail-fast guards can prove the target never ran."""
+    """Record target execution on disk so fail-fast guards can check whether the target ran."""
     marker.write_text("executed", encoding="utf-8")
     return "executed"
 
@@ -54,7 +54,7 @@ def _write_confined_workspace() -> str:
 
 
 def _is_symlink_predicate(path: Path) -> bool:
-    """Verify callable predicates receive the un-dereferenced workspace symlink path."""
+    """Check whether callable predicates receive the un-dereferenced workspace symlink path."""
     return path.is_symlink() and path.read_text(encoding="utf-8") == "internal-link-payload"
 
 
@@ -106,7 +106,7 @@ def test_post_fs_rejects_traversal_and_absolute_keys_fail_fast(
     escape_kind: str,
     use_dir_predicate: bool,
 ) -> None:
-    """M-H1: Lexical traversal and absolute post.fs keys fail fast with STATE-GUARD before arena.setup()."""
+    """M-H1: Lexical traversal and absolute post.fs keys should fail fast with STATE-GUARD before arena.setup()."""
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))
@@ -158,7 +158,7 @@ def test_post_fs_rejects_traversal_before_pyvenv_setup(
     monkeypatch: pytest.MonkeyPatch,
     offline_pyvenv_base: Path,
 ) -> None:
-    """M-H1 (PyVenv parity): Lexical post.fs escape fails fast before PyVenv.setup()."""
+    """M-H1 (PyVenv parity): Lexical post.fs escape should fail fast before PyVenv.setup()."""
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))
@@ -223,7 +223,7 @@ def test_post_fs_rejects_invalid_and_cross_platform_anchored_keys(
     bad_key: Any,
     expected_fragment: str,
 ) -> None:
-    """M-H2: Empty, NUL, non-str, and POSIX/Windows anchored post.fs keys raise ValueError('STATE-GUARD:')."""
+    """M-H2: Empty, NUL, non-str, and POSIX/Windows anchored post.fs keys should raise ValueError('STATE-GUARD:')."""
     ref = tmp_path / "ref.txt"
     ref.write_text("ok", encoding="utf-8")
     arena = TempFS()
@@ -246,7 +246,7 @@ def test_post_fs_rejects_invalid_and_cross_platform_anchored_keys(
     assert arena.workspace_path is None
     assert case.run_trace is None
 
-    # Defense-in-depth: direct evaluate_fs without _arrange() must enforce the same guard.
+    # Defense-in-depth: direct evaluate_fs without _arrange() should apply the same guard.
     with pytest.raises(ValueError, match="STATE-GUARD:") as direct_caught:
         EBT._evaluate_fs({bad_key: str(ref)}, str(tmp_path), set())
     assert expected_fragment in str(direct_caught.value)
@@ -265,7 +265,7 @@ def test_post_fs_escape_not_inverted_by_expect_false_mp_or_missing_arena(
     use_arena: bool,
     multiprocessing: bool,
 ) -> None:
-    """M-H3: expect=False, multiprocessing=True, and outcome_fs=None never swallow or invert post.fs escapes."""
+    """M-H3: expect=False, multiprocessing=True, and outcome_fs=None should not swallow or invert post.fs escapes."""
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))
@@ -326,7 +326,7 @@ def test_post_fs_rejects_runtime_symlink_escapes_and_loops(
     post_key: str,
     expect: bool,
 ) -> None:
-    """M-H4: Runtime symlinks escaping the workspace or forming loops raise STATE-GUARD and clean up the arena."""
+    """M-H4: Runtime symlinks escaping the workspace or forming loops should raise STATE-GUARD and clean up the arena."""
     _require_symlinks(tmp_path)
     scratch = tmp_path / "scratch"
     scratch.mkdir()
@@ -368,7 +368,7 @@ def test_post_fs_runtime_symlink_escape_propagates_through_multiprocessing(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """M-H4 (Multiprocessing): Runtime symlink escape raises ValueError('STATE-GUARD:') via MultiprocessManager."""
+    """M-H4 (Multiprocessing): Runtime symlink escape should raise ValueError('STATE-GUARD:') via MultiprocessManager."""
     _require_symlinks(tmp_path)
     scratch = tmp_path / "scratch"
     scratch.mkdir()
@@ -399,7 +399,7 @@ def test_post_fs_runtime_symlink_escape_propagates_through_multiprocessing(
 
 
 def test_post_fs_allows_confined_paths_and_internal_symlinks(tmp_path: Path) -> None:
-    """M-H5: Legitimate relative paths, '.', in-workspace '..', internal symlinks, and missing confined diffs stay valid."""
+    """M-H5: Legitimate relative paths, '.', in-workspace '..', internal symlinks, and missing confined diffs should stay valid."""
     _require_symlinks(tmp_path)
 
     ref_dir = tmp_path / "ref_root"
@@ -436,7 +436,7 @@ def test_post_fs_allows_confined_paths_and_internal_symlinks(tmp_path: Path) -> 
     assert len(ok_result.traces) == 1
     assert not ok_result.traces[0].diffs
 
-    # A missing but confined relative key must report a normal diff instead of raising STATE-GUARD.
+    # A missing but confined relative key should report a normal diff instead of raising STATE-GUARD.
     missing_result = EBT(
         target=_write_confined_workspace,
         arena=TempFS(),

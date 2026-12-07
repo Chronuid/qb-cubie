@@ -1,4 +1,4 @@
-"""Enforce the measurable limits in docs/dev/Style-Guide.md on src/."""
+"""Check the measurable limits in docs/dev/Style-Guide.md on src/."""
 
 import ast
 import io

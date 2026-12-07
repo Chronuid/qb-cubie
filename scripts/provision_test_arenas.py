@@ -2,7 +2,7 @@
 
 Run with the project interpreter after `uv sync --locked --group dev`:
     .venv/bin/python scripts/provision_test_arenas.py
-This is an installation step and may access the network. Pytest never calls it.
+This is an installation step and may access the network. Pytest is not expected to invoke it automatically.
 """
 
 import os

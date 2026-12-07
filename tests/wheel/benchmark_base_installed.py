@@ -1,4 +1,4 @@
-"""Verify base resources and pilot aggregation in a wheel outside the checkout."""
+"""Check base resources and pilot aggregation in a wheel outside the checkout."""
 
 import importlib
 import json

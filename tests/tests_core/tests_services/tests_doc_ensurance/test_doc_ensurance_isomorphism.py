@@ -1,4 +1,4 @@
-"""**Tries to** verify isomorphisms between Markdown-hosted code fences and Python-hosted docstrings."""
+"""Check isomorphisms between Markdown-hosted code fences and Python-hosted docstrings."""
 
 import ast
 from typing import Any, Sequence
@@ -211,7 +211,7 @@ _RUNTIME_CRASH_CASCADE_SPEC = (
 def test_ebt_markdown_and_python_docstring_isomorphism(
     spec_id: str, md_doc: str, expected_summary: dict[str, Any]
 ) -> None:
-    """Verifies that Markdown fences and Python docstring modules commute for each specification."""
+    """Checks whether Markdown fences and Python docstring modules commute for each specification."""
     EBT(
         target=_evaluate_isomorphism,
         arena=TempFS(),

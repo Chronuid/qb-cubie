@@ -290,7 +290,7 @@ class JsonReporter:
     """Persist one completed EBT, RBT, or service result as versioned UTF-8 JSON, without asserting."""
 
     # Paths and evidence are recorded from the trace; no workspace/reference files
-    # are reopened. Patterns and opaque objects are descriptions, never executable
+    # are reopened. Patterns and opaque objects are recorded as descriptions rather than executable
     # serialized payloads. Use distinct paths to retain multiple runs.
 
     accepts_review_trace: ClassVar[bool] = True
@@ -394,7 +394,7 @@ class JsonReporter:
     def _description(value) -> str:
         try:
             return repr(value)[:2000]
-        except Exception:  # Diagnostics must tolerate a broken user __repr__
+        except Exception:  # Diagnostics should tolerate a broken user __repr__
             return "<description unavailable>"
 
     @classmethod

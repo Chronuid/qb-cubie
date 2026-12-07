@@ -1,4 +1,4 @@
-"""Meta-Gate: Enforce ebt.py modularization, DAG acyclicity, compatibility, and styleguide calibration (E7)."""
+"""Meta-Gate: Check ebt.py modularization, DAG acyclicity, compatibility, and styleguide calibration (E7)."""
 
 from __future__ import annotations
 
@@ -238,7 +238,7 @@ def _mutate_and_format(payload: list[int]) -> dict[str, Any]:
 
 
 def _raise_bad_input() -> None:
-    """Raise a deterministic ValueError for post.raises verification."""
+    """Raise a predictable ValueError for post.raises checks."""
     raise ValueError("bad-input-42")
 
 
@@ -255,7 +255,7 @@ def _double_value(value: int) -> int:
 
 
 def test_ebt_me1_module_line_budget_under_450() -> None:
-    """M-E1: src/qb_cubie/core/ebt.py must stay strictly below 450 physical lines."""
+    """M-E1: src/qb_cubie/core/ebt.py should stay strictly below 450 physical lines."""
     size = _line_count(EBT_FILE)
     assert size < EBT_LINE_BUDGET, (
         f"{EBT_FILE} has {size} lines, expected < {EBT_LINE_BUDGET} "
@@ -264,7 +264,7 @@ def test_ebt_me1_module_line_budget_under_450() -> None:
 
 
 def test_ebt_me2_private_submodules_exist_within_budget() -> None:
-    """M-E2: All three private EBT helper submodules must exist, be non-empty, and <= MODULE_LIMIT."""
+    """M-E2: All three private EBT helper submodules should exist, be non-empty, and <= MODULE_LIMIT."""
     missing = [name for name in REQUIRED_SUBMODULES if not (CORE_DIR / name).is_file()]
     assert not missing, f"Missing private EBT submodules in {CORE_DIR}: {missing}"
 
@@ -281,7 +281,7 @@ def test_ebt_me2_private_submodules_exist_within_budget() -> None:
 
 
 def test_ebt_me3_acyclic_import_dag_no_back_imports() -> None:
-    """M-E3: ebt.py imports all three private submodules with zero back-imports and zero cycles."""
+    """M-E3: ebt.py should import all three private submodules with zero back-imports and zero cycles."""
     missing = [name for name in REQUIRED_SUBMODULES if not (CORE_DIR / name).is_file()]
     assert not missing, f"Cannot verify DAG; missing submodules: {missing}"
 
@@ -309,7 +309,7 @@ def test_ebt_me3_acyclic_import_dag_no_back_imports() -> None:
 
 
 def test_ebt_me4_submodules_own_core_responsibilities() -> None:
-    """M-E4: Submodules define real core responsibilities without copy-paste duplication in ebt.py."""
+    """M-E4: Submodules should define real core responsibilities without copy-paste duplication in ebt.py."""
     missing_files = [name for name in REQUIRED_SUBMODULES if not (CORE_DIR / name).is_file()]
     assert not missing_files, f"Missing private EBT submodules: {missing_files}"
 
@@ -351,7 +351,7 @@ def test_ebt_me4_submodules_own_core_responsibilities() -> None:
 
 
 def test_ebt_me5_public_api_remains_clean_and_run6_compatible() -> None:
-    """M-E5: Public __all__ preserves core exports, stays free of private EBT internals, and allows RUN-6."""
+    """M-E5: Public __all__ should preserve core exports, stay free of private EBT internals, and allow RUN-6."""
     assert qb_cubie.EBT is ebt_module.EBT
     assert core_pkg.EBT is ebt_module.EBT
 
@@ -370,7 +370,7 @@ def test_ebt_me5_public_api_remains_clean_and_run6_compatible() -> None:
 
 
 def test_ebt_me6_backward_compatibility_and_legacy_namespace(tmp_path: Path) -> None:
-    """M-E6: Legacy EBT delegates, EBTContext/snapshot pickling, and star-import namespace remain intact."""
+    """M-E6: Legacy EBT delegates, EBTContext/snapshot pickling, and star-import namespace should remain intact."""
     star_names = _star_import_names(ebt_module)
     missing_star = sorted(LEGACY_STAR_IMPORT_SYMBOLS - star_names)
     assert not missing_star, f"qb_cubie.core.ebt lost legacy star-import symbol(s): {missing_star}"
@@ -452,7 +452,7 @@ def test_ebt_me6_backward_compatibility_and_legacy_namespace(tmp_path: Path) -> 
 
 
 def test_ebt_me7_end_to_end_behavior_and_multiprocessing_parity(tmp_path: Path) -> None:
-    """M-E7: Singleprocess, patterns, snapshot isolation, raises, TempFS, and multiprocessing stay identical."""
+    """M-E7: Singleprocess, patterns, snapshot isolation, raises, TempFS, and multiprocessing should stay identical."""
     single_trace = EBT(
         target=_mutate_and_format,
         pre=WorldState(args=([1, 2],)),
@@ -522,7 +522,7 @@ def test_ebt_me7_end_to_end_behavior_and_multiprocessing_parity(tmp_path: Path) 
 
 
 def test_ebt_me8_styleguide_limits_calibrated_and_consistent() -> None:
-    """M-E8: Styleguide limits stay calibrated at 20/500 and aligned with SERVICE_MODULE_LINE_LIMIT."""
+    """M-E8: Styleguide limits should stay calibrated at 20/500 and aligned with SERVICE_MODULE_LINE_LIMIT."""
     assert MODULE_LIMIT == 500
     assert MODULE_LIMIT == SERVICE_MODULE_LINE_LIMIT
     assert FUNCTION_LIMIT == 20

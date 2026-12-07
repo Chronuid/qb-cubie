@@ -110,7 +110,7 @@ def exported(tmp_path, endpoint):
     assert Path(ollama_agents.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
     root = tmp_path / 'export with spaces'
     cli('init-ollama', root, '--endpoint', endpoint, cwd=tmp_path)
-    # Relocation proves config, launcher and archive paths do not bind the export location.
+    # Relocation checks whether config, launcher and archive paths avoid binding the export location.
     moved = tmp_path / 'relocated example'
     shutil.move(root, moved)
     return moved

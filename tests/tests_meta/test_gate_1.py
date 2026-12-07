@@ -1,4 +1,4 @@
-"""Meta-Gate 1: Enforce canonical 'qb_cubie' imports without 'src.' prefix."""
+"""Meta-Gate 1: Check canonical 'qb_cubie' imports without 'src.' prefix."""
 
 from pathlib import Path
 
@@ -85,7 +85,7 @@ def _format_diagnostics(diagnostics: list[LinterDiagnostic]) -> str:
     ],
 )
 def test_canonical_import_rule_accepts_clean_probes(clean_source: str) -> None:
-    """Clean probe: canonical, relative, and string-only sources yield zero diagnostics."""
+    """Clean probe: canonical, relative, and string-only sources should yield zero diagnostics."""
     linter = build_canonical_import_linter()
     EBT(
         target=linter.check,
@@ -121,7 +121,7 @@ def test_canonical_import_rule_detects_fault_probes(
     expected_line: int,
     expected_module: str,
 ) -> None:
-    """Fault probe: non-canonical 'src' imports trigger META-CANONICAL-IMPORT with exact line."""
+    """Fault probe: non-canonical 'src' imports should trigger META-CANONICAL-IMPORT with exact line."""
     linter = build_canonical_import_linter()
 
     def has_expected_diagnostic(diagnostics: list[LinterDiagnostic]) -> bool:
@@ -144,7 +144,7 @@ def test_canonical_import_rule_detects_fault_probes(
 
 
 def test_canonical_import_rule_reports_file_path_on_disk(tmp_path: Path) -> None:
-    """File probe: diagnostics report the concrete file path and line on disk."""
+    """File probe: diagnostics should report the concrete file path and line on disk."""
     bad_file = tmp_path / "broken_import_sample.py"
     bad_file.write_text("import os\nfrom src.qb_cubie import EBT\n", encoding="utf-8")
     diagnostics = build_canonical_import_linter().check(bad_file)
@@ -156,7 +156,7 @@ def test_canonical_import_rule_reports_file_path_on_disk(tmp_path: Path) -> None
 
 @pytest.mark.parametrize("directory", ["tests", "src"])
 def test_repository_uses_canonical_qb_cubie_imports(directory: str) -> None:
-    """Repository gate: no Python file under tests/ or src/ imports via 'src'."""
+    """Repository gate: no Python file under tests/ or src/ should import via 'src'."""
     target_dir = PROJECT_ROOT / directory
     diagnostics = build_canonical_import_linter().check(target_dir)
     assert diagnostics == [], (

@@ -4,6 +4,8 @@ Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert
 
 ## [0.1.6] - 2026-12-07
 
+> **Hinweis zum Release-Status:** Die `v0.1.6` wurde **nicht auf PyPI veröffentlicht**, da die CI-Matrix einen Windows-spezifischen Bug aufgedeckt hat. Das ist zwar ärgerlich, zugleich aber ein positives Signal: Der Fund zeigt, dass unsere jüngsten Umbauten am GitHub-Workflow (insbesondere das harte CI-Matrix-Gate vor dem PyPI-Publish) genau so greifen, wie sie greifen sollten.
+
 ### Added
 - **Zentrale symbolgebundene `LintWaiver`-API (`RUN-007`):**
   - Neues Modul [`src/qb_cubie/core/linters/waivers.py`](./src/qb_cubie/core/linters/waivers.py) ergänzt symbolgebundene `LintWaiver` als zentrale, nachvollziehbare Alternative zu Inline-Suppressions (re-exportiert über `qb_cubie`, `qb_cubie.core` und `qb_cubie.core.linters`; abgesichert in [`test_lint_waivers.py`](./tests/tests_core/tests_linters/test_lint_waivers.py)).

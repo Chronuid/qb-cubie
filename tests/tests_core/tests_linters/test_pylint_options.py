@@ -127,7 +127,7 @@ def test_pylint_init_state_guards_reject_invalid_options(
     kwargs: dict[str, Any],
     expected_exc: type[Exception],
 ) -> None:
-    """Mutants M-R6-10..M-R6-12: Pylint.__init__ enforces strict STATE-GUARDs on all options."""
+    """Mutants M-R6-10..M-R6-12: Check whether Pylint.__init__ applies strict STATE-GUARDs on all options."""
     result = EBT(
         target=_build_pylint,
         pre=WorldState(kwargs=kwargs),
@@ -144,7 +144,7 @@ def test_pylint_init_state_guards_reject_invalid_options(
     ids=["bare-str", "bytes", "none", "dict", "non-str-item"],
 )
 def test_pylint_register_excludes_state_guard(bad_excludes: Any) -> None:
-    """Mutant M-R6-11: Pylint.register_excludes rejects bare strings, bytes, None, mappings, and non-str items."""
+    """Mutant M-R6-11: Pylint.register_excludes should reject bare strings, bytes, None, mappings, and non-str items."""
     linter: Any = Pylint(executable="pylint-test-double")
     result = EBT(
         target=linter.register_excludes,
@@ -157,7 +157,7 @@ def test_pylint_register_excludes_state_guard(bad_excludes: Any) -> None:
 
 
 def test_pylint_executable_and_sequence_options_are_defensively_copied() -> None:
-    """Mutant M-R6-10: mutating caller-owned or resolved executable lists does not mutate Pylint."""
+    """Mutant M-R6-10: mutating caller-owned or resolved executable lists should not mutate Pylint."""
     exe = ["pylint-test-double", "--rcfile=none"]
     disable = ["C0114"]
     extra_args = ["--enable=unreachable"]
@@ -183,7 +183,7 @@ def test_pylint_executable_and_sequence_options_are_defensively_copied() -> None
 
 
 def test_pylint_extra_args_is_keyword_only_parameter() -> None:
-    """Mutant M-R6-12: extra_args is declared keyword-only in Pylint.__init__ (MyPy/Ruff parity)."""
+    """Mutant M-R6-12: extra_args should be declared keyword-only in Pylint.__init__ (MyPy/Ruff parity)."""
     params = inspect.signature(Pylint.__init__).parameters
     assert "extra_args" in params
     assert params["extra_args"].kind is inspect.Parameter.KEYWORD_ONLY
@@ -199,7 +199,7 @@ def test_pylint_command_builds_sorted_excludes_and_appends_extra_args_before_tar
     simulated_pylint_process: Callable[..., list[list[str]]],
     tmp_path: Path,
 ) -> None:
-    """Mutant M-R6-13: Pylint sorts --ignore-paths deterministically and places extra_args before target."""
+    """Mutant M-R6-13: Pylint should sort --ignore-paths consistently and place extra_args before target."""
     target_file = tmp_path / "sample.py"
     target_file.write_text(CLEAN_SOURCE, encoding="utf-8")
     calls = simulated_pylint_process(0, "[]")
@@ -250,7 +250,7 @@ def test_pylint_default_command_matches_explicit_none_options(
     simulated_pylint_process: Callable[..., list[list[str]]],
     tmp_path: Path,
 ) -> None:
-    """Mutant M-R6-13: explicit None defaults produce the exact legacy Pylint CLI command."""
+    """Mutant M-R6-13: explicit None defaults should produce the legacy Pylint CLI command."""
     target_file = tmp_path / "clean.py"
     target_file.write_text(CLEAN_SOURCE, encoding="utf-8")
     calls = simulated_pylint_process(0, "[]")
@@ -280,7 +280,7 @@ def test_pylint_default_command_matches_explicit_none_options(
 
 
 def test_pylint_real_subprocess_extra_args_enables_unreachable_diagnostic() -> None:
-    """Mutant M-R6-13: real pylint with disable=['all'] and extra_args=['--enable=unreachable'] reports W0101."""
+    """Mutant M-R6-13: real pylint with disable=['all'] and extra_args=['--enable=unreachable'] should report W0101."""
     linter = _build_pylint(disable=["all"], extra_args=["--enable=unreachable"])
 
     def has_only_unreachable(diagnostics: Any) -> bool:
@@ -306,7 +306,7 @@ def test_pylint_real_subprocess_extra_args_enables_unreachable_diagnostic() -> N
 
 
 def test_pylint_real_subprocess_fail_closed_on_unknown_extra_arg() -> None:
-    """Mutant M-R6-14: real pylint with an unknown CLI flag in extra_args raises RuntimeError and keeps run_trace None."""
+    """Mutant M-R6-14: real pylint with an unknown CLI flag in extra_args should raise RuntimeError and keep run_trace None."""
     linter = _build_pylint(extra_args=["--definitely-unknown-pylint-flag"])
     case = EBT(
         target=linter.check,
@@ -326,7 +326,7 @@ def test_pylint_command_escapes_regex_metacharacters_in_excludes(
     simulated_pylint_process: Callable[..., list[list[str]]],
     tmp_path: Path,
 ) -> None:
-    """Mutant M-R7-05: Pylint escapes regex metacharacters without backslashes in DEFAULT_EXCLUDES."""
+    """Mutant M-R7-05: Pylint should escape regex metacharacters without backslashes in DEFAULT_EXCLUDES."""
     target_dir = tmp_path / "pkg"
     target_dir.mkdir()
     calls = simulated_pylint_process(0, "[]")
@@ -351,7 +351,7 @@ def test_pylint_escapes_default_dot_excludes_for_pyvenv_files(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Mutant M-R7-05: AstLinter(Pylint) checks pyvenv.py and digit.py while excluding .venv and .git."""
+    """Mutant M-R7-05: AstLinter(Pylint) should check pyvenv.py and digit.py while excluding .venv and .git."""
     pkg = tmp_path / "pkg"
     venv_dir = pkg / ".venv"
     git_dir = pkg / ".git"
@@ -392,7 +392,7 @@ def test_pylint_excludes_relative_dot_dirs_and_checks_single_char_prefixes(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Mutant M-R7-05: relative Path('.') excludes .venv/.git while absolute and relative checks lint xvenv.py."""
+    """Mutant M-R7-05: relative Path('.') should exclude .venv/.git while absolute and relative checks should lint xvenv.py."""
     workspace = tmp_path / "workspace"
     (workspace / ".venv").mkdir(parents=True)
     (workspace / ".git").mkdir(parents=True)
@@ -470,7 +470,7 @@ def test_pylint_command_normalizes_only_dot_segment_targets(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Mutant M-R1-05: Pylint normalizes only dot-segment Path targets via os.path.abspath."""
+    """Mutant M-R1-05: Pylint should normalize only dot-segment Path targets via os.path.abspath."""
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     monkeypatch.chdir(workspace)
@@ -509,7 +509,7 @@ def test_pylint_dot_target_ignores_poisoned_pythonpath_with_init(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Mutants M-R1-01, M-R1-06: Path('.') and Path('./') resist poisoned PYTHONPATH while preserving F0001."""
+    """Mutants M-R1-01, M-R1-06: Path('.') and Path('./') should resist poisoned PYTHONPATH while preserving F0001."""
     _configure_poisoned_pylint_env(tmp_path, monkeypatch)
     workspace = tmp_path / "workspace"
     (workspace / ".venv").mkdir(parents=True)
@@ -546,7 +546,7 @@ def test_pylint_parent_and_nested_dotdot_targets_ignore_poisoned_pythonpath(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Mutant M-R1-02: Path('..'), Path('sub/..'), and absolute sub/.. targets resist poisoned PYTHONPATH."""
+    """Mutant M-R1-02: Path('..'), Path('sub/..'), and absolute sub/.. targets should resist poisoned PYTHONPATH."""
     _configure_poisoned_pylint_env(tmp_path, monkeypatch)
     workspace = tmp_path / "workspace"
     (workspace / ".venv").mkdir(parents=True)
@@ -582,7 +582,7 @@ def test_pylint_dot_target_preserves_legitimate_pythonpath_imports(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Mutant M-R1-04: Path('.') under mixed poisoned and legitimate PYTHONPATH resolves imports without E0401."""
+    """Mutant M-R1-04: Path('.') under mixed poisoned and legitimate PYTHONPATH should resolve imports without E0401."""
     legit_src = tmp_path / "legit_src"
     (legit_src / "mylib").mkdir(parents=True)
     (legit_src / "mylib" / "__init__.py").write_text("", encoding="utf-8")
@@ -621,7 +621,7 @@ def test_pylint_preserves_symlink_excludes_and_file_path(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Mutant M-R1-03: lexical normalization preserves symlinked .venv excludes and symlinked file_path."""
+    """Mutant M-R1-03: lexical normalization should preserve symlinked .venv excludes and symlinked file_path."""
     _configure_poisoned_pylint_env(tmp_path, monkeypatch)
     real_excluded = tmp_path / "real_excluded"
     external = tmp_path / "external"

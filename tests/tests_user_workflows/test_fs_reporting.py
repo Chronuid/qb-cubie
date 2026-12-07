@@ -1,7 +1,7 @@
 """Consumer contracts for truthful FS diagnostics.
 
 Counts describe differences from post.fs, not writes performed since pre.fs.
-Reference paths in reports must refer to the checked workspace, not host fixtures.
+Reference paths in reports should refer to the checked workspace, not host fixtures.
 """
 
 import re

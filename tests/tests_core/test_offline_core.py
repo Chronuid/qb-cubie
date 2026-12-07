@@ -1,8 +1,8 @@
-"""Core features must work after setup without installers or Internet access.
+"""Core features should work after setup without installers or Internet access.
 
 Each scenario runs in a fresh interpreter. A sitecustomize audit hook also guards
 Python children, including PyVenv runners and multiprocessing workers. Attempts
-are logged before raising, so catching an exception cannot hide a violation.
+are logged before raising, so catching an exception should not hide a violation.
 This is a regression harness for Python execution paths, not an OS sandbox for
 arbitrary native code. DockerArena/VmArena are unavailable feature drafts.
 """
@@ -279,7 +279,7 @@ def exercise(feature, base):
         )
         assert qb_cubie.AstLinter(qb_cubie.MyPy()).check(project) == []
     elif feature.startswith("pyvenv-"):
-        # Prove the required codecs are already installed before testing reuse.
+        # Check that the required codecs appear to be installed before testing reuse.
         subprocess.run(
             [str(_environment_python(Path(base))), "-c",
              "import msgspec, cloudpickle"],
@@ -329,7 +329,7 @@ def exercise(feature, base):
 def test_offline_guard_detects_forbidden_operations(
     probe, prepared_environment, tmp_path,
 ):
-    """Verify the harness itself, including propagation to child interpreters."""
+    """Check the harness itself, including propagation to child interpreters."""
     process, violations = guarded_run(prepared_environment, tmp_path, probe)
     assert violations, f"Guard missed probe: {probe}\n{process.stderr}"
     assert "OFFLINE CONTRACT" in process.stderr

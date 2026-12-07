@@ -19,7 +19,7 @@ def _load_wheel_module() -> Any:
 
 
 def test_assert_stage_completed_reports_reason_process_reason_phases_and_stderr(tmp_path: Path) -> None:
-    """Ensure incomplete stage assertions surface reason, process_reason, failed phase summary, and stderr."""
+    """Check whether incomplete stage assertions surface reason, process_reason, failed phase summary, and stderr."""
     module = _load_wheel_module()
     archive_dir = tmp_path / "archive"
     stderr_file = archive_dir / "episodes" / "ep1" / "transport" / "stderr.log"

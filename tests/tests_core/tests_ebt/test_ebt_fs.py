@@ -28,7 +28,7 @@ def target_modify_deep_file(folder: str, filename: str) -> bool:
 # ----------------------------------------------------------------------------------------------------------------------
 
 def test_fs_hydration_and_cwd():
-    """Verifies: pre.fs copies files into the workspace and the arena sets the CWD correctly."""
+    """Checks: pre.fs should copy files into the workspace and the arena should set the CWD accordingly."""
     EBT(
         arena=test_arena,
         target=target_read_file,
@@ -40,7 +40,7 @@ def test_fs_hydration_and_cwd():
     ).run()
 
 def test_fs_set_convention():
-    """Verifies: A set is resolved correctly implicitly (basename becomes the target path)."""
+    """Checks: A set should resolve implicitly (basename becomes the target path)."""
     EBT(
         arena=test_arena,
         target=target_read_file,
@@ -52,7 +52,7 @@ def test_fs_set_convention():
     ).run()
 
 def test_fs_post_assertion_green():
-    """Verifies: Byte-diffing reports success when the target generates the expected file system state."""
+    """Checks: Byte-diffing should report success when the target generates the expected file system state."""
     EBT(
         arena=test_arena,
         target=target_write_file,
@@ -64,7 +64,7 @@ def test_fs_post_assertion_green():
     ).run()
 
 def test_fs_post_assertion_red():
-    """Verifies: The framework ruthlessly detects discrepancies at the byte level."""
+    """Checks: The framework should detect discrepancies at the byte level."""
     EBT(
         arena=test_arena,
         target=target_write_file,
@@ -74,7 +74,7 @@ def test_fs_post_assertion_red():
     ).run()
 
 def test_fs_deep_directory_diffing():
-    """Verifies: Entire folder structures are cleanly hydrated and recursively checked for diffs."""
+    """Checks: Entire folder structures should be hydrated and recursively checked for diffs."""
     EBT(
         arena=test_arena,
         target=target_modify_deep_file,

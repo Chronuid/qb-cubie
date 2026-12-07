@@ -1,4 +1,4 @@
-"""GUTACHTEN 9.2 / B7: a copied CLI must use the clone or be rejected early."""
+"""GUTACHTEN 9.2 / B7: a copied CLI should use the clone or be rejected early."""
 
 import json
 import os

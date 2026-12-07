@@ -1,7 +1,7 @@
 """Distribution tests copied into an empty directory by scripts/check_wheel.py.
 
 The filename deliberately avoids normal repository pytest discovery: these
-checks must run against an installed wheel, without tests/conftest.py.
+checks should run against an installed wheel, without tests/conftest.py.
 """
 
 import importlib

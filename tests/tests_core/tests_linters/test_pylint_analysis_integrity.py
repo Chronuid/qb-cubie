@@ -1,7 +1,7 @@
-"""GUTACHTEN 9.1 / B3: an incomplete analysis is never a clean EBT gate.
+"""GUTACHTEN 9.1 / B3: an incomplete analysis should not be treated as a clean EBT gate.
 
 Controlled CompletedProcess results cover status/output combinations, while a
-real child verifies silent exit and signal handling independently of Pylint.
+real child checks silent exit and signal handling independently of Pylint.
 """
 
 import json

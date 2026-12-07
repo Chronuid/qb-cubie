@@ -7,8 +7,8 @@ from qb_cubie import PyVenv, EBT, WorldState, AstLinter, MyPy, CloudpickleCodec
 def test_mypy_in_memory_type_error():
     """
     Szenario: LLM-Code mit einem offensichtlichen Typ-Fehler wird als String übergeben.
-    Erwartung: MyPy parst den String via '-c', und unser Regex extrahiert
-    die Koordinaten und den spezifischen Fehlercode (z. B. 'operator' oder 'assignment').
+    Erwartung: MyPy sollte den String via '-c' parsen, und unser Regex sollte
+    die Koordinaten und den spezifischen Fehlercode (z. B. 'operator' oder 'assignment') extrahieren.
     """
     bad_code = """
 def calculate_sum(a: int, b: int) -> int:
@@ -48,8 +48,8 @@ def cross_module_fs(tmp_path: Path) -> Path:
 def test_mypy_cross_module_inference(cross_module_fs: Path):
     """
     Szenario: MyPy scannt ein Verzeichnis.
-    Erwartung: MyPy versteht, dass `get_prefix()` einen `str` zurückgibt 
-    und meldet einen Fehler, weil `user_id` als `int` deklariert ist.
+    Erwartung: MyPy sollte erkennen, dass `get_prefix()` einen `str` zurückgibt 
+    und einen Fehler melden, weil `user_id` als `int` deklariert ist.
     """
     def validate_cross_module(diagnostics: list) -> bool:
         if not diagnostics:
@@ -87,8 +87,8 @@ def mypy_venv_fs(tmp_path: Path) -> Path:
 def test_mypy_ignores_venv_directory(mypy_venv_fs: Path):
     """
     Szenario: AstLinter injiziert DEFAULT_EXCLUDES.
-    Erwartung: Die Methode `_build_command` in MyPy wandelt '.venv' 
-    korrekt in das Flag `--exclude (?i).venv` um. Es dürfen 0 Fehler gemeldet werden.
+    Erwartung: Die Methode `_build_command` in MyPy sollte '.venv' 
+    in das Flag `--exclude (?i).venv` umwandeln. Es sollten 0 Fehler gemeldet werden.
     """
     EBT(
         target=AstLinter(MyPy()).check,
@@ -100,5 +100,5 @@ def test_mypy_ignores_venv_directory(mypy_venv_fs: Path):
                 "src/clean.py": str(mypy_venv_fs / "src" / "clean.py")
             }
         ),
-        post=WorldState(returns=[])  # Leere Liste bestätigt, dass .venv ignoriert wurde
+        post=WorldState(returns=[])  # Leere Liste legt nahe, dass .venv ignoriert wurde
     ).run()

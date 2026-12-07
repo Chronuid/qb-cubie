@@ -109,7 +109,7 @@ class ReviewData:
 
 @dataclass
 class ReviewTrace:
-    """Encapsulates the complete context and outcome of a single RBT run."""
+    """Encapsulate the recorded context and outcome of a single RBT run."""
 
     run_id: str
     check: str
@@ -177,7 +177,7 @@ class WorldState:
 
     # Omit returns (or use UNSPECIFIED) to leave the return value unrestricted.
     # Explicit returns=None requires the target to return None.
-    # raises declares an alternative exceptional completion; it cannot be combined
+    # raises declares an alternative exceptional completion and is not intended to be combined
     # with returns in the same state. exception records an observed target error.
 
     args: Optional[Any] = None
@@ -194,7 +194,7 @@ class WorldState:
         self.validate_exception_contract()
 
     def validate_expect(self) -> None:
-        """Validate that WorldState.expect is strictly a bool."""
+        """Check whether WorldState.expect is a bool."""
         validate_bool_expect(self.expect, "WorldState.expect")
 
     def validate_exception_contract(self) -> None:
@@ -232,7 +232,7 @@ class Arena(Protocol):
         ...
 
     def get_state(self) -> WorldState:
-        """Packages and returns the mutated environment reality as a complete WorldState."""
+        """Package the observed environment state into a WorldState snapshot."""
         ...
 
     def teardown(self) -> None:
@@ -247,7 +247,7 @@ StateInput = WorldState | List[WorldState] | Dict[str, Any] | None
 
 
 def validate_bool_expect(value: Any, field: str) -> bool:
-    """Validate that an expect flag is strictly a bool, rejecting int, None, and other types."""
+    """Check whether an expect flag is a bool, rejecting int, None, and other types."""
     if type(value) is not bool:
         raise TypeError(
             f"STATE-GUARD: {field} must be a bool (True or False); received {type(value).__name__}."
@@ -271,7 +271,7 @@ def evaluate_step_logic(traces: List["EvaluationTrace"], post_quantor: Quantor =
 
 @dataclass
 class EvaluationTrace:
-    """Encapsulates the complete trajectory and evaluation of a single execution step."""
+    """Encapsulate the recorded trajectory and evaluation of a single execution step."""
 
     step_id: str
     target: str
@@ -285,7 +285,7 @@ class EvaluationTrace:
 
 @dataclass
 class RunTrace:
-    """Encapsulates the complete trajetories of all steps and the evaluation of the entire run."""
+    """Encapsulate the recorded trajectories of all steps and the evaluation of the run."""
 
     run_id: str
     target: str

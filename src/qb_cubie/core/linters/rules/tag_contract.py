@@ -1,4 +1,4 @@
-"""AST-based built-in meta-gate rule enforcing static tag taxonomy contracts on EBT/RBT."""
+"""AST-based built-in meta-gate rule checking static tag taxonomy contracts on EBT/RBT."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ _TAGS_KEYS: Final[frozenset[str]] = frozenset({"tags"})
 
 
 class TagContractRule:
-    """Enforce static tag taxonomy contracts on EBT/RBT calls via stdlib AST analysis."""
+    """Check static tag taxonomy contracts on EBT/RBT calls via stdlib AST analysis."""
 
     def __init__(
         self,

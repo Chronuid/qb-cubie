@@ -18,7 +18,7 @@ EXPERIMENTS_PATHS = (
 
 
 def _ensure_experiments_on_sys_path() -> None:
-    """Ensure local experiment package roots are importable without site-packages installation."""
+    """Keep local experiment package roots importable without site-packages installation."""
     for path in EXPERIMENTS_PATHS:
         resolved = str(path)
         if resolved not in sys.path:
@@ -41,7 +41,7 @@ def test_developer_observe_surfaces_bounded_subprocess_diagnostics_on_missing_ju
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify developer.tools.observe surfaces exit_code, command, and bounded stdout/stderr when pytest.xml is missing."""
+    """Check whether developer.tools.observe surfaces exit_code, command, and bounded stdout/stderr when pytest.xml is missing."""
     root = tmp_path / "project"
     archive = tmp_path / "archive"
     (root / "tests").mkdir(parents=True)
@@ -83,7 +83,7 @@ def test_developer_observe_surfaces_subprocess_diagnostics_on_invalid_junit(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify developer.tools.observe surfaces subprocess diagnostics when pytest.xml is malformed."""
+    """Check whether developer.tools.observe surfaces subprocess diagnostics when pytest.xml is malformed."""
     root = tmp_path / "project"
     archive = tmp_path / "archive"
     (root / "tests").mkdir(parents=True)
@@ -117,7 +117,7 @@ def test_benchmark_observe_surfaces_bounded_subprocess_diagnostics_on_missing_ju
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify cubie_benchmarks.execution._pytest.observe surfaces returncode, command, and bounded stdout/stderr."""
+    """Check whether cubie_benchmarks.execution._pytest.observe surfaces returncode, command, and bounded stdout/stderr."""
     directory = tmp_path / "repo"
     tests_dir = directory / "tests"
     tests_dir.mkdir(parents=True)
@@ -164,7 +164,7 @@ def test_benchmark_observe_surfaces_subprocess_diagnostics_on_invalid_junit(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify cubie_benchmarks.execution._pytest.observe surfaces subprocess diagnostics when pytest.xml is malformed."""
+    """Check whether cubie_benchmarks.execution._pytest.observe surfaces subprocess diagnostics when pytest.xml is malformed."""
     directory = tmp_path / "repo"
     tests_dir = directory / "tests"
     tests_dir.mkdir(parents=True)
