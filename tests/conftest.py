@@ -14,11 +14,13 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 DIR_MARKERS: dict[str, tuple[str, ...]] = {
     "tests_ebt": ("ebt",),
-    "tests_arena": ("arena",),
+    "tests_arenas": ("arena",),
     "tests_multiprocessors": ("multiprocess",),
-    "tests_linter": ("linter",),
+    "tests_linters": ("linter",),
     "tests_services": ("services",),
+    "tests_service_core": ("services",),
     "tests_user_workflows": ("workflows",),
+    "tests_cli": ("services", "workflows"),
     "tests_meta": ("meta",),
 }
 
@@ -28,18 +30,20 @@ FILE_MARKERS: dict[str, tuple[str, ...]] = {
     "test_doc_ensurance.py": ("meta", "lint", "services"),
     "test_doc_frame.py": ("meta", "lint", "services"),
     "test_default_collection_contract.py": ("meta",),
-    "test_offline_core.py": ("meta",),
-    "test_core_without_tk.py": ("meta",),
-    "test_headless_reviewer.py": ("reviewer",),
-    "test_human_reviewer_fresh_decision.py": ("reviewer",),
-    "test_rbt_reporter.py": ("reviewer",),
-    "test_rbt_demo.py": ("reviewer",),
-    "tests_arena/test_ebt_resource_limits.py": ("slow",),
-    "tests_multiprocessors/test_mp_xdist.py": ("slow",),
-    "tests_multiprocessors/test_mp_hypothesis.py": ("hypothesis",),
-    "tests_linter/test_mypy.py": ("slow",),
-    "tests_linter/test_linter.py": ("slow",),
-    "tests_linter/test_linter_ast.py": ("slow",),
+    "tests_core/test_offline_core.py": ("meta",),
+    "tests_core/test_core_without_tk.py": ("meta",),
+    "tests_core/test_headless_reviewer.py": ("reviewer",),
+    "tests_core/test_human_reviewer_fresh_decision.py": ("reviewer",),
+    "tests_core/test_rbt_reporter.py": ("reviewer",),
+    "tests_core/test_rbt_demo.py": ("reviewer",),
+    "tests_core/test_rbt_review_trace_and_json.py": ("reviewer",),
+    "tests_core/test_tags_contract.py": ("ebt", "reviewer"),
+    "tests_core/tests_arenas/test_ebt_resource_limits.py": ("slow",),
+    "tests_core/tests_multiprocessors/test_mp_xdist.py": ("slow",),
+    "tests_core/tests_multiprocessors/test_mp_hypothesis.py": ("hypothesis",),
+    "tests_core/tests_linters/test_mypy.py": ("slow",),
+    "tests_core/tests_linters/test_linter.py": ("slow",),
+    "tests_core/tests_linters/test_linter_ast.py": ("slow",),
     "tests_user_workflows/test_pytest_process.py": ("slow",),
     "tests_user_workflows/test_quality_gate.py": ("slow",),
 }
@@ -63,11 +67,13 @@ _configure_hypothesis_profiles()
 def _markers_for_item(item: pytest.Item) -> set[str]:
     """Derive default category and speed markers from a test item's relative path."""
     try:
-        rel = Path(item.path).resolve().relative_to(TESTS_ROOT).as_posix()
+        rel_path = Path(item.path).resolve().relative_to(TESTS_ROOT)
     except ValueError:
         return set()
-    markers = set(DIR_MARKERS.get(rel.split("/", 1)[0], ()))
-    markers.update(FILE_MARKERS.get(rel, ()))
+    markers: set[str] = set()
+    for part in rel_path.parts[:-1]:
+        markers.update(DIR_MARKERS.get(part, ()))
+    markers.update(FILE_MARKERS.get(rel_path.as_posix(), ()))
     return markers
 
 
@@ -94,9 +100,9 @@ def _is_venv_dir(path: Path) -> bool:
 
 
 @pytest.fixture(scope="session")
-def src_files():
+def src_files() -> tuple[Path, ...]:
     """Discover project sources while pruning caches and generated virtualenvs."""
-    files = []
+    files: list[Path] = []
     for directory, children, names in (PROJECT_ROOT / "src").walk():
         children[:] = [
             name for name in children

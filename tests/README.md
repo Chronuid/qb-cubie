@@ -58,10 +58,10 @@ Die Konfiguration liegt in [`pyproject.toml`](../pyproject.toml) (`--strict-mark
 .venv/bin/python -m pytest -m "arena and not slow" -q
 
 # Ein einzelnes Verzeichnis inkl. slow-Tests
-.venv/bin/python -m pytest -m "" tests/tests_linter -q
+.venv/bin/python -m pytest -m "" tests/tests_core/tests_linters -q
 
 # Interaktive Tests (z. B. Reviewer) ohne Output-Capture
-.venv/bin/python -m pytest -s tests/test_headless_reviewer.py
+.venv/bin/python -m pytest -s tests/tests_core/test_headless_reviewer.py
 ```
 
 ### Verfügbare Marker
@@ -71,28 +71,29 @@ Die Konfiguration liegt in [`pyproject.toml`](../pyproject.toml) (`--strict-mark
 - `slow` – schwere Skalierungs-, Timeout-/Watchdog-, Netzwerk-, Tool-Subprozess- oder Doku-Ausführungstests
 
 **Subsystem- & Kategorie-Dimension:**
-- `ebt` (`tests/tests_core/tests_ebt/`)
+- `ebt` (`tests/tests_core/tests_ebt/`, `tests/tests_core/test_tags_contract.py`)
 - `arena` (`tests/tests_core/tests_arenas/`)
 - `multiprocess` (`tests/tests_core/tests_multiprocessors/`)
 - `linter` (`tests/tests_core/tests_linters/`, `tests/test_lint.py`)
-- `services` (`tests/tests_core/tests_services/`, inkl. `test_service_architecture_gate.py`, `test_doc_ensurance.py`, `test_doc_frame.py`)
-- `workflows` (`tests/tests_user_workflows/`)
-- `reviewer` (`test_headless_reviewer.py`, `test_human_reviewer_fresh_decision.py`, `test_rbt_reporter.py`, `test_rbt_demo.py`)
-- `meta` (`tests/tests_meta/test_gate_1.py`–`test_gate_3.py`, `tests/tests_core/tests_services/test_service_architecture_gate.py`, `test_lint.py`, `test_styleguide.py`, `test_doc_ensurance.py`, `test_doc_frame.py`, `test_default_collection_contract.py`, `test_offline_core.py`, `test_core_without_tk.py`)
-- `lint` (`test_lint.py`, `test_styleguide.py`, `test_doc_ensurance.py`, `test_doc_frame.py`)
+- `services` (`tests/tests_core/tests_services/`, `tests/tests_core/tests_service_core/`, `tests/tests_cli/`, `tests/test_doc_ensurance.py`, `tests/test_doc_frame.py`)
+- `workflows` (`tests/tests_user_workflows/`, `tests/tests_cli/`)
+- `reviewer` (`tests/tests_core/test_headless_reviewer.py`, `tests/tests_core/test_human_reviewer_fresh_decision.py`, `tests/tests_core/test_rbt_reporter.py`, `tests/tests_core/test_rbt_demo.py`, `tests/tests_core/test_rbt_review_trace_and_json.py`, `tests/tests_core/test_tags_contract.py`)
+- `meta` (`tests/tests_meta/` inkl. `test_marker_topology_contract.py`, `tests/tests_core/tests_services/test_service_architecture_gate.py`, `tests/test_lint.py`, `tests/test_styleguide.py`, `tests/test_doc_ensurance.py`, `tests/test_doc_frame.py`, `tests/test_default_collection_contract.py`, `tests/tests_core/test_offline_core.py`, `tests/tests_core/test_core_without_tk.py`)
+- `lint` (`tests/test_lint.py`, `tests/test_styleguide.py`, `tests/test_doc_ensurance.py`, `tests/test_doc_frame.py`)
 - `hypothesis` (`tests/tests_core/tests_multiprocessors/test_mp_hypothesis.py`)
-- CLI-Tests liegen unter `tests/tests_cli/`
 
 ---
 
 ## Automatisches Tagging & neue Tests einordnen
 
-In [`tests/conftest.py`](./conftest.py) weist `pytest_collection_modifyitems` neuen Tests automatisch ihre Subsystem- und Standard-Geschwindigkeitsmarker anhand des Dateipfads zu:
+In [`tests/conftest.py`](./conftest.py) weist `pytest_collection_modifyitems` neuen Tests automatisch ihre Subsystem- und Standard-Geschwindigkeitsmarker anhand der Pfadsegmente (`path.parts`) und Dateipfade relativ zu `tests/` zu:
 
-- Neue Tests in `tests/tests_ebt/`, `tests/tests_arena/` usw. erhalten ihren Subsystem-Marker automatisch.
+- Neue Tests unter `tests/tests_core/tests_ebt/`, `tests/tests_core/tests_arenas/`, `tests/tests_core/tests_multiprocessors/`, `tests/tests_core/tests_linters/`, `tests/tests_core/tests_services/`, `tests/tests_core/tests_service_core/`, `tests/tests_user_workflows/`, `tests/tests_cli/` und `tests/tests_meta/` erhalten ihre Subsystem-Marker automatisch.
+- Schwere Module (`tests/test_lint.py`, `tests/tests_core/tests_arenas/test_ebt_resource_limits.py`, `tests/tests_core/tests_multiprocessors/test_mp_xdist.py`, `tests/tests_core/tests_linters/test_mypy.py`, `tests/tests_core/tests_linters/test_linter.py`, `tests/tests_core/tests_linters/test_linter_ast.py`, `tests/tests_user_workflows/test_pytest_process.py`, `tests/tests_user_workflows/test_quality_gate.py`) werden zentral über `FILE_MARKERS` als `slow` markiert.
 - Wenn kein `slow`-Marker gesetzt ist, wird der Test automatisch mit `fast` markiert.
 - Einzelne schwere Tests in einem schnellen Modul einfach direkt mit `@pytest.mark.slow` dekorieren.
 - Einzelne schnelle Tests in einem als `slow` eingestuften Modul lassen sich umgekehrt mit `@pytest.mark.fast` explizit in den Dev-Default zurückholen.
+- [`tests/tests_meta/test_marker_topology_contract.py`](./tests_meta/test_marker_topology_contract.py) prüft kontinuierlich, dass alle registrierten Marker und `Makefile`-Profile `> 0` Tests sammeln, alle `DIR_MARKERS`/`FILE_MARKERS`-Pfade real existieren und kein Test ohne Subsystem- oder Speed-Marker bleibt.
 
 > **Hinweis zum Collection-Vertrag:** [`test_default_collection_contract.py`](./test_default_collection_contract.py) prüft mit `-o addopts=`, dass alle historischen Testdateien weiterhin Teil der regulären `pytest`-Collection bleiben. Deshalb erfolgt die Filterung ausschließlich über Marker und **nicht** über `norecursedirs`.
 
