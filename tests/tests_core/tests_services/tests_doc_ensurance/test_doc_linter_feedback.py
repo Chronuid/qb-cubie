@@ -1,20 +1,20 @@
 """Check actionable, unswallowed linter diagnostics and end-to-end reporter UX in DocEnsurance."""
 
-from dataclasses import dataclass
-from pathlib import Path
 import re
 import tempfile
 import warnings
 from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import libcst as cst
 
 from qb_cubie import (
+    EBT,
     AstLinter,
     CstLinter,
     CstRule,
-    EBT,
     LinterDiagnostic,
     MyPy,
     Pylint,

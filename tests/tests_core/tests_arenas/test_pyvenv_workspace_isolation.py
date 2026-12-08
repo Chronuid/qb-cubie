@@ -8,7 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from qb_cubie import CloudpickleCodec, EBT, MSGspecCodec, PickleCodec, PyVenv, WorldState
+from qb_cubie import (
+    EBT,
+    CloudpickleCodec,
+    MSGspecCodec,
+    PickleCodec,
+    PyVenv,
+    WorldState,
+)
 from qb_cubie.core.arenas._requirements import _environment_python
 
 EMPTY_BASE = "tests/.arenas/empty_venv"

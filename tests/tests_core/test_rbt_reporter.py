@@ -3,9 +3,9 @@
 Injected reporters consume the ReviewData returned by the reviewer.
 """
 
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -166,65 +166,79 @@ def test_missing_review_result_is_not_sent_to_reporter():
 
 _OPTIMIZED_SNIPPETS: dict[str, tuple[str, str]] = {
     "ebt_fail": (
-        "from qb_cubie import EBT, WorldState\n"
-        "EBT(target=lambda: 1, post=WorldState(returns=2)).run()\n",
+        (
+            "from qb_cubie import EBT, WorldState\n"
+            "EBT(target=lambda: 1, post=WorldState(returns=2)).run()\n"
+        ),
         "EBT-Assert failed",
     ),
     "ebt_negative_fail": (
-        "from qb_cubie import EBT, WorldState\n"
-        "EBT(target=lambda: 2, post=WorldState(returns=2), expect=False).run()\n",
+        (
+            "from qb_cubie import EBT, WorldState\n"
+            "EBT(target=lambda: 2, post=WorldState(returns=2), expect=False).run()\n"
+        ),
         "EBT-Negative-Assert failed",
     ),
     "ebt_pass": (
-        "from qb_cubie import EBT, WorldState\n"
-        "EBT(target=lambda: 2, post=WorldState(returns=2)).run()\n",
+        (
+            "from qb_cubie import EBT, WorldState\n"
+            "EBT(target=lambda: 2, post=WorldState(returns=2)).run()\n"
+        ),
         "",
     ),
     "rbt_fail": (
-        "from qb_cubie.core.rbt import RBT, HeadlessReviewer\n"
-        "RBT(check='Quality check', target='SampleTarget', reviewer=HeadlessReviewer(answer=False)).run()\n",
+        (
+            "from qb_cubie.core.rbt import RBT, HeadlessReviewer\n"
+            "RBT(check='Quality check', target='SampleTarget', reviewer=HeadlessReviewer(answer=False)).run()\n"
+        ),
         "--- Report ---",
     ),
     "rbt_pass": (
-        "from qb_cubie.core.rbt import RBT, HeadlessReviewer\n"
-        "RBT(check='Quality check', target='SampleTarget', reviewer=HeadlessReviewer(answer=True)).run()\n",
+        (
+            "from qb_cubie.core.rbt import RBT, HeadlessReviewer\n"
+            "RBT(check='Quality check', target='SampleTarget', reviewer=HeadlessReviewer(answer=True)).run()\n"
+        ),
         "",
     ),
     "service_fail": (
-        "from dataclasses import dataclass\n"
-        "from qb_cubie import PytestReporter\n"
-        "from qb_cubie.core.protocols import Diagnostic\n"
-        "@dataclass(frozen=True)\n"
-        "class _StubServiceReport:\n"
-        "    target: str\n"
-        "    passed: bool\n"
-        "    diagnostics: tuple[Diagnostic, ...]\n"
-        "PytestReporter().report(_StubServiceReport(\n"
-        "    target='docs/sample.md',\n"
-        "    passed=False,\n"
-        "    diagnostics=(Diagnostic('docs/sample.md', 'DOC-OUT', 7, 'Mismatch', 'error'),),\n"
-        "))\n",
+        (
+            "from dataclasses import dataclass\n"
+            "from qb_cubie import PytestReporter\n"
+            "from qb_cubie.core.protocols import Diagnostic\n"
+            "@dataclass(frozen=True)\n"
+            "class _StubServiceReport:\n"
+            "    target: str\n"
+            "    passed: bool\n"
+            "    diagnostics: tuple[Diagnostic, ...]\n"
+            "PytestReporter().report(_StubServiceReport(\n"
+            "    target='docs/sample.md',\n"
+            "    passed=False,\n"
+            "    diagnostics=(Diagnostic('docs/sample.md', 'DOC-OUT', 7, 'Mismatch', 'error'),),\n"
+            "))\n"
+        ),
         "[DOC-OUT] docs/sample.md:7: Mismatch",
     ),
     "service_warning_pass": (
-        "from dataclasses import dataclass\n"
-        "import warnings\n"
-        "from qb_cubie import PytestReporter\n"
-        "from qb_cubie.core.protocols import Diagnostic\n"
-        "@dataclass(frozen=True)\n"
-        "class _StubServiceReport:\n"
-        "    target: str\n"
-        "    passed: bool\n"
-        "    diagnostics: tuple[Diagnostic, ...]\n"
-        "with warnings.catch_warnings(record=True) as caught:\n"
-        "    warnings.simplefilter('always')\n"
-        "    PytestReporter().report(_StubServiceReport(\n"
-        "        target='docs/sample.md',\n"
-        "        passed=True,\n"
-        "        diagnostics=(Diagnostic('docs/sample.md', 'DOC-WARN', 3, 'Advisory', 'warning'),),\n"
-        "    ))\n"
-        "if len(caught) != 1:\n"
-        "    raise RuntimeError(f'Expected 1 warning, got {len(caught)}')\n",
+        (
+            "from dataclasses import dataclass\n"
+            "import warnings\n"
+            "from qb_cubie import PytestReporter\n"
+            "from qb_cubie.core.protocols import Diagnostic\n"
+            "@dataclass(frozen=True)\n"
+            "class _StubServiceReport:\n"
+            "    target: str\n"
+            "    passed: bool\n"
+            "    diagnostics: tuple[Diagnostic, ...]\n"
+            "with warnings.catch_warnings(record=True) as caught:\n"
+            "    warnings.simplefilter('always')\n"
+            "    PytestReporter().report(_StubServiceReport(\n"
+            "        target='docs/sample.md',\n"
+            "        passed=True,\n"
+            "        diagnostics=(Diagnostic('docs/sample.md', 'DOC-WARN', 3, 'Advisory', 'warning'),),\n"
+            "    ))\n"
+            "if len(caught) != 1:\n"
+            "    raise RuntimeError(f'Expected 1 warning, got {len(caught)}')\n"
+        ),
         "",
     ),
 }

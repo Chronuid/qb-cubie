@@ -1,6 +1,5 @@
 """RED contracts for AstLinter and CstLinter default exclude protection (RUN-2, M6-M9)."""
 
-import importlib
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +14,7 @@ from qb_cubie import (
     ExceptionExpectation,
     LinterDiagnostic,
     Pylint,
+    Ruff,
     WorldState,
 )
 from qb_cubie.core.linter import DEFAULT_EXCLUDES
@@ -50,22 +50,14 @@ class _RecordingLinter:
         return []
 
 
-def _build_ast_linter(*args: Any, **kwargs: Any) -> Any:
-    """Instantiate AstLinter dynamically so static mypy remains green during PHASE_RED."""
-    cls: Any = AstLinter
-    return cls(*args, **kwargs)
+def _build_ast_linter(*args: Any, **kwargs: Any) -> AstLinter:
+    """Instantiate AstLinter with forwarded arguments for guard and exclude tests."""
+    return AstLinter(*args, **kwargs)
 
 
-def _build_cst_linter(*args: Any, **kwargs: Any) -> Any:
-    """Instantiate CstLinter dynamically so static mypy remains green during PHASE_RED."""
-    cls: Any = CstLinter
-    return cls(*args, **kwargs)
-
-
-def _resolve_ruff_class() -> Any:
-    """Resolve qb_cubie.core.linters.ruff.Ruff dynamically without collection-time ImportError."""
-    module: Any = importlib.import_module("qb_cubie.core.linters.ruff")
-    return module.Ruff
+def _build_cst_linter(*args: Any, **kwargs: Any) -> CstLinter:
+    """Instantiate CstLinter with forwarded arguments for guard and exclude tests."""
+    return CstLinter(*args, **kwargs)
 
 
 def _seed_workspace(
@@ -113,7 +105,7 @@ def test_astlinter_keeps_default_excludes_despite_pyproject_toml(
             with_pyproject=True,
             subdirs=subdirs,
         )
-        ruff_cls = _resolve_ruff_class()
+        ruff_cls = Ruff
         linter = AstLinter(ruff_cls(isolated=True, select=["F401", "F821"]))
         expected_rules = {"F401", "F821"}
         expected_count = 2

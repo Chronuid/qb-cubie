@@ -1,16 +1,19 @@
-import json, re
+import json
+import re
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Union, Any
+from typing import Any
+
+from qb_cubie.core.arenas.tempfs import TempFS
 from qb_cubie.core.ebt import EBT
 from qb_cubie.core.protocols import WorldState
-from dataclasses import dataclass
-from qb_cubie.core.arenas.tempfs import TempFS
 
 # ========== TARGETS ===================================================================================================
 
 def dummy_return_dynamic():
     """Simulates an API that returns dynamic values."""
-    import time, uuid
+    import time
+    import uuid
     return {"id": uuid.uuid4().hex, "time": time.time(), "status": "OK"}
 
 def create_dynamic_file():
@@ -95,7 +98,7 @@ def test_typing_nested_and_unions():
         post=WorldState(
             returns={
                 "users": list,  # Native type checking at the collection level
-                "next_page": Union[str, None],  # Optionality: Accepts string or None
+                "next_page": str | None,  # Optionality: Accepts string or None
                 "metadata": Any  # Ignores value and type, requires only the existence of the key
             }
         )
@@ -105,7 +108,8 @@ def test_typing_fs_content_evaluation(tmp_path):
     """Checks whether file contents can be checked based on semantic typing via predicates, rather than solely via topology."""
     import json
     def validate_json_content(p: Path) -> bool:
-        if not p.exists(): return False
+        if not p.exists():
+            return False
         data = json.loads(p.read_text(encoding="utf-8"))
         return isinstance(data.get("task_id"), str) and isinstance(data.get("duration"), float)
     EBT(

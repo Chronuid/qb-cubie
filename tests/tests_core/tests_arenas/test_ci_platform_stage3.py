@@ -6,6 +6,7 @@ cross-platform failures observed on macos-15 and windows-2022 before Green-Phase
 
 import importlib
 import importlib.metadata
+import importlib.util
 import json
 import re
 import subprocess
@@ -59,7 +60,7 @@ def test_relocation_rewrites_windows_python_exe_text_shebangs(
     (clone / "Scripts").mkdir(parents=True)
 
     script = clone / "Scripts" / "get_gprof"
-    original_shebang = f"#!{base}\\Scripts\\{interpreter}".encode("utf-8")
+    original_shebang = f"#!{base}\\Scripts\\{interpreter}".encode()
     script.write_bytes(original_shebang + line_ending + b"print('ok')" + line_ending)
 
     relocate_scripts(base, clone)
@@ -78,7 +79,7 @@ def test_relocation_rewrites_crlf_shell_trampoline(tmp_path: Path) -> None:
 
     script = clone / "bin" / "tool"
     script.write_bytes(
-        f"#!/bin/sh\r\n'''exec' '{base}/bin/python' \"$0\" \"$@\"\r\n' '''\r\nprint('ok')\r\n".encode("utf-8")
+        f"#!/bin/sh\r\n'''exec' '{base}/bin/python' \"$0\" \"$@\"\r\n' '''\r\nprint('ok')\r\n".encode()
     )
 
     relocate_scripts(base, clone)
@@ -96,7 +97,7 @@ def test_relocation_rejects_non_executable_unsupported_shebang_script(tmp_path: 
     (clone / "Scripts").mkdir(parents=True)
 
     script = clone / "Scripts" / "custom-shell"
-    script.write_bytes(f"#!/bin/sh\nexec '{base}/Scripts/helper'\n".encode("utf-8"))
+    script.write_bytes(f"#!/bin/sh\nexec '{base}/Scripts/helper'\n".encode())
     script.chmod(0o644)
 
     with pytest.raises(RuntimeError, match="Unsupported console entry point"):
@@ -126,18 +127,21 @@ def test_smoke_benchmark_solution_matches_acceptance_under_crlf_default_write_te
 
     work = tmp_path / "work"
     work.mkdir()
-    (work / "index_tool.py").write_bytes(solution_src.encode("utf-8"))
+    solution_path = work / "index_tool.py"
+    solution_path.write_bytes(solution_src.encode("utf-8"))
     (work / "acceptance.py").write_bytes(acceptance_src.encode("utf-8"))
 
-    sol_ns: dict[str, object] = {}
-    exec(compile(solution_src, str(work / "index_tool.py"), "exec"), sol_ns)
+    spec = importlib.util.spec_from_file_location("index_tool_under_test", solution_path)
+    assert spec is not None and spec.loader is not None
+    sol_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sol_mod)
     src_dir = tmp_path / "inputs"
     out_dir = tmp_path / "outputs"
     src_dir.mkdir()
     (src_dir / "b.txt").write_bytes(b"beta\n")
     (src_dir / "a.txt").write_bytes(b"alpha\n")
 
-    sol_ns["build_index"](src_dir, out_dir)
+    sol_mod.build_index(src_dir, out_dir)
     assert (out_dir / "index.txt").read_bytes() == b"a.txt\nb.txt\n"
 
 

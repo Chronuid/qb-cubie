@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib
 import json
 import subprocess
 import sys
@@ -16,14 +15,12 @@ from qb_cubie import EBT, ExceptionExpectation, WorldState
 from qb_cubie.cli import main as cli_main
 from qb_cubie.core.protocols import Diagnostic
 from qb_cubie.core.service_core import SERVICE_REPORT_SCHEMA_VERSION, ServiceReport
+from qb_cubie.core.service_core import cli_spec as cli_spec_mod
+from qb_cubie.core.services.doc_ensurance import cli as doc_ensurance_cli
+from qb_cubie.core.services.doc_frame import cli as doc_frame_cli
 
 pytestmark = pytest.mark.services
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-
-
-def _cli_spec_module() -> Any:
-    """Lazily imports qb_cubie.core.service_core.cli_spec so Phase-Red collection stays clean."""
-    return importlib.import_module("qb_cubie.core.service_core.cli_spec")
 
 
 # ---------- Synthetic Workspace Fixtures ------------------------------------------------------------------------------
@@ -115,7 +112,7 @@ def test_ebt_cli_spec_constants_and_command_result_contract() -> None:
     """Exit code constants and immutable CommandResult should follow schema and hashability contracts."""
 
     def _probe() -> dict[str, Any]:
-        spec = _cli_spec_module()
+        spec = cli_spec_mod
         report = ServiceReport(service="demo", target="docs/", passed=True, files_checked=2)
         result = spec.CommandResult(
             exit_code=spec.EXIT_OK,
@@ -158,10 +155,10 @@ def test_ebt_cli_spec_command_result_and_render_state_guards() -> None:
     """Invalid exit_code types/values and unsupported render formats should raise STATE-GUARD errors."""
 
     def _make_result(exit_code: Any) -> Any:
-        return _cli_spec_module().CommandResult(exit_code=exit_code)
+        return cli_spec_mod.CommandResult(exit_code=exit_code)
 
     def _render(fmt: Any) -> str:
-        spec = _cli_spec_module()
+        spec = cli_spec_mod
         return spec.render_command_result(spec.CommandResult(exit_code=0, text="ok"), fmt)
 
     EBT(
@@ -193,7 +190,7 @@ def test_ebt_cli_spec_render_falls_back_to_format_service_report_text() -> None:
     """When CommandResult.text is empty, text rendering should delegate to format_service_report_text."""
 
     def _probe() -> str:
-        spec = _cli_spec_module()
+        spec = cli_spec_mod
         report = ServiceReport(
             service="lint_demo",
             target="docs/",
@@ -215,14 +212,14 @@ def test_ebt_cli_spec_standard_arg_builders_and_command_spec_guards() -> None:
     """Check whether standard flag builders bind target/excludes/format and CommandSpec checks its fields."""
 
     def _parse_standard(argv: list[str]) -> dict[str, Any]:
-        spec = _cli_spec_module()
+        spec = cli_spec_mod
         parser = argparse.ArgumentParser(prog="probe")
         spec.add_standard_service_args(parser)
         ns = parser.parse_args(argv)
         return {"target": ns.target, "excludes": ns.excludes, "format": ns.format}
 
     def _make_spec(name: Any, help_text: Any, loader: Any) -> Any:
-        return _cli_spec_module().CommandSpec(name=name, help=help_text, loader=loader)
+        return cli_spec_mod.CommandSpec(name=name, help=help_text, loader=loader)
 
     EBT(
         target=_parse_standard,
@@ -248,9 +245,9 @@ def test_ebt_service_cli_commands_implement_service_command_protocol() -> None:
     """Both doc_frame.cli:COMMAND and doc_ensurance.cli:COMMAND should implement ServiceCommandProtocol."""
 
     def _probe() -> dict[str, Any]:
-        spec = _cli_spec_module()
-        df_cmd = importlib.import_module("qb_cubie.core.services.doc_frame.cli").COMMAND
-        de_cmd = importlib.import_module("qb_cubie.core.services.doc_ensurance.cli").COMMAND
+        spec = cli_spec_mod
+        df_cmd = doc_frame_cli.COMMAND
+        de_cmd = doc_ensurance_cli.COMMAND
         return {
             "df_proto": isinstance(df_cmd, spec.ServiceCommandProtocol),
             "df_name": df_cmd.name,

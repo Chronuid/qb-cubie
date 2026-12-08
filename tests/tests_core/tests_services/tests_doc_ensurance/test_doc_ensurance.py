@@ -4,18 +4,16 @@ from typing import Any
 
 from qb_cubie import (
     EBT,
-    WorldState,
     ExceptionExpectation,
-    TempFS,
     PytestReporter,
+    TempFS,
+    WorldState,
 )
 from qb_cubie.core.services.doc_ensurance import (
     CUBIE_DOC_STYLE,
+    CodeSnippet,
     DocEnsurance,
     ExamplePattern,
-    Explanation,
-    CodeSnippet,
-    CollapsibleResult,
     TaggedScope,
 )
 

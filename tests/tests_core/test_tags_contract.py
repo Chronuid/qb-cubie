@@ -15,7 +15,6 @@ Covers mutants M1-M10 from HYPOTHESIS_RUN-1.md (E1-E6):
 
 from __future__ import annotations
 
-import importlib
 import os
 import pickle
 import re
@@ -30,6 +29,9 @@ from typing import Any, cast
 
 import pytest
 
+import qb_cubie
+import qb_cubie.core
+import qb_cubie.core.protocols
 from qb_cubie import EBT, WorldState
 from qb_cubie.core.protocols import ReviewData
 from qb_cubie.core.rbt import RBT, HeadlessReviewer, HumanReviewer
@@ -175,9 +177,9 @@ def _configure_mock_tk_session(
 
 def test_m1_tag_metadata_ssot_export_and_public_all() -> None:
     """M1: TagMetadata should be defined in protocols and re-exported identically in core and top-level."""
-    protocols_mod: Any = importlib.import_module("qb_cubie.core.protocols")
-    core_mod: Any = importlib.import_module("qb_cubie.core")
-    root_mod: Any = importlib.import_module("qb_cubie")
+    protocols_mod = qb_cubie.core.protocols
+    core_mod = qb_cubie.core
+    root_mod = qb_cubie
 
     assert hasattr(protocols_mod, "TagMetadata"), "qb_cubie.core.protocols must export TagMetadata"
     assert hasattr(core_mod, "TagMetadata"), "qb_cubie.core must re-export TagMetadata"

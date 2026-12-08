@@ -14,7 +14,7 @@ from pathlib import Path, PureWindowsPath
 import pytest
 
 from qb_cubie import EBT, PickleCodec, PyVenv, WorldState
-from qb_cubie.core.arenas import hydration, _relocation, _requirements, pyvenv
+from qb_cubie.core.arenas import _relocation, _requirements, hydration, pyvenv
 from qb_cubie.core.arenas.pyvenv import ArenaBuilder
 from qb_cubie.core.reporter import PytestReporter
 
@@ -28,7 +28,7 @@ def _build_distlib_exe(shebang_target: str, script_text: str = "print('ok')\n") 
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w") as archive:
         archive.writestr("__main__.py", script_text)
-    return b"MZ" + (b"\x00" * 64) + f"#!{quoted}\r\n".encode("utf-8") + zip_buf.getvalue()
+    return b"MZ" + (b"\x00" * 64) + f"#!{quoted}\r\n".encode() + zip_buf.getvalue()
 
 
 def _extract_distlib_shebang(data: bytes) -> bytes:
@@ -179,7 +179,7 @@ def test_uv_resource_trampoline_relocates_absolute_python_path(tmp_path, monkeyp
     fake_lib = _make_fake_resource_kernel32(
         {
             "UV_TRAMPOLINE_KIND": b"\x01",
-            "UV_PYTHON_PATH": f"{base}\\Scripts\\python.exe".encode("utf-8"),
+            "UV_PYTHON_PATH": f"{base}\\Scripts\\python.exe".encode(),
         },
         calls,
         updated,

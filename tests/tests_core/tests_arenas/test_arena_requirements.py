@@ -12,7 +12,10 @@ import pytest
 
 import qb_cubie.core.arenas
 from qb_cubie import EBT, CloudpickleCodec, PickleCodec, PyVenv, WorldState
-from qb_cubie.core.arenas._requirements import _environment_python, _requirements_satisfied
+from qb_cubie.core.arenas._requirements import (
+    _environment_python,
+    _requirements_satisfied,
+)
 from qb_cubie.core.arenas.pyvenv import ArenaBuilder, default_arena_path
 
 

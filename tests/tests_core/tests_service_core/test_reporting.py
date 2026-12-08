@@ -2,28 +2,23 @@
 
 from __future__ import annotations
 
-import importlib
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
-from typing import Any
 import warnings
+from pathlib import Path
+from typing import Any
 
 import pytest
 
 from qb_cubie import EBT, ExceptionExpectation, PytestReporter, WorldState
 from qb_cubie.core.protocols import Diagnostic, ServiceReportProtocol
 from qb_cubie.core.reporter import JsonReporter
+from qb_cubie.core.service_core import reporting as reporting_mod
 from qb_cubie.core.services import DocDiagnostic, DocFrame, DocFrameReport, DocReport
 
 pytestmark = pytest.mark.services
-
-
-def _reporting_module() -> Any:
-    """Lazily imports qb_cubie.core.service_core.reporting so Phase-Red collection stays clean."""
-    return importlib.import_module("qb_cubie.core.service_core.reporting")
 
 
 def _seed_docframe_project(root: Path, *, stale: bool = True) -> Path:
@@ -96,7 +91,7 @@ def test_ebt_service_report_satisfies_protocol_and_is_hashable() -> None:
     """ServiceReport should be frozen, hashable, implement ServiceReportProtocol, and keep metadata."""
 
     def inspect_report() -> dict[str, Any]:
-        rep = _reporting_module()
+        rep = reporting_mod
         diag = Diagnostic("docs/a.md", "R-1", 2, "warn", severity="warning", context="zone:foot")
         report = rep.ServiceReport(
             service="doc_frame",
@@ -136,7 +131,7 @@ def test_ebt_service_report_validates_fields_with_state_guards() -> None:
     """ServiceReport should reject blank service names, non-bool passed flags, and negative/bool files_checked."""
 
     def make_report(service: Any, passed: Any, files_checked: Any) -> Any:
-        rep = _reporting_module()
+        rep = reporting_mod
         return rep.ServiceReport(service=service, target="docs", passed=passed, files_checked=files_checked)
 
     EBT(
@@ -171,7 +166,7 @@ def test_ebt_report_to_dict_serializes_all_service_report_types() -> None:
     """report_to_dict should produce schema_version=1 dicts for ServiceReport, DocReport, and DocFrameReport."""
 
     def serialize_all() -> dict[str, Any]:
-        rep = _reporting_module()
+        rep = reporting_mod
         generic = rep.ServiceReport(
             service="coverage",
             target="src",
@@ -227,7 +222,7 @@ def test_ebt_format_service_report_text_includes_diagnostic_and_context() -> Non
     """format_service_report_text should format rule_id, file, line, message, and optional context."""
 
     def render_text() -> str:
-        rep = _reporting_module()
+        rep = reporting_mod
         report = rep.ServiceReport(
             service="doc_frame",
             target="docs",
@@ -262,7 +257,7 @@ def test_ebt_json_reporter_persists_service_reports_atomically(tmp_path: Path, k
 
     def run_json_report() -> dict[str, Any]:
         if kind == "service_report":
-            rep = _reporting_module()
+            rep = reporting_mod
             report: ServiceReportProtocol = rep.ServiceReport(
                 service="styleguide",
                 target="src",
@@ -289,8 +284,10 @@ def test_ebt_json_reporter_persists_service_reports_atomically(tmp_path: Path, k
                 sys.executable,
                 "-I",
                 "-c",
-                "import json, pathlib, sys; d = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')); "
-                "assert d['schema_version'] == 1; print(d['passed'], len(d['diagnostics']))",
+                (
+                    "import json, pathlib, sys; d = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')); "
+                    "assert d['schema_version'] == 1; print(d['passed'], len(d['diagnostics']))"
+                ),
                 str(out_path),
             ],
             capture_output=True,
@@ -339,7 +336,7 @@ def test_ebt_pytest_reporter_surfaces_diagnostic_context_and_preserves_prefix() 
     """PytestReporter should preserve the standard prefix while surfacing context/session_id in service reports."""
 
     def run_pytest_report() -> dict[str, Any]:
-        rep = _reporting_module()
+        rep = reporting_mod
         report = rep.ServiceReport(
             service="doc_ensurance",
             target="docs/a.md",

@@ -1,12 +1,19 @@
-import pytest, hashlib
-import os
-from qb_cubie.core.ebt import *
-from typing import List, Any, Callable, Iterable
-from qb_cubie.core.protocols import WorldState, Mapper
-from qb_cubie.core.arenas.tempfs import TempFS
+import hashlib
+import re
+from collections.abc import Callable, Iterable
+from typing import Any, Self
+
+import pytest
+
 from qb_cubie.core.arenas.pyvenv import PyVenv
-from qb_cubie.core.multiprocessors import PickleProcessor, LokyProcessor
-class MockTriggeredSignal(BaseException): pass
+from qb_cubie.core.arenas.tempfs import TempFS
+from qb_cubie.core.ebt import EBT
+from qb_cubie.core.multiprocessors import LokyProcessor, PickleProcessor
+from qb_cubie.core.protocols import Mapper, WorldState
+
+
+class MockTriggeredSignal(BaseException):
+    pass
 
 # ========== TARGETS ===================================================================================================
 
@@ -21,7 +28,8 @@ global_mutator_state = []
 
 def target_mutate_fs(filename: str, content: str) -> str:
     """A target that performs physical I/O operations."""
-    with open(filename, "w") as f: f.write(content)
+    with open(filename, "w") as f:
+        f.write(content)
     return filename
 
 def target_mutate_fs_adapter(dummy_arg: str) -> str:
@@ -57,14 +65,15 @@ def target_process_batch_item(item_id: int) -> str:
     """A simple target that simulates a deterministic transformation."""
     return f"PROCESSED_ITEM_{item_id}"
 
-def pre_state_forall_factory(scale: int) -> List[WorldState]:
+def pre_state_forall_factory(scale: int) -> list[WorldState]:
     """Generates N initial states to place the universal quantifier under load."""
     return [WorldState(args=(i,)) for i in range(scale)]
 
 def target_heavy_computation_and_io(item_id: int) -> str:
     """Combines CPU, crypto, and I/O loads to fully saturate the worker processes."""
     total = 0
-    for i in range(250_000): total += (i ** 2) % 99991 # 1. CPU-Bound: Harte Mathematik-Schleife
+    for i in range(250_000):
+        total += (i ** 2) % 99991  # 1. CPU-Bound: Harte Mathematik-Schleife
     filename = f"heavy_mutation_{item_id}.txt" # 2. I/O-Bound: Physische Dateisystem-Mutation
     with open(filename, "w") as f: # Wir schreiben absichtlich ein paar Kilobyte Daten
         f.write(f"Resultat von Item {item_id} ist {total}\n" * 500)
@@ -79,17 +88,25 @@ def pre_state_heavy_factory(scale: int) -> list:
 # =========== MOCKS ====================================================================================================
 
 class DummyMapper:
-    def __enter__(self) -> 'DummyMapper': return self
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None: pass
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        pass
+
     def map(self, fn: Callable, *iterables: Iterable, chunksize: int = 1) -> Iterable[Any]:
         raise MockTriggeredSignal("DummyMapper was successfully triggered!")
 
 class MockProcessor:
     priority = 999
+
     @staticmethod
-    def check_condition(pre_states: list, post_states: list) -> bool: return True
+    def check_condition(pre_states: list, post_states: list) -> bool:
+        return True
+
     @staticmethod
-    def create_handler(n_tasks: int) -> Mapper: return DummyMapper()
+    def create_handler(n_tasks: int) -> Mapper:
+        return DummyMapper()
 
 
 class ConfigurableMockProcessor:
@@ -291,7 +308,8 @@ def test_multiprocessing_mutations_scaling(
     run_trace = engine.run()
     assert run_trace.evaluation is True
     assert len(run_trace.traces) == scale
-    if target == target_mutate_in_memory: assert len(_global_memory_state) == 0
+    if target == target_mutate_in_memory:
+        assert len(_global_memory_state) == 0
 
 
 @pytest.mark.parametrize("arena_factory", ARENAS)

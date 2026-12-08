@@ -1,9 +1,10 @@
 import pytest
-from hypothesis import given, settings, strategies as st
-from qb_cubie.core.ebt import EBT
-from qb_cubie.core.protocols import WorldState
-from qb_cubie.core.multiprocessors import StateInspector
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
+from qb_cubie.core.ebt import EBT
+from qb_cubie.core.multiprocessors import StateInspector
+from qb_cubie.core.protocols import WorldState
 
 ########################################################################################################################
 ####### =======================  HYPOTHESIS-EXPLORATION  ======================================================= #######
@@ -53,12 +54,10 @@ def test_state_inspector_traversal_stability(returns_data, fs_data, args_data):
         fs=fs_data,
         args=args_data
     )
-    try: # ACT | Dieser Aufruf sollte nicht crashen (kein RecursionError, kein TypeError)
-        result = StateInspector.has_unpicklable_callables([state], [])
-        # ASSERT (Das Prädikat / Gesetz)
-        assert isinstance(result, bool) # Wenn die Daten generiert wurden, sollte das Ergebnis ein Boolean sein.
-    except Exception as e: # PBT-Gesetz: Die Traversierung sollte exception-sicher sein.
-        pytest.fail(f"Der Inspector ist gecrasht! Exception: {e}")
+    # ACT | Dieser Aufruf sollte nicht crashen (kein RecursionError, kein TypeError)
+    result = StateInspector.has_unpicklable_callables([state], [])
+    # ASSERT (Das Prädikat / Gesetz): Ergebnis muss ein Boolean sein.
+    assert isinstance(result, bool)
 
 
 ########################################################################################################################

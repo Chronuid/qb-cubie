@@ -2,56 +2,51 @@
 
 from __future__ import annotations
 
-import importlib
 from typing import Any
 
 import pytest
 
 from qb_cubie import EBT, ExceptionExpectation, WorldState
+from qb_cubie.core.service_core import guards as guards_mod
 
 pytestmark = pytest.mark.services
 
 
-def _guards_module() -> Any:
-    """Lazily imports qb_cubie.core.service_core.guards so Phase-Red collection stays clean."""
-    return importlib.import_module("qb_cubie.core.service_core.guards")
-
-
 def _call_validate_choice(value: Any, valid: Any, field: str = "mode") -> str:
     """Invokes service_core.guards.validate_choice."""
-    return _guards_module().validate_choice(value, valid, field)
+    return guards_mod.validate_choice(value, valid, field)
 
 
 def _call_validate_non_empty_str(value: Any, field: str = "id") -> str:
     """Invokes service_core.guards.validate_non_empty_str."""
-    return _guards_module().validate_non_empty_str(value, field)
+    return guards_mod.validate_non_empty_str(value, field)
 
 
 def _call_validate_positive_int(value: Any, field: str = "limit") -> int:
     """Invokes service_core.guards.validate_positive_int."""
-    return _guards_module().validate_positive_int(value, field)
+    return guards_mod.validate_positive_int(value, field)
 
 
 def _call_validate_positive_float(value: Any, field: str = "timeout", allow_none: bool = False) -> float | None:
     """Invokes service_core.guards.validate_positive_float."""
-    return _guards_module().validate_positive_float(value, field, allow_none=allow_none)
+    return guards_mod.validate_positive_float(value, field, allow_none=allow_none)
 
 
 def _call_validate_str_sequence(
     value: Any, field: str = "excludes", allow_none: bool = True
 ) -> tuple[str, ...]:
     """Invokes service_core.guards.validate_str_sequence."""
-    return _guards_module().validate_str_sequence(value, field, allow_none=allow_none)
+    return guards_mod.validate_str_sequence(value, field, allow_none=allow_none)
 
 
 def _call_parse_bool_attr(raw: Any, field: str = "routable", default: Any = True) -> bool:
     """Invokes service_core.guards.parse_bool_attr."""
-    return _guards_module().parse_bool_attr(raw, field, default=default)
+    return guards_mod.parse_bool_attr(raw, field, default=default)
 
 
 def _call_parse_int_attr(raw: Any, field: str = "order", allow_none: bool = True) -> int | None:
     """Invokes service_core.guards.parse_int_attr."""
-    return _guards_module().parse_int_attr(raw, field, allow_none=allow_none)
+    return guards_mod.parse_int_attr(raw, field, allow_none=allow_none)
 
 
 # ======================================================================================================================
@@ -169,7 +164,7 @@ def test_ebt_validate_positive_int_rejects_non_positive_and_bool_trap() -> None:
 
 @pytest.mark.parametrize("raw, allow_none, expected", [(1, False, 1.0), (2.5, False, 2.5), (None, True, None)])
 def test_ebt_validate_positive_float_valid_cases(
-    raw: int | float | None, allow_none: bool, expected: float | None
+    raw: float | None, allow_none: bool, expected: float | None
 ) -> None:
     """Positive numbers should normalize to float; None should be accepted only when allow_none=True."""
     EBT(

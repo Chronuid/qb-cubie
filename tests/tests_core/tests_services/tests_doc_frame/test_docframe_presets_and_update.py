@@ -1,9 +1,10 @@
 """Check CUBIE_DOC_FRAME_1..3 presets, slot protection, epistemic notice anchor, and idempotence in DocFrame.update()."""
 
-import importlib
 from pathlib import Path
 from typing import Any
 
+import qb_cubie.core.services as services_mod
+import qb_cubie.core.services.doc_frame.presets as presets_mod
 from qb_cubie import EBT, TempFS, WorldState
 from qb_cubie.core.services import (
     CUBIE_DOC_FRAME_1,
@@ -201,8 +202,6 @@ def _run_bug_007_epistemic_preservation_scenario(case_kind: str) -> dict[str, An
 
 def _inspect_central_presets_module() -> dict[str, Any]:
     """Checks whether a dedicated presets module exists and serves as Single Source of Truth for head/foot and epistemic notice."""
-    presets_mod = importlib.import_module("qb_cubie.core.services.doc_frame.presets")
-    services_mod = importlib.import_module("qb_cubie.core.services")
     notice_text = getattr(presets_mod, "EPISTEMIC_NOTICE_TEXT", "")
     notice_block = getattr(presets_mod, "EPISTEMIC_NOTICE", None)
     return {

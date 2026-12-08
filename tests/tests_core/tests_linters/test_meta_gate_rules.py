@@ -1,6 +1,5 @@
 """RED contracts for SourceRule, SourceLinter, and built-in meta-gate rules (RUN-4, M1-M12)."""
 
-import importlib
 import os
 import subprocess
 import sys
@@ -10,53 +9,40 @@ from typing import Any
 import libcst as cst
 import pytest
 
+import qb_cubie
+import qb_cubie.core
+import qb_cubie.core.linter
+import qb_cubie.core.linters
+import qb_cubie.core.linters.rules
 from qb_cubie import (
     EBT,
     AstLinter,
     CstLinter,
     CstRule,
     LinterDiagnostic,
+    SourceLinter,
+    SourceRule,
     WorldState,
 )
 from qb_cubie.core.linter import DEFAULT_EXCLUDES
+from tests.tests_meta import test_gate_3
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
-# --- Dynamic symbol resolvers (keep collection & mypy clean during PHASE_RED) ---
+def _build_source_linter(*args: Any, **kwargs: Any) -> SourceLinter:
+    """Instantiate SourceLinter with forwarded arguments for guard and rule tests."""
+    return SourceLinter(*args, **kwargs)
 
 
-def _resolve_linter_symbol(name: str) -> Any:
-    """Resolve a symbol from qb_cubie.core.linter dynamically."""
-    module: Any = importlib.import_module("qb_cubie.core.linter")
-    return getattr(module, name)
-
-
-def _resolve_rules_module() -> Any:
-    """Resolve qb_cubie.core.linters.rules dynamically without collection-time ImportError."""
-    return importlib.import_module("qb_cubie.core.linters.rules")
-
-
-def _resolve_rule(name: str) -> Any:
-    """Resolve a built-in rule class or constant from qb_cubie.core.linters.rules."""
-    return getattr(_resolve_rules_module(), name)
-
-
-def _build_source_linter(*args: Any, **kwargs: Any) -> Any:
-    """Instantiate SourceLinter dynamically."""
-    cls: Any = _resolve_linter_symbol("SourceLinter")
-    return cls(*args, **kwargs)
-
-
-def _build_cst_linter(*args: Any, **kwargs: Any) -> Any:
-    """Instantiate CstLinter dynamically for mixed CstRule + SourceRule tests."""
-    cls: Any = CstLinter
-    return cls(*args, **kwargs)
+def _build_cst_linter(*args: Any, **kwargs: Any) -> CstLinter:
+    """Instantiate CstLinter for mixed CstRule + SourceRule tests."""
+    return CstLinter(*args, **kwargs)
 
 
 def _build_rule(name: str, *args: Any, **kwargs: Any) -> Any:
-    """Instantiate a built-in rule dynamically."""
-    cls: Any = _resolve_rule(name)
+    """Instantiate a built-in rule class from qb_cubie.core.linters.rules by name."""
+    cls: Any = getattr(qb_cubie.core.linters.rules, name)
     return cls(*args, **kwargs)
 
 
@@ -327,11 +313,11 @@ def test_source_linter_and_builtin_rules_work_without_libcst_subprocess(tmp_path
 
 def test_public_exports_and_all_identity_across_four_package_levels() -> None:
     """M2: All 4 rules, SourceRule, and SourceLinter should be exported with identity and __all__."""
-    linter_mod: Any = importlib.import_module("qb_cubie.core.linter")
-    rules_mod: Any = _resolve_rules_module()
-    linters_mod: Any = importlib.import_module("qb_cubie.core.linters")
-    core_mod: Any = importlib.import_module("qb_cubie.core")
-    root_mod: Any = importlib.import_module("qb_cubie")
+    linter_mod = qb_cubie.core.linter
+    rules_mod = qb_cubie.core.linters.rules
+    linters_mod = qb_cubie.core.linters
+    core_mod = qb_cubie.core
+    root_mod = qb_cubie
 
     rule_names = (
         "NoInlineSuppressionRule",
@@ -359,7 +345,7 @@ def test_public_exports_and_all_identity_across_four_package_levels() -> None:
 
 def test_source_rule_protocol_is_runtime_checkable() -> None:
     """M2: SourceRule should be @runtime_checkable and match all 4 built-in rules plus custom rules."""
-    source_rule_proto = _resolve_linter_symbol("SourceRule")
+    source_rule_proto = SourceRule
     instances = [
         _build_rule("NoInlineSuppressionRule"),
         _build_rule("NoCrossProductRule"),
@@ -1511,10 +1497,9 @@ def test_repo_dogfooding_builtin_ebt_meta_gates_on_qb_cubie_tests() -> None:
 
 def test_gate_3_and_builtin_lonely_negation_both_recommend_run1_dict_syntax() -> None:
     """M12: Both test_gate_3.py and NoLonelyNegationRule should avoid RUN-1-invalid set-literal hints."""
-    gate_3: Any = importlib.import_module("tests.tests_meta.test_gate_3")
     sample = "EBT(target=f, post=WorldState(returns=99, expect=False))\n"
 
-    gate_3_diags = gate_3.build_lonely_negation_linter().check(sample)
+    gate_3_diags = test_gate_3.build_lonely_negation_linter().check(sample)
     assert len(gate_3_diags) == 1, _format_diagnostics(gate_3_diags)
     assert _has_dict_tag_hint(gate_3_diags[0].message, "meta:negative-invariant"), gate_3_diags[0].message
 

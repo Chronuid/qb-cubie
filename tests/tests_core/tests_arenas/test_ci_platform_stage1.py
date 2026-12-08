@@ -497,8 +497,8 @@ def test_benchmarks_process_windows_env_and_utf8(tmp_path, monkeypatch):
 
 def test_ollama_reviewer_tools_uses_windows_kill_on_nt(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(PROJECT_ROOT / "experiments" / "ollama-agents"))
-    from ollama_agents.errors import AdapterError
     import ollama_agents.reviewer.tools as reviewer_tools
+    from ollama_agents.errors import AdapterError
 
     def forbid_killpg(*_args):
         raise AssertionError("os.killpg must not be called on Windows")
@@ -535,9 +535,12 @@ def test_ollama_reviewer_tools_uses_windows_kill_on_nt(tmp_path, monkeypatch):
         "run",
         lambda cmd, **kwargs: run_calls.append(list(cmd)) or subprocess.CompletedProcess(cmd, 0),
     )
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        with pytest.raises(AdapterError) as caught:
-            reviewer_tools._process(["pytest"], tmp_path, {}, 0.5, out, err)
+    with (
+        tempfile.TemporaryFile() as out,
+        tempfile.TemporaryFile() as err,
+        pytest.raises(AdapterError) as caught,
+    ):
+        reviewer_tools._process(["pytest"], tmp_path, {}, 0.5, out, err)
     assert caught.value.status == "agent_timeout"
     assert popen_kwargs[0].get("start_new_session") is False
     assert run_calls == [["taskkill", "/F", "/T", "/PID", "5432"]]
@@ -565,7 +568,7 @@ def test_relocation_rejects_backslash_base_reference_in_windows_script(tmp_path)
     (base / "Scripts").mkdir(parents=True)
     (clone / "Scripts").mkdir(parents=True)
     batch = clone / "Scripts" / "run.bat"
-    batch.write_bytes(f"@echo off\r\n{base}\\Scripts\\python.exe -m demo\r\n".encode("utf-8"))
+    batch.write_bytes(f"@echo off\r\n{base}\\Scripts\\python.exe -m demo\r\n".encode())
     with pytest.raises(RuntimeError, match="Unsupported console entry point"):
         _relocation.relocate_scripts(base, clone)
 

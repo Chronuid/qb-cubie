@@ -89,9 +89,10 @@ def _run_nested_ebt(backend_name, worker_id, shared, monkeypatch):
         source.write_text(label, encoding="utf-8")
         sources[label] = source
 
-    predicate = _isolated_result
-    if backend_name == "loky":
-        predicate = lambda actual: _isolated_result(actual)
+    def _loky_predicate(actual: object) -> bool:
+        return _isolated_result(actual)
+
+    predicate = _loky_predicate if backend_name == "loky" else _isolated_result
     engine = EBT(
         arena=TempFS(custom_id=worker_id),
         target=_parallel_target,

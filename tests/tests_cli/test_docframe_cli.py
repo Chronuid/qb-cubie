@@ -1,9 +1,9 @@
 """Check the qb-cubie core CLI and module entrypoints for docframe update."""
 
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 

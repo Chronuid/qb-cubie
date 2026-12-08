@@ -16,7 +16,6 @@ Covers mutants M1-M10 from HYPOTHESIS_RUN-3.md (E1-E6):
 from __future__ import annotations
 
 import dataclasses
-import importlib
 import json
 import math
 import os
@@ -31,8 +30,11 @@ from typing import Any, ClassVar
 
 import pytest
 
+import qb_cubie
+import qb_cubie.core
+import qb_cubie.core.protocols
 from qb_cubie import EBT, JsonReporter, PytestReporter, WorldState
-from qb_cubie.core.protocols import ReviewData
+from qb_cubie.core.protocols import ReviewData, ReviewTrace
 from qb_cubie.core.rbt import RBT, HeadlessReviewer, HumanReviewer
 from qb_cubie.core.service_core.reporting import ServiceReport
 
@@ -143,15 +145,8 @@ def _sample_target_function() -> str:
     return "ok"
 
 
-def _get_review_trace_cls() -> Any:
-    """Dynamically resolve ReviewTrace so test collection succeeds before implementation."""
-    protocols_mod: Any = importlib.import_module("qb_cubie.core.protocols")
-    assert hasattr(protocols_mod, "ReviewTrace"), "qb_cubie.core.protocols must define ReviewTrace."
-    return protocols_mod.ReviewTrace
-
-
 def _build_review_trace(**kwargs: Any) -> Any:
-    """Construct ReviewTrace dynamically with valid defaults for omitted fields."""
+    """Construct ReviewTrace with valid defaults for omitted fields."""
     defaults: dict[str, Any] = {
         "run_id": "cubie_review_0001",
         "check": "Verify quality",
@@ -163,8 +158,7 @@ def _build_review_trace(**kwargs: Any) -> Any:
         "duration": 0.01,
     }
     defaults.update(kwargs)
-    trace_cls = _get_review_trace_cls()
-    return trace_cls(**defaults)
+    return ReviewTrace(**defaults)
 
 
 def _make_rbt(
@@ -295,9 +289,9 @@ def _strict_json_loads(raw: str) -> dict[str, Any]:
 
 def test_m1_review_trace_and_reporter_protocol_exports_and_all(tmp_path: Path) -> None:
     """M1: ReviewTrace and ReviewTraceReporter should be SSOT in protocols and re-exported in core and top-level."""
-    protocols_mod: Any = importlib.import_module("qb_cubie.core.protocols")
-    core_mod: Any = importlib.import_module("qb_cubie.core")
-    root_mod: Any = importlib.import_module("qb_cubie")
+    protocols_mod = qb_cubie.core.protocols
+    core_mod = qb_cubie.core
+    root_mod = qb_cubie
 
     for symbol in ("ReviewTrace", "ReviewTraceReporter"):
         assert hasattr(protocols_mod, symbol), f"qb_cubie.core.protocols must define {symbol}."
@@ -573,7 +567,7 @@ def test_m2_review_trace_accepts_valid_edge_values_and_shallow_copies_containers
 @pytest.mark.parametrize("passed", [True, False], ids=["pass", "fail"])
 def test_m3_rbt_run_returns_review_trace_for_headless_reviewer(passed: bool) -> None:
     """M3: RBT.run() with HeadlessReviewer should return ReviewTrace and update rbt.review_trace."""
-    trace_cls = _get_review_trace_cls()
+    trace_cls = ReviewTrace
     rbt = _make_rbt(
         check="Headless quality check",
         target="SpecDoc",
@@ -611,7 +605,7 @@ def test_m3_rbt_run_returns_review_trace_for_human_reviewer(
     expected_report: dict[str, Any],
 ) -> None:
     """M3: RBT.run() with HumanReviewer should return ReviewTrace with reviewer_name='HumanReviewer'."""
-    trace_cls = _get_review_trace_cls()
+    trace_cls = ReviewTrace
     reviewer = HumanReviewer()
     _configure_mock_tk_session(monkeypatch, reviewer, (decision, note))
     rbt = _make_rbt(
@@ -649,7 +643,7 @@ def test_m3_rbt_run_normalizes_target_and_enforces_reviewer_tag_precedence(
     expected_target: str | None,
 ) -> None:
     """M3: ReviewTrace should record normalized target and preserve reviewer tag precedence."""
-    trace_cls = _get_review_trace_cls()
+    trace_cls = ReviewTrace
     reviewer = _StubReviewer(
         ReviewData(passed=True, report={"text": "Detailed", "score": 10}, tags=["reviewer-wins"])
     )
@@ -727,7 +721,7 @@ def test_m4_review_trace_resets_before_failed_rerun(
 
 def test_m4_review_trace_remains_inspectable_after_pytest_reporter_assertion() -> None:
     """M4: Failed default PytestReporter run should raise AssertionError while keeping rbt.review_trace populated."""
-    trace_cls = _get_review_trace_cls()
+    trace_cls = ReviewTrace
     reviewer = _StubReviewer(ReviewData(passed=False, report={"text": "Failed gate"}))
     rbt = _make_rbt(
         check="CI gate",
@@ -783,7 +777,7 @@ def test_m4_review_trace_isolates_report_and_tags_from_post_run_mutations(
 
 def test_m4_direct_pipeline_report_without_start_run_generates_defensive_run_id() -> None:
     """M4: Manual _arrange/_review/_report invocation should still produce a valid ReviewTrace with run_id."""
-    trace_cls = _get_review_trace_cls()
+    trace_cls = ReviewTrace
     rbt = _make_rbt(
         check="Manual pipe",
         target="PipeTarget",
@@ -806,7 +800,7 @@ def test_m4_direct_pipeline_report_without_start_run_generates_defensive_run_id(
 @pytest.mark.parametrize("passed", [True, False], ids=["pass", "fail"])
 def test_m5_legacy_reporter_gets_review_data_while_trace_reporters_get_review_trace(passed: bool) -> None:
     """M5: Legacy Reporter[ReviewData] should keep identity; ReviewTraceReporter should receive ReviewTrace."""
-    trace_cls = _get_review_trace_cls()
+    trace_cls = ReviewTrace
 
     # Legacy Reporter[ReviewData]
     legacy_result = ReviewData(passed=passed, report={"text": "Legacy"})

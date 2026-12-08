@@ -1,14 +1,18 @@
 """Check isomorphisms between Markdown-hosted code fences and Python-hosted docstrings."""
 
 import ast
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 import pytest
 
 from qb_cubie import EBT, TempFS, WorldState
 from qb_cubie.core.services import CUBIE_DOC_STYLE, DocEnsurance, MdBlock
 from qb_cubie.core.services.doc_ensurance import _MarkdownScanner
-from qb_cubie.core.services.doc_ensurance.protocols import DocDiagnostic, ExtractedExample
+from qb_cubie.core.services.doc_ensurance.protocols import (
+    DocDiagnostic,
+    ExtractedExample,
+)
 
 
 # ========== 1. FUNKTOR: MARKDOWN (M) -> LITERATE PYTHON MODULE (P) ====================================================
@@ -78,7 +82,8 @@ def _is_docstring_stmt(stmt: ast.stmt) -> bool:
 
 def _docstring_stmt_to_block(stmt: ast.stmt) -> MdBlock:
     """Converts a standalone AST string literal into a paragraph or details MdBlock."""
-    text = str(getattr(stmt, "value").value).strip()
+    assert isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
+    text = str(stmt.value.value).strip()
     if text.startswith("<details"):
         return _MarkdownScanner._build_details_block(text, stmt.lineno)
     kind = "heading" if text.startswith("#") else "paragraph"

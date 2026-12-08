@@ -2,11 +2,20 @@
 
 import re
 import warnings
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 import libcst as cst
 
-from qb_cubie import CstLinter, CstRule, EBT, ExceptionExpectation, PytestReporter, TempFS, WorldState
+from qb_cubie import (
+    EBT,
+    CstLinter,
+    CstRule,
+    ExceptionExpectation,
+    PytestReporter,
+    TempFS,
+    WorldState,
+)
 from qb_cubie.core.services import (
     CUBIE_DOC_STYLE,
     CodeRule,

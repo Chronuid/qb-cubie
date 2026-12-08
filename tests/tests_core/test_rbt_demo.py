@@ -1,4 +1,5 @@
 import pytest
+
 import qb_cubie.core.rbt
 from qb_cubie.core.rbt import RBT
 

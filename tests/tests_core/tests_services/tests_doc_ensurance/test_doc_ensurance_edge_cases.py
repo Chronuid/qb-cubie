@@ -1,10 +1,10 @@
 """Check scanner, matcher, path-heuristic, and runtime edge cases in DocEnsurance."""
 
 import re
-from typing import Any
 from pathlib import Path
+from typing import Any
 
-from qb_cubie import CloudpickleCodec, EBT, ExceptionExpectation, TempFS, WorldState
+from qb_cubie import EBT, CloudpickleCodec, ExceptionExpectation, TempFS, WorldState
 from qb_cubie.core.arenas.pyvenv import ArenaBuilder
 from qb_cubie.core.services import (
     CUBIE_DOC_STYLE,

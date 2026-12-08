@@ -1,5 +1,15 @@
 from pathlib import Path
-from qb_cubie import EBT, WorldState, TempFS, PyVenv, AstLinter, Pylint, LinterDiagnostic, CloudpickleCodec
+
+from qb_cubie import (
+    EBT,
+    AstLinter,
+    CloudpickleCodec,
+    LinterDiagnostic,
+    Pylint,
+    PyVenv,
+    TempFS,
+    WorldState,
+)
 
 
 def test_linter_aggregation():

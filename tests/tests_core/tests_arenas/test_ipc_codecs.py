@@ -1,14 +1,14 @@
 # test_ebt_ipc_contract.py
-import pytest
+from __future__ import annotations
+
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+
+import pytest
 
 import qb_cubie
-# Cubie Imports (Pfade ggf. anpassen)
-from qb_cubie import EBT
+from qb_cubie import EBT, PyVenv
 from qb_cubie.core.protocols import WorldState
-from qb_cubie import PyVenv
-
 
 # ===== DUMMY TARGETS ==================================================================================================
 
@@ -23,14 +23,17 @@ def is_native_path(value) -> bool:
 
 
 class LinterProfile:
-    def __init__(self):
-        self.rules = [lambda node: node is not None]
+    def __init__(self) -> None:
+        self.rules: list[Callable[[object], bool]] = [lambda node: node is not None]
 
 
-class AstLinter:
-    def __init__(self, use_complex_state: bool = False):
+class StatefulProbe:
+    dynamic_rule: Callable[[object], bool]
+    profile: LinterProfile
+
+    def __init__(self, use_complex_state: bool = False) -> None:
         self.runs = 0
-        self.name = "default_linter"
+        self.name = "default_probe"
         if use_complex_state:
             self.profile = LinterProfile()
 
@@ -39,7 +42,7 @@ class AstLinter:
         return True
 
     @classmethod
-    def factory(cls) -> 'AstLinter':
+    def factory(cls) -> StatefulProbe:
         return cls()
 
     @staticmethod
@@ -85,41 +88,41 @@ class TestIPCCodecContract:
         """Ein Codec sollte ungebundene Klassenmethoden übertragen können."""
         EBT(
             arena=arena,
-            target=AstLinter.is_valid,
+            target=StatefulProbe.is_valid,
             pre=WorldState(args=("code",)),
             post=WorldState(returns=True)
         ).run()
 
     def test_bound_method_with_simple_state(self, arena: PyVenv):
         """Ein Codec sollte gebundene Methoden einer Instanz (mit primitiven Zuständen) rehydrieren können."""
-        linter = AstLinter(use_complex_state=False)
+        probe = StatefulProbe(use_complex_state=False)
 
         EBT(
             arena=arena,
-            target=linter.check,
+            target=probe.check,
             pre=WorldState(args=("x = 1",)),
             post=WorldState(returns=True)
         ).run()
 
     def test_bound_method_with_complex_object_state(self, arena: PyVenv):
         """Ein Codec sollte gebundene Methoden rehydrieren können, deren Instanzen komplexe Sub-Objekte enthalten."""
-        linter = AstLinter(use_complex_state=True)
+        probe = StatefulProbe(use_complex_state=True)
 
         EBT(
             arena=arena,
-            target=linter.check,
+            target=probe.check,
             pre=WorldState(args=("x = 1",)),
             post=WorldState(returns=True)
         ).run()
 
     def test_bound_method_with_functional_state(self, arena: PyVenv):
         """Ein Codec sollte gebundene Methoden rehydrieren können, die rohe Callables (Lambdas) im __dict__ halten."""
-        linter = AstLinter(use_complex_state=False)
-        linter.dynamic_rule = lambda node: node is not None
+        probe = StatefulProbe(use_complex_state=False)
+        probe.dynamic_rule = lambda node: node is not None
 
         EBT(
             arena=arena,
-            target=linter.check,
+            target=probe.check,
             pre=WorldState(args=("x = 1",)),
             post=WorldState(returns=True)
         ).run()
@@ -129,7 +132,8 @@ class TestIPCCodecContract:
         Ein Codec sollte Callables innerhalb des Test-Payloads (z. B. in Args/Kwargs) serialisieren können,
         da EBT dynamische Prädikate zur Laufzeit unterstützt.
         """
-        predicate = lambda actual: actual == 3
+        def predicate(actual: int) -> bool:
+            return actual == 3
 
         EBT(
             arena=arena,

@@ -1,9 +1,13 @@
-import qb_cubie
-import pytest, sys
+import sys
 from pathlib import Path
-from qb_cubie.core.protocols import WorldState
+
+import pytest
+
+import qb_cubie
+from qb_cubie import AstLinter, Pylint, PyVenv, TempFS
 from qb_cubie.core.ebt import EBT
-from qb_cubie import TempFS, PyVenv, AstLinter, Pylint
+from qb_cubie.core.protocols import WorldState
+
 
 def test_astlinter_clean_memory_string():
     EBT(
@@ -41,7 +45,9 @@ def lint_host_fs(tmp_path: Path) -> Path:
 
 
 def test_astlinter_filesystem_routing(lint_host_fs: Path):
-    any_diagnosis = lambda diag: isinstance(diag, list) and len(diag) > 0
+    def any_diagnosis(diag: object) -> bool:
+        return isinstance(diag, list) and len(diag) > 0
+
     EBT(
         target=AstLinter(Pylint()).check,
         arena=TempFS(),

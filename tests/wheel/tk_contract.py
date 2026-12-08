@@ -14,7 +14,6 @@ class MissingTk(importlib.abc.MetaPathFinder):
         if fullname == self.missing or fullname.startswith(self.missing + "."):
             self.attempts.append(fullname)
             raise ModuleNotFoundError(f"No module named '{fullname}'", name=fullname)
-        return None
 
 
 def exercise(feature, missing):
@@ -33,7 +32,7 @@ def exercise(feature, missing):
 
     from qb_cubie import EBT, TempFS, WorldState
     from qb_cubie.core.protocols import ReviewData
-    from qb_cubie.core.rbt import HeadlessReviewer, HumanReviewer, RBT
+    from qb_cubie.core.rbt import RBT, HeadlessReviewer, HumanReviewer
 
     if feature == "imports":
         assert callable(EBT) and callable(HumanReviewer)

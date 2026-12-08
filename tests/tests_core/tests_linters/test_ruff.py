@@ -1,6 +1,5 @@
 """RED contracts for optional Ruff adapter, JSON integrity, process status, and STATE-GUARDs (RUN-2, M10-M15)."""
 
-import importlib
 import json
 import re
 import subprocess
@@ -14,7 +13,15 @@ import pytest
 import qb_cubie
 import qb_cubie.core
 import qb_cubie.core.linters
-from qb_cubie import EBT, AstLinter, ExceptionExpectation, LinterDiagnostic, WorldState
+from qb_cubie import (
+    EBT,
+    AstLinter,
+    ExceptionExpectation,
+    LinterDiagnostic,
+    Ruff,
+    WorldState,
+)
+from qb_cubie.core.linters import ruff as ruff_module
 
 CLEAN_SOURCE = "x = 1\n"
 VIOLATION_SOURCE = "import os\nprint(missing)\n"
@@ -31,20 +38,9 @@ VALID_FINDING: dict[str, Any] = {
 }
 
 
-def _resolve_ruff_module() -> Any:
-    """Dynamically import qb_cubie.core.linters.ruff without breaking collection in PHASE_RED."""
-    return importlib.import_module("qb_cubie.core.linters.ruff")
-
-
-def _resolve_ruff_class() -> Any:
-    """Dynamically resolve the Ruff adapter class without breaking collection in PHASE_RED."""
-    return _resolve_ruff_module().Ruff
-
-
-def _build_ruff(*args: Any, **kwargs: Any) -> Any:
-    """Instantiate Ruff dynamically so static mypy remains green during PHASE_RED."""
-    ruff_cls = _resolve_ruff_class()
-    return ruff_cls(*args, **kwargs)
+def _build_ruff(*args: Any, **kwargs: Any) -> Ruff:
+    """Instantiate Ruff with forwarded arguments for positive and negative guard tests."""
+    return Ruff(*args, **kwargs)
 
 
 @pytest.fixture
@@ -59,8 +55,6 @@ def simulated_ruff_process(
         stdout: str = "[]",
         stderr: str = "",
     ) -> list[tuple[list[str], str | None]]:
-        ruff_module = _resolve_ruff_module()
-
         def run(
             cmd: list[str],
             *,
@@ -88,7 +82,7 @@ def simulated_ruff_process(
 
 def test_ruff_public_exports_and_all_identity() -> None:
     """Ruff should be identically exported from qb_cubie, qb_cubie.core, and qb_cubie.core.linters."""
-    direct_cls = _resolve_ruff_class()
+    direct_cls = ruff_module.Ruff
     top_pkg: Any = qb_cubie
     core_pkg: Any = qb_cubie.core
     linters_pkg: Any = qb_cubie.core.linters

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import dataclasses
-import importlib
 import inspect
 import subprocess
 import sys
@@ -14,10 +13,17 @@ from typing import Any
 
 import pytest
 
+import qb_cubie
+import qb_cubie.core
+import qb_cubie.core.linter
+import qb_cubie.core.linters
+import qb_cubie.core.linters.waivers
 from qb_cubie import (
     EBT,
+    STALE_WAIVER_RULE_ID,
     AstLinter,
     LinterDiagnostic,
+    LintWaiver,
     NoInlineSuppressionRule,
     Ruff,
     SourceLinter,
@@ -29,25 +35,9 @@ pytestmark = pytest.mark.linter
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
-def _load_symbol(module_name: str, symbol_name: str) -> Any:
-    """Dynamically resolve a symbol so PHASE_RED stays free of inline suppressions."""
-    module = importlib.import_module(module_name)
-    if not hasattr(module, symbol_name):
-        raise AssertionError(f"Expected symbol '{symbol_name}' in '{module_name}'.")
-    return getattr(module, symbol_name)
-
-
-def _load_waiver_api() -> tuple[Any, str]:
-    """Load LintWaiver and STALE_WAIVER_RULE_ID from qb_cubie.core.linters.waivers."""
-    waiver_cls = _load_symbol("qb_cubie.core.linters.waivers", "LintWaiver")
-    stale_id = _load_symbol("qb_cubie.core.linters.waivers", "STALE_WAIVER_RULE_ID")
-    return waiver_cls, stale_id
-
-
-def _build_ast_linter(*linters: Any, **kwargs: Any) -> Any:
-    """Construct AstLinter dynamically so additive keyword arguments type-check in PHASE_RED."""
-    linter_cls: Any = AstLinter
-    return linter_cls(*linters, **kwargs)
+def _build_ast_linter(*linters: Any, **kwargs: Any) -> AstLinter:
+    """Construct AstLinter with forwarded arguments for guard and waiver tests."""
+    return AstLinter(*linters, **kwargs)
 
 
 def _ruff_ble_s102() -> Ruff:
@@ -105,18 +95,19 @@ def _diag(
 
 def test_lint_waiver_exports_and_stdlib_isolation() -> None:
     """Mutant M12: LintWaiver & STALE_WAIVER_RULE_ID should export symmetrically with zero libcst/service leaks."""
-    canonical_cls, canonical_stale_id = _load_waiver_api()
-    assert canonical_stale_id == "CUBIE-WAIVER-STALE"
+    canonical_cls = qb_cubie.core.linters.waivers.LintWaiver
+    canonical_stale_id = qb_cubie.core.linters.waivers.STALE_WAIVER_RULE_ID
+    assert canonical_cls is LintWaiver
+    assert canonical_stale_id == STALE_WAIVER_RULE_ID == "CUBIE-WAIVER-STALE"
 
-    export_modules = (
-        ("qb_cubie.core.linters.waivers", True),
-        ("qb_cubie.core.linters", True),
-        ("qb_cubie.core.linter", False),
-        ("qb_cubie.core", True),
-        ("qb_cubie", True),
+    export_modules: tuple[tuple[Any, str, bool], ...] = (
+        (qb_cubie.core.linters.waivers, "qb_cubie.core.linters.waivers", True),
+        (qb_cubie.core.linters, "qb_cubie.core.linters", True),
+        (qb_cubie.core.linter, "qb_cubie.core.linter", False),
+        (qb_cubie.core, "qb_cubie.core", True),
+        (qb_cubie, "qb_cubie", True),
     )
-    for mod_name, requires_all in export_modules:
-        mod = importlib.import_module(mod_name)
+    for mod, mod_name, requires_all in export_modules:
         assert getattr(mod, "LintWaiver", None) is canonical_cls, f"LintWaiver mismatch in {mod_name}"
         assert getattr(mod, "STALE_WAIVER_RULE_ID", None) == "CUBIE-WAIVER-STALE", (
             f"STALE_WAIVER_RULE_ID mismatch in {mod_name}"
@@ -183,7 +174,7 @@ def test_ast_linter_backward_compatibility_and_signature() -> None:
 
 def test_lint_waiver_normalization_and_immutability() -> None:
     """Mutant M7: LintWaiver should normalize paths to POSIX, strip './', and be frozen."""
-    waiver_cls, _ = _load_waiver_api()
+    waiver_cls = LintWaiver
 
     w1 = waiver_cls(path="./src\\pkg\\mod.py", rule_id="BLE001", symbol="Class.method", reason="Boundary.")
     assert w1.path == "src/pkg/mod.py"
@@ -248,7 +239,7 @@ def test_waiver_state_guards_reject_invalid_fields(
     expected_exc: type[Exception],
 ) -> None:
     """Mutant M7: LintWaiver should reject invalid types, globs, trailing slashes, empty fields, and bad symbols."""
-    waiver_cls, _ = _load_waiver_api()
+    waiver_cls = LintWaiver
     base: dict[str, Any] = {
         "path": "src/mod.py",
         "rule_id": "BLE001",
@@ -263,7 +254,7 @@ def test_waiver_state_guards_reject_invalid_fields(
 
 def test_waiver_and_astlinter_state_guards() -> None:
     """Mutant M7: AstLinter should reject invalid waiver collections, duplicates, non-bool flags, and bad base dirs."""
-    waiver_cls, _ = _load_waiver_api()
+    waiver_cls = LintWaiver
     valid = waiver_cls(path="src/mod.py", rule_id="BLE001", symbol="fn", tool="Ruff", reason="Valid.")
 
     for bad_waivers in ("src/mod.py", b"src/mod.py", 42, [123], ["not-a-waiver"]):
@@ -308,7 +299,7 @@ def test_waiver_and_astlinter_state_guards() -> None:
 
 def test_valid_symbol_waiver_suppresses_matching_diagnostic(tmp_path: Path) -> None:
     """Mutant M1: Exact symbol waivers should match top-level, async, Class.method, outer.inner, and decorator lines."""
-    waiver_cls, _ = _load_waiver_api()
+    waiver_cls = LintWaiver
     probe = tmp_path / "symbols.py"
     probe.write_text(
         "def identity(fn):\n"
@@ -373,7 +364,7 @@ def test_valid_symbol_waiver_suppresses_matching_diagnostic(tmp_path: Path) -> N
 
 def test_waiver_does_not_leak_to_neighbor_function_or_sibling_method(tmp_path: Path) -> None:
     """Mutant M2: Symbol waivers should not leak to neighbor functions, sibling methods, or outer/class scopes."""
-    waiver_cls, _ = _load_waiver_api()
+    waiver_cls = LintWaiver
     probe = tmp_path / "isolation.py"
     probe.write_text(
         "def allowed() -> int:\n"
@@ -439,7 +430,7 @@ def test_waiver_does_not_leak_to_neighbor_function_or_sibling_method(tmp_path: P
 
 def test_module_level_waiver_does_not_suppress_function_body(tmp_path: Path) -> None:
     """Mutant M5: symbol=None should match module-level diagnostics exclusively and should not suppress functions."""
-    waiver_cls, _ = _load_waiver_api()
+    waiver_cls = LintWaiver
     probe = tmp_path / "mod_level.py"
     probe.write_text(
         "exec('x = 1')\n\n"
@@ -460,7 +451,7 @@ def test_module_level_waiver_does_not_suppress_function_body(tmp_path: Path) -> 
 
 def test_waiver_respects_rule_id_and_tool_boundaries(tmp_path: Path) -> None:
     """Mutant M3: Waivers should match exact rule_id and case-insensitive tool (or any tool when tool=None)."""
-    waiver_cls, _ = _load_waiver_api()
+    waiver_cls = LintWaiver
     probe = tmp_path / "boundaries.py"
     probe.write_text(
         "def worker(src: str) -> int:\n"
@@ -504,7 +495,8 @@ def test_waiver_respects_rule_id_and_tool_boundaries(tmp_path: Path) -> None:
 
 def test_unparseable_and_missing_source_fail_closed(tmp_path: Path) -> None:
     """Syntax-error or unreadable files should fail closed (neither symbol=None nor named waivers should suppress them)."""
-    waiver_cls, stale_id = _load_waiver_api()
+    waiver_cls = LintWaiver
+    stale_id = STALE_WAIVER_RULE_ID
     broken = tmp_path / "broken.py"
     broken.write_text("def broken(:\n    pass\n", encoding="utf-8")
 
@@ -534,7 +526,7 @@ def test_unparseable_and_missing_source_fail_closed(tmp_path: Path) -> None:
 
 def test_waiver_path_normalization_and_base_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Mutant M1: Relative, absolute, backslash, cwd-default, and IN_MEMORY paths should match consistently."""
-    waiver_cls, _ = _load_waiver_api()
+    waiver_cls = LintWaiver
     pkg = tmp_path / "pkg"
     pkg.mkdir()
     mod = pkg / "sample.py"
@@ -592,7 +584,7 @@ def test_waiver_path_normalization_and_base_dir(tmp_path: Path, monkeypatch: pyt
 
 def test_single_symbol_waiver_covers_multiple_hits_in_same_function(tmp_path: Path) -> None:
     """Mutant M6: One LintWaiver should suppress multiple hits of the same rule inside one method (no stale error)."""
-    waiver_cls, _ = _load_waiver_api()
+    waiver_cls = LintWaiver
     probe = tmp_path / "multi_hit.py"
     probe.write_text(
         "class Failure:\n"
@@ -666,7 +658,8 @@ def test_stale_waiver_emits_error_diagnostic(
 ) -> None:
     """Mutant M4: Unused waivers should emit CUBIE-WAIVER-STALE unless check_stale_waivers=False."""
     _ = case_id
-    waiver_cls, stale_id = _load_waiver_api()
+    waiver_cls = LintWaiver
+    stale_id = STALE_WAIVER_RULE_ID
     probe = tmp_path / "probe.py"
     probe.write_text(source, encoding="utf-8")
 
@@ -698,7 +691,7 @@ def test_stale_waiver_emits_error_diagnostic(
 
 def test_ebt_fails_on_stale_waiver_and_passes_on_valid_waiver(tmp_path: Path) -> None:
     """Mutant M4: EBT should natively fail on CUBIE-WAIVER-STALE and pass when waivers are valid."""
-    waiver_cls, _ = _load_waiver_api()
+    waiver_cls = LintWaiver
     probe = tmp_path / "ebt_probe.py"
     probe.write_text(
         "def boundary() -> int:\n"

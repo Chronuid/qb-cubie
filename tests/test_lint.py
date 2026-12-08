@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib
 import tomllib
 from collections.abc import Sequence
 from pathlib import Path
@@ -11,8 +10,10 @@ from typing import Any
 import pytest
 
 from qb_cubie import (
+    STALE_WAIVER_RULE_ID,
     AstLinter,
     LinterDiagnostic,
+    LintWaiver,
     MyPy,
     NoInlineSuppressionRule,
     Pylint,
@@ -24,6 +25,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = PROJECT_ROOT / "src" / "qb_cubie"
 TESTS_ROOT = PROJECT_ROOT / "tests"
 TOOLS = ("ruff", "pylint", "mypy")
+ALL_TESTS_TOOLS = ("ruff", "pylint")
+ALL_TESTS_EXCLUDES: tuple[str, ...] = (".arenas", "tests/fixtures/bad_code.py")
 
 SRC_RUFF_WAIVER_SPECS: tuple[tuple[str, str, str, str], ...] = (
     (
@@ -122,25 +125,10 @@ IGNORED_VENV_PROBE = (
 )
 
 
-def _load_symbol(module_name: str, symbol_name: str) -> Any:
-    """Dynamically resolve a symbol so PHASE_RED stays free of inline suppressions."""
-    module = importlib.import_module(module_name)
-    if not hasattr(module, symbol_name):
-        raise AssertionError(f"Expected symbol '{symbol_name}' in '{module_name}'.")
-    return getattr(module, symbol_name)
-
-
-def _build_ast_linter(*linters: Any, **kwargs: Any) -> Any:
-    """Construct AstLinter dynamically so additive keyword arguments type-check in PHASE_RED."""
-    linter_cls: Any = AstLinter
-    return linter_cls(*linters, **kwargs)
-
-
-def build_src_ruff_waivers() -> tuple[Any, ...]:
+def build_src_ruff_waivers() -> tuple[LintWaiver, ...]:
     """Instantiate the 13 central symbol-scoped Ruff LintWaiver entries for src/qb_cubie."""
-    waiver_cls = _load_symbol("qb_cubie.core.linter", "LintWaiver")
     return tuple(
-        waiver_cls(path=path, rule_id=rule_id, symbol=symbol, tool="Ruff", reason=reason)
+        LintWaiver(path=path, rule_id=rule_id, symbol=symbol, tool="Ruff", reason=reason)
         for path, rule_id, symbol, reason in SRC_RUFF_WAIVER_SPECS
     )
 
@@ -208,7 +196,12 @@ def _build_ruff() -> Ruff:
     return Ruff(select=("E4", "E7", "E9", "F", "BLE001", "S102", "B010"), isolated=True)
 
 
-def _build_pylint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pylint:
+def _build_pylint(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    ignore: Sequence[str] = (),
+) -> Pylint:
     """Build an isolated Pylint backend checking unreachable code."""
     rcfile = tmp_path / "empty.pylintrc"
     if not rcfile.exists():
@@ -216,16 +209,19 @@ def _build_pylint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pylint:
     pylint_home = tmp_path / "pylint-cache"
     pylint_home.mkdir(exist_ok=True)
     monkeypatch.setenv("PYLINTHOME", str(pylint_home))
+    extra_args = [
+        f"--rcfile={rcfile}",
+        "--enable=unreachable",
+        "--reports=n",
+        "--score=n",
+        "--persistent=n",
+        "--jobs=1",
+    ]
+    if ignore:
+        extra_args.append(f"--ignore={','.join(ignore)}")
     return Pylint(
         disable=("all",),
-        extra_args=(
-            f"--rcfile={rcfile}",
-            "--enable=unreachable",
-            "--reports=n",
-            "--score=n",
-            "--persistent=n",
-            "--jobs=1",
-        ),
+        extra_args=tuple(extra_args),
     )
 
 
@@ -284,7 +280,7 @@ def test_src_lint(tool: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.delenv("MYPYPATH", raising=False)
     backend = _build_backend(tool, tmp_path, monkeypatch)
     if tool == "ruff":
-        linter = _build_ast_linter(
+        linter = AstLinter(
             backend,
             waivers=build_src_ruff_waivers(),
             waiver_base_dir=PROJECT_ROOT,
@@ -295,16 +291,33 @@ def test_src_lint(tool: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert diagnostics == [], _format_diagnostics(diagnostics)
 
 
-@pytest.mark.parametrize("tool", TOOLS)
-def test_top_level_tests_lint(
+@pytest.mark.parametrize("tool", ALL_TESTS_TOOLS)
+def test_all_tests_lint(
     tool: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Run Ruff, Pylint, and MyPy on top-level tests/test_*.py without MYPYPATH."""
+    """Run Ruff and Pylint across all of tests/ (excluding .arenas and fixtures/bad_code.py)."""
+    _assert_tests_root_non_empty()
+    monkeypatch.delenv("MYPYPATH", raising=False)
+    backend: Ruff | Pylint = (
+        _build_ruff()
+        if tool == "ruff"
+        else _build_pylint(tmp_path, monkeypatch, ignore=("bad_code.py",))
+    )
+    linter = AstLinter(backend, excludes=ALL_TESTS_EXCLUDES)
+    diagnostics = linter.check(TESTS_ROOT)
+    assert diagnostics == [], _format_diagnostics(diagnostics)
+
+
+def test_top_level_tests_mypy(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run MyPy on top-level tests/test_*.py without MYPYPATH."""
     files = _top_level_test_files()
     monkeypatch.delenv("MYPYPATH", raising=False)
-    linter = AstLinter(_build_backend(tool, tmp_path, monkeypatch))
+    linter = AstLinter(_build_mypy(tmp_path))
     diagnostics: list[LinterDiagnostic] = []
     for path in files:
         diagnostics.extend(linter.check(path))
@@ -356,9 +369,6 @@ def test_linter_detects_regressions(
 
 def test_ruff_waiver_calibration(tmp_path: Path) -> None:
     """Calibrate symbol-scoped Ruff waivers: suppress target, fail neighbor, flag stale waiver."""
-    waiver_cls = _load_symbol("qb_cubie.core.linter", "LintWaiver")
-    stale_rule_id = _load_symbol("qb_cubie.core.linter", "STALE_WAIVER_RULE_ID")
-
     probe = tmp_path / "waiver_probe.py"
     probe.write_text(
         "def allowed_boundary() -> int:\n"
@@ -377,14 +387,14 @@ def test_ruff_waiver_calibration(tmp_path: Path) -> None:
     raw_diags = AstLinter(_build_ruff()).check(probe)
     assert [diag.rule_id for diag in raw_diags] == ["BLE001", "BLE001"], _format_diagnostics(raw_diags)
 
-    target_waiver = waiver_cls(
+    target_waiver = LintWaiver(
         path="waiver_probe.py",
         rule_id="BLE001",
         symbol="allowed_boundary",
         tool="Ruff",
         reason="Calibrate symbol-scoped waiver on target boundary.",
     )
-    scoped_diags = _build_ast_linter(
+    scoped_diags = AstLinter(
         _build_ruff(),
         waivers=[target_waiver],
         waiver_base_dir=tmp_path,
@@ -395,14 +405,14 @@ def test_ruff_waiver_calibration(tmp_path: Path) -> None:
 
     both_waived_with_stale = [
         target_waiver,
-        waiver_cls(
+        LintWaiver(
             path="waiver_probe.py",
             rule_id="BLE001",
             symbol="unwaived_neighbor",
             tool="Ruff",
             reason="Cover neighbor during stale-waiver probe.",
         ),
-        waiver_cls(
+        LintWaiver(
             path="waiver_probe.py",
             rule_id="S102",
             symbol="allowed_boundary",
@@ -410,13 +420,13 @@ def test_ruff_waiver_calibration(tmp_path: Path) -> None:
             reason="Unused S102 waiver must trigger stale diagnostic.",
         ),
     ]
-    stale_diags = _build_ast_linter(
+    stale_diags = AstLinter(
         _build_ruff(),
         waivers=both_waived_with_stale,
         waiver_base_dir=tmp_path,
     ).check(probe)
     assert len(stale_diags) == 1, _format_diagnostics(stale_diags)
-    assert stale_diags[0].rule_id == stale_rule_id == "CUBIE-WAIVER-STALE"
+    assert stale_diags[0].rule_id == STALE_WAIVER_RULE_ID == "CUBIE-WAIVER-STALE"
     assert stale_diags[0].severity == "error"
     assert stale_diags[0].linter_name == "AstLinter"
     assert stale_diags[0].node_type == "WAIVER"

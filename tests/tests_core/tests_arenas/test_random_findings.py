@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import Any
 
 from qb_cubie import (
-    CloudpickleCodec,
     EBT,
+    CloudpickleCodec,
     ExceptionExpectation,
     MSGspecCodec,
     PickleCodec,

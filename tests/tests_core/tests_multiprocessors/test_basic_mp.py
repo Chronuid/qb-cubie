@@ -1,10 +1,12 @@
-import pytest, os
-from qb_cubie.core.ebt import *
-from qb_cubie.core.arenas.tempfs import *
-from typing import Iterable
-from qb_cubie.core.protocols import Mapper
-from qb_cubie.core.arenas.tempfs import TempFS
+from collections.abc import Callable, Iterable
+from typing import Any, Self
+
+import pytest
+
 from qb_cubie.core.arenas.pyvenv import PyVenv
+from qb_cubie.core.arenas.tempfs import TempFS
+from qb_cubie.core.ebt import EBT
+from qb_cubie.core.protocols import Mapper, WorldState
 
 ########################################################################################################################
 # ==========  ARENAS:  PyVenv("tests/.arenas/empty_venv")  |  TempFS()  ================================================
@@ -23,7 +25,8 @@ global_mutator_state = []
 
 def target_mutate_fs(filename: str, content: str) -> str:
     """A target that performs physical I/O operations."""
-    with open(filename, "w") as f: f.write(content)
+    with open(filename, "w") as f:
+        f.write(content)
     return filename
 
 def target_execute_in_venv(code: str) -> int:
@@ -36,7 +39,7 @@ def target_execute_in_venv(code: str) -> int:
 # =========== MOCKS ====================================================================================================
 
 class DummyMapper:
-    def __enter__(self) -> 'DummyMapper':
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:

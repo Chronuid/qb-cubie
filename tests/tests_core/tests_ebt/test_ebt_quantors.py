@@ -282,7 +282,8 @@ def test_report_string_formatting():
         pre=WorldState(args=(6,)),
         post=[WorldState(returns=0),WorldState(returns=1)]
     )
-    with pytest.raises(AssertionError) as excinfo: ebt_instance.run()
+    with pytest.raises(AssertionError) as excinfo:
+        ebt_instance.run()
     error_msg = str(excinfo.value)
     base_id = ebt_instance._run_id
     # 1. Check whether the physical execution is declared as index 0.
@@ -303,7 +304,8 @@ def test_step_id_failure_in_forall():
         ],
         post=WorldState(returns="text")
     )
-    with pytest.raises(AssertionError) as excinfo: ebt_instance.run()
+    with pytest.raises(AssertionError) as excinfo:
+        ebt_instance.run()
     error_msg = str(excinfo.value)
     base_id = ebt_instance._run_id
     # The error should explicitly occur at index 2 (the third pre-state), since the first two completed.

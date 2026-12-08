@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
@@ -10,14 +9,10 @@ import libcst as cst
 import pytest
 
 from qb_cubie import EBT, CstLinter, CstRule, ExceptionExpectation, TempFS, WorldState
+from qb_cubie.core.service_core import workspace as workspace_mod
 from qb_cubie.core.services import DocEnsurance, DocFrame
 
 pytestmark = pytest.mark.services
-
-
-def _workspace_module() -> Any:
-    """Lazily imports qb_cubie.core.service_core.workspace so Phase-Red collection stays clean."""
-    return importlib.import_module("qb_cubie.core.service_core.workspace")
 
 
 # ---------- Stateless Adapters (TempFS-kompatible Top-Level-Helfer) ---------------------------------------------------
@@ -25,7 +20,7 @@ def _workspace_module() -> Any:
 
 def _run_find_project_root_scenario(case: str) -> dict[str, Any]:
     """Seeds nested folders in TempFS and checks find_project_root markers and stop_at_cwd."""
-    ws = _workspace_module()
+    ws = workspace_mod
     root = Path.cwd().resolve()
     if case == "pyproject_upward":
         (root / "pyproject.toml").write_text("[project]\nname='demo'\n", encoding="utf-8")
@@ -58,7 +53,7 @@ def _run_find_project_root_scenario(case: str) -> dict[str, Any]:
 
 def _call_normalize_excludes(excludes: Any, base: Any = None) -> frozenset[str]:
     """Invokes service_core.workspace.normalize_excludes with optional custom base."""
-    ws = _workspace_module()
+    ws = workspace_mod
     if base is None:
         return ws.normalize_excludes(excludes)
     return ws.normalize_excludes(excludes, base=base)
@@ -66,13 +61,13 @@ def _call_normalize_excludes(excludes: Any, base: Any = None) -> frozenset[str]:
 
 def _call_is_excluded(rel_path: str, root_name: str, excludes: tuple[str, ...]) -> bool:
     """Invokes service_core.workspace.is_excluded."""
-    ws = _workspace_module()
+    ws = workspace_mod
     return ws.is_excluded(Path(rel_path), root_name, frozenset(excludes))
 
 
 def _run_crawl_scenario(pattern: str, excludes: tuple[str, ...]) -> list[str]:
     """Seeds mixed .md and .py files in TempFS and returns sorted relative paths from crawl_files."""
-    ws = _workspace_module()
+    ws = workspace_mod
     root = Path.cwd().resolve()
     for folder in ("docs", "docs/drafts", "src", ".venv"):
         (root / folder).mkdir(parents=True, exist_ok=True)
@@ -89,7 +84,7 @@ def _run_crawl_scenario(pattern: str, excludes: tuple[str, ...]) -> list[str]:
 
 def _call_crawl_invalid_root(kind: str) -> Any:
     """Triggers STATE-GUARD errors in crawl_files for missing path or file target."""
-    ws = _workspace_module()
+    ws = workspace_mod
     root = Path.cwd().resolve()
     if kind == "missing":
         return ws.crawl_files(root / "missing_dir")
@@ -100,7 +95,7 @@ def _call_crawl_invalid_root(kind: str) -> Any:
 
 def _run_load_sources_scenario(target: Any, allow_in_memory: bool, excludes: tuple[str, ...] = ()) -> list[dict[str, str]]:
     """Seeds a minimal docs folder in TempFS and projects load_sources FileSource records."""
-    ws = _workspace_module()
+    ws = workspace_mod
     root = Path.cwd().resolve()
     (root / "docs" / "drafts").mkdir(parents=True, exist_ok=True)
     (root / "docs" / "guide.md").write_text("# Guide\n", encoding="utf-8")
@@ -116,7 +111,7 @@ def _run_load_sources_scenario(target: Any, allow_in_memory: bool, excludes: tup
 
 def _run_workspace_view_scenario(mode: str) -> dict[str, bool]:
     """Tests both InMemoryWorkspaceView and FileSystemWorkspaceView against WorkspaceView protocol."""
-    ws = _workspace_module()
+    ws = workspace_mod
     root = Path.cwd().resolve()
     if mode == "memory":
         view = ws.InMemoryWorkspaceView(
@@ -346,7 +341,7 @@ def test_ebt_atomic_write_text_writes_lf_and_replaces_cleanly(tmp_path: Path) ->
     target.write_text("old content\n", encoding="utf-8")
 
     def run_write() -> dict[str, Any]:
-        ws = _workspace_module()
+        ws = workspace_mod
         ws.atomic_write_text(target, "line1\nline2\n")
         return {
             "bytes": target.read_bytes(),
@@ -373,7 +368,7 @@ def test_atomic_write_preserves_original_and_cleans_tmp_on_replace_error(
         raise OSError("disk full")
 
     def run_faulted_write() -> dict[str, Any]:
-        ws = _workspace_module()
+        ws = workspace_mod
         monkeypatch.setattr("os.replace", fail_replace)
         raised_os_error = False
         try:
@@ -436,7 +431,7 @@ def test_ebt_in_memory_workspace_view_handles_windows_driveless_rooted_paths(
     """Regression (RUN-3a): InMemoryWorkspaceView should normalize Windows driveless rooted paths via _strip_root()."""
 
     def run_windows_driveless_root_scenario() -> dict[str, bool]:
-        ws = _workspace_module()
+        ws = workspace_mod
         monkeypatch.setattr(ws, "Path", PureWindowsPath)
         view = ws.InMemoryWorkspaceView(
             root=PureWindowsPath("/virtual_repo"),

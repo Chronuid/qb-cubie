@@ -1,7 +1,8 @@
 """Check target resolution, project root discovery, exclusions, and TTL timeouts in DocEnsurance."""
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 from qb_cubie import EBT, ExceptionExpectation, TempFS, WorldState
 from qb_cubie.core.services import CUBIE_DOC_STYLE, DocEnsurance

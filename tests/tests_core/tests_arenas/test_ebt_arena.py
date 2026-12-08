@@ -14,8 +14,10 @@ def check_host_isolation():
     """Attempts to import a package that exists only on the host."""
     try:
         import pytest
-        return True
-    except ImportError: return False
+
+        return pytest is not None
+    except ImportError:
+        return False
 
 # ----------------------------------------------------------------------------------------------------------------------
 
@@ -61,8 +63,10 @@ def check_arena_isolation():
     """Attempts to load a package that resides exclusively in the arena."""
     try:
         import cowsay
-        return True
-    except ImportError: return False
+
+        return cowsay is not None
+    except ImportError:
+        return False
 
 # ----------------------------------------------------------------------------------------------------------------------
 
@@ -92,10 +96,11 @@ def verify_cloned_env_vars(original_path_str: str):
     """Checks whether the environment variables in the sandbox point to the clone."""
     import os
     venv_path = os.environ.get("VIRTUAL_ENV")
-    if not venv_path: return False
-    if venv_path == original_path_str: return False
-    if "cubie_arena_" not in venv_path: return False
-    return True
+    if not venv_path:
+        return False
+    if venv_path == original_path_str:
+        return False
+    return "cubie_arena_" in venv_path
 
 # ======================================================================================================================
 # Default-Arena
@@ -163,7 +168,9 @@ def test_default_pyvenv_missing_base_fails_without_installing(tmp_path, monkeypa
 
 def test_default_pyvenv_isolation():
     """Check whether the default arena is loaded as a cloned, isolated 'cubie_arena_' environment."""
-    checks_actual_cubie_arena_or_not = lambda actual: actual is not None and "cubie_arena_" in actual
+    def checks_actual_cubie_arena_or_not(actual: str | None) -> bool:
+        return actual is not None and "cubie_arena_" in actual
+
     EBT(
         arena=PyVenv(),
         target=get_default_virtual_env,
@@ -190,7 +197,8 @@ def mutate_active_venv():
     import os
     from pathlib import Path
     venv_path = os.environ.get("VIRTUAL_ENV")
-    if not venv_path: return False
+    if not venv_path:
+        return False
     dummy_file = Path(venv_path) / "böse_mutation.txt"
     dummy_file.write_text("Diese Datei sollte nie im Original landen!", encoding="utf-8")
     return True
@@ -205,7 +213,8 @@ def _cleanup_mutation_file(arena_path: str) -> None:
     """Completely removes the dummy file from the provided arena path."""
     from pathlib import Path
     mutation_file = Path(arena_path) / "böse_mutation.txt"
-    if mutation_file.exists(): mutation_file.unlink()
+    if mutation_file.exists():
+        mutation_file.unlink()
 
 # ----------------------------------------------------------------------------------------------------------------------
 
@@ -220,7 +229,8 @@ def test_arena_immutability():
             post=WorldState(returns=True)
         ).run()
         assert not mutation_file.exists(), "STATE-GUARD: The original folder has been altered!"
-    finally: _cleanup_mutation_file(base_arena)
+    finally:
+        _cleanup_mutation_file(base_arena)
 
 def test_arena_uses_clone_path():
     base_arena = "tests/.arenas/empty_venv"

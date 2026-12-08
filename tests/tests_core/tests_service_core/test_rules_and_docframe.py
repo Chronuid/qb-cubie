@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-import importlib
-from pathlib import Path
 import subprocess
 import sys
-from typing import Any
 import warnings
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 import pytest
 
 from qb_cubie import EBT, ExceptionExpectation, PytestReporter, WorldState
+from qb_cubie.core import services as services_mod
 from qb_cubie.core.protocols import Diagnostic, ServiceReportProtocol
 from qb_cubie.core.reporter import JsonReporter
+from qb_cubie.core.service_core import rules as rules_mod
 from qb_cubie.core.services import (
     CUBIE_DOC_RULES,
     CUBIE_DOC_STYLE,
@@ -31,11 +32,6 @@ from qb_cubie.core.services import (
 
 pytestmark = pytest.mark.services
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-
-
-def _rules_module() -> Any:
-    """Lazily imports qb_cubie.core.service_core.rules so Phase-Red collection stays clean."""
-    return importlib.import_module("qb_cubie.core.service_core.rules")
 
 
 # ---------- Minimal Domain-Neutral Probe Rules for FileCheckRunner & RuleRegistry -------------------------------------
@@ -144,7 +140,7 @@ def test_ebt_file_context_cache_computes_once_including_falsy_values() -> None:
     """FileContextCache should call each factory at most once even when the cached value is None, [], 0, or False."""
 
     def run_cache_probe() -> dict[str, Any]:
-        mod = _rules_module()
+        mod = rules_mod
         cache = mod.FileContextCache()
         calls: dict[str, int] = {}
         values: dict[str, Any] = {}
@@ -179,7 +175,7 @@ def test_ebt_file_context_cache_rejects_invalid_keys() -> None:
     """Blank keys should raise ValueError STATE-GUARD; non-string keys should raise TypeError STATE-GUARD."""
 
     def call_with_key(bad_key: Any) -> Any:
-        cache = _rules_module().FileContextCache()
+        cache = rules_mod.FileContextCache()
         return cache.get_or_compute(bad_key, lambda: 1)
 
     EBT(
@@ -205,7 +201,7 @@ def test_ebt_rule_registry_flattens_instantiates_and_overrides_by_rule_id() -> N
     """RuleRegistry should flatten nested sequences, auto-instantiate classes, and override duplicate rule_ids."""
 
     def run_registry_override() -> dict[str, Any]:
-        mod = _rules_module()
+        mod = rules_mod
         registry = mod.RuleRegistry(
             rules=(
                 (_ScalarProbeRule, [_ScalarProbeRule(rule_id="PROBE-B", severity="warning", label="v1")]),
@@ -238,7 +234,7 @@ def test_ebt_rule_registry_merge_hook_supports_merging_and_collision_slots() -> 
     """Custom merge hook should either combine matching rule_ids or preserve both via collision-free slots."""
 
     def run_registry_collision() -> dict[str, Any]:
-        mod = _rules_module()
+        mod = rules_mod
 
         def merge_if_same_severity(existing: _ScalarProbeRule, incoming: _ScalarProbeRule) -> _ScalarProbeRule | None:
             if existing.severity == incoming.severity:
@@ -283,7 +279,7 @@ def test_ebt_rule_registry_rejects_invalid_rule_objects() -> None:
     """Objects lacking rule_id/severity should raise TypeError STATE-GUARD."""
 
     def register_invalid(bad_rule: Any) -> Any:
-        return _rules_module().RuleRegistry(rules=[bad_rule])
+        return rules_mod.RuleRegistry(rules=[bad_rule])
 
     EBT(
         target=register_invalid,
@@ -304,7 +300,7 @@ def test_file_check_runner_computes_cached_parse_once_per_file(tmp_path: Path) -
         (tmp_path / name).write_text(f"# {name}\nok\n", encoding="utf-8")
 
     def run_cached_runner() -> dict[str, Any]:
-        mod = _rules_module()
+        mod = rules_mod
         counters: dict[str, int] = {}
         rules = [
             _CountingWorkspaceRule(f"R-{idx}", context_key="shared", counters=counters)
@@ -348,7 +344,7 @@ def test_ebt_file_check_runner_depends_on_skips_only_failed_file_and_not_warning
     (tmp_path / "clean_dep_file.md").write_text("OK\nDEP_TARGET\n", encoding="utf-8")
 
     def run_dependency_scenario() -> dict[str, Any]:
-        mod = _rules_module()
+        mod = rules_mod
         counters: dict[str, int] = {}
         r_err_dep = _CountingWorkspaceRule(
             "DEP-ERR", severity="error", counters=counters, fail_on_token="ERR_DEP"
@@ -401,7 +397,7 @@ def test_ebt_file_check_runner_supports_legacy_file_check_protocol_and_reporters
     json_out = tmp_path / "runner.json"
 
     def run_legacy_json() -> dict[str, Any]:
-        mod = _rules_module()
+        mod = rules_mod
         report = mod.FileCheckRunner(
             rules=[_LegacyFileCheckProbe()],
             target=tmp_path,
@@ -424,7 +420,7 @@ def test_ebt_file_check_runner_supports_legacy_file_check_protocol_and_reporters
     ).run()
 
     EBT(
-        target=lambda: _rules_module().FileCheckRunner(
+        target=lambda: rules_mod.FileCheckRunner(
             rules=[_LegacyFileCheckProbe()], target=tmp_path, reporter=PytestReporter()
         ).run(),
         post=WorldState(raises=ExceptionExpectation(AssertionError, match=r"\[LEGACY-FILE-RULE\]")),
@@ -439,17 +435,17 @@ def test_ebt_file_check_runner_rejects_empty_rules_empty_dir_and_bare_excludes(t
     (tmp_path / "ok.md").write_text("# ok\n", encoding="utf-8")
 
     def run_empty_rules() -> Any:
-        return _rules_module().FileCheckRunner(rules=(), target=tmp_path, reporter=None).run()
+        return rules_mod.FileCheckRunner(rules=(), target=tmp_path, reporter=None).run()
 
     def run_zero_files() -> Any:
         counters: dict[str, int] = {}
         rule = _CountingWorkspaceRule("R1", counters=counters)
-        return _rules_module().FileCheckRunner(rules=[rule], target=empty_dir, reporter=None).run()
+        return rules_mod.FileCheckRunner(rules=[rule], target=empty_dir, reporter=None).run()
 
     def run_bare_excludes() -> Any:
         counters: dict[str, int] = {}
         rule = _CountingWorkspaceRule("R1", counters=counters)
-        return _rules_module().FileCheckRunner(rules=[rule], target=tmp_path, excludes="empty", reporter=None).run()
+        return rules_mod.FileCheckRunner(rules=[rule], target=tmp_path, excludes="empty", reporter=None).run()
 
     EBT(
         target=run_empty_rules,
@@ -660,11 +656,6 @@ def test_ebt_doc_ensurance_compatibility_bridge_runs_docframe_rules_without_fram
 # ======================================================================================================================
 
 
-def _services_module() -> Any:
-    """Lazily imports qb_cubie.core.services so Phase-Red collection of existing tests stays clean."""
-    return importlib.import_module("qb_cubie.core.services")
-
-
 def _seed_preset_workspace(root: Path, preset_id: str, foot_inner: str) -> Path:
     """Seeds a minimal workspace containing a document with the requested preset_id and foot_inner."""
     _seed_synced_docframe_workspace(root)
@@ -710,7 +701,7 @@ def _seed_preset_workspace(root: Path, preset_id: str, foot_inner: str) -> Path:
 
 def _build_tiered_rule_set() -> Any:
     """Builds a DocFrameRuleSet with strict error on FRAME_1 and warning on FRAME_2/FRAME_3."""
-    svc = _services_module()
+    svc = services_mod
     p1 = svc.FrameRuleProfile(
         pattern=svc.CUBIE_DOC_FRAME_1,
         rules=(
@@ -834,7 +825,7 @@ def test_ebt_docframe_rule_set_preserves_distinct_preset_severities() -> None:
 
 def test_ebt_docframe_srp_rule_state_guards() -> None:
     """Mutant M5: STATE-GUARDs should reject bools, invalid severities, and empty profiles/rule sets."""
-    svc = _services_module()
+    svc = services_mod
 
     EBT(
         target=lambda: svc.DocFrameFootLinks(severity="fatal"),
@@ -860,7 +851,7 @@ def test_ebt_docframe_srp_rule_state_guards() -> None:
 
 def test_ebt_doc_rule_set_symmetry_and_state_guards(tmp_path: Path) -> None:
     """Symmetry H3: Check whether DocRuleSet in DocEnsurance matches CUBIE_DOC_RULES and applies STATE-GUARDs."""
-    svc = _services_module()
+    svc = services_mod
     doc = tmp_path / "GUIDE_Demo.md"
     doc.write_text(
         "# Demo\n\nAusreichende Erklärung für das Beispiel.\n\n"

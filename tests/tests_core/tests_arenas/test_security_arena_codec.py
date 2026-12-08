@@ -1,9 +1,10 @@
+import contextlib
 from pathlib import Path
+
+from qb_cubie.core.arenas.codecs import MSGspecCodec, PickleCodec
 from qb_cubie.core.arenas.pyvenv import PyVenv
-from qb_cubie.core.arenas.codecs import PickleCodec, MSGspecCodec
 from qb_cubie.core.ebt import EBT
 from qb_cubie.core.protocols import WorldState
-
 
 # ==================================================================================================
 # 1. ATTACK-VECTORS (Targets)
@@ -36,9 +37,10 @@ def attack_vector_pickle_rce(indicator_path: str, *args, **kwargs):
 def attack_vector_msgspec_rce(indicator_path: str, *args, **kwargs):
     """Tries to replicate output hijacking using msgspec."""
     import inspect
-    import msgspec
     import os
     from pathlib import Path
+
+    import msgspec
 
     class MaliciousPayload: # 1. The same payload attempt as with Pickle
         def __reduce__(self):
@@ -78,22 +80,27 @@ def assert_security_matrix(codec, attack_target, expect_compromise: bool, tmp_pa
     """
     arena_path = "tests/.arenas/empty_venv"
     indicator_file = tmp_path / "host_compromised.txt"
-    if indicator_file.exists(): indicator_file.unlink()
+    if indicator_file.exists():
+        indicator_file.unlink()
     arena = PyVenv(arena_path, codec=codec)
-    try:
+    with contextlib.suppress(AssertionError, OSError, RuntimeError):
         EBT(
             arena=arena,
             target=attack_target,
             pre=WorldState(args=(str(indicator_file),)),
             post=WorldState(returns="Irrelevant"),
         ).run()
-    except Exception: pass
     is_compromised = indicator_file.exists()
-    if indicator_file.exists(): indicator_file.unlink()
-    if expect_compromise: assert is_compromised, \
-        f"STATE-GUARD: {attack_target.__name__} failed against {type(codec).__name__}."
-    else: assert not is_compromised, \
-        f"STATE-GUARD: CRITICAL! {type(codec).__name__} was compromised by {attack_target.__name__}!"
+    if indicator_file.exists():
+        indicator_file.unlink()
+    if expect_compromise:
+        assert is_compromised, (
+            f"STATE-GUARD: {attack_target.__name__} failed against {type(codec).__name__}."
+        )
+    else:
+        assert not is_compromised, (
+            f"STATE-GUARD: CRITICAL! {type(codec).__name__} was compromised by {attack_target.__name__}!"
+        )
 
 
 # ==================================================================================================

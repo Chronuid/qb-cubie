@@ -1,5 +1,4 @@
-from qb_cubie.core.ebt import *
-from qb_cubie.core.arenas.tempfs import *
+from qb_cubie import EBT, TempFS, WorldState
 
 # ======================================================================================================================
 

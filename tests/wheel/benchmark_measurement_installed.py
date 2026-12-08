@@ -8,7 +8,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from qb_cubie import EBT, WorldState
 from cubie_benchmarks import (
     evaluate_gates,
     freeze_suite,
@@ -16,6 +15,8 @@ from cubie_benchmarks import (
     init_smoke_suite,
     run_frozen_suite,
 )
+
+from qb_cubie import EBT, WorldState
 
 
 def contract(target, *args, expected):

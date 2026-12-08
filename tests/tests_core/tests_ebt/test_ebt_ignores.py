@@ -1,10 +1,13 @@
-import subprocess, sys
+import subprocess
+import sys
 from pathlib import Path
+
 import pytest
+
+from qb_cubie.core.arenas.pyvenv import PyVenv
+from qb_cubie.core.arenas.tempfs import TempFS
 from qb_cubie.core.ebt import EBT
 from qb_cubie.core.protocols import WorldState
-from qb_cubie.core.arenas.tempfs import TempFS
-from qb_cubie.core.arenas.pyvenv import PyVenv
 
 # ======================================================================================================================
 # PROVISIONING & FIXTURES

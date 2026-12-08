@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import importlib
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from qb_cubie import EBT, ExceptionExpectation, WorldState
+from qb_cubie.core.service_core import markdown as markdown_mod
 from qb_cubie.core.services.doc_ensurance import (
     CUBIE_DOC_STYLE,
     CodeSnippet,
@@ -20,17 +20,12 @@ from qb_cubie.core.services.doc_frame import parse_frame_spans
 pytestmark = pytest.mark.services
 
 
-def _markdown_module() -> Any:
-    """Lazily imports qb_cubie.core.service_core.markdown so Phase-Red collection stays clean."""
-    return importlib.import_module("qb_cubie.core.service_core.markdown")
-
-
 # ---------- Stateless Test Adapters -----------------------------------------------------------------------------------
 
 
 def _trace_fence_lines(lines: list[str]) -> list[tuple[bool, bool, str | None]]:
     """Feeds lines into FenceTracker and records (is_fenced_line, in_fence_after, active_fence)."""
-    tracker = _markdown_module().FenceTracker()
+    tracker = markdown_mod.FenceTracker()
     trace: list[tuple[bool, bool, str | None]] = []
     for line in lines:
         in_block = tracker.feed(line)
@@ -44,12 +39,12 @@ def _call_parse_kv_attrs(
     allowed_keys: Any = None,
 ) -> dict[str, str]:
     """Invokes service_core.markdown.parse_kv_attrs with explicit mode and optional whitelist."""
-    return _markdown_module().parse_kv_attrs(raw, mode=mode, allowed_keys=allowed_keys)
+    return markdown_mod.parse_kv_attrs(raw, mode=mode, allowed_keys=allowed_keys)
 
 
 def _scan_directive_summary(directive: str, content: str) -> dict[str, Any]:
     """Scans a Markdown document with DirectiveSpanScanner and projects spans to a flat dict."""
-    scanner = _markdown_module().DirectiveSpanScanner(directive)
+    scanner = markdown_mod.DirectiveSpanScanner(directive)
     spans, unclosed = scanner.scan(content)
     return {
         "spans": [
@@ -70,23 +65,23 @@ def _scan_directive_summary(directive: str, content: str) -> dict[str, Any]:
 
 def _call_directive_scanner(directive: Any, content: str = "") -> Any:
     """Constructs DirectiveSpanScanner and runs scan() for STATE-GUARD validation."""
-    scanner = _markdown_module().DirectiveSpanScanner(directive)
+    scanner = markdown_mod.DirectiveSpanScanner(directive)
     return scanner.scan(content)
 
 
 def _call_apply_replacements(content: str, replacements: Any) -> str:
     """Invokes service_core.markdown.apply_span_replacements."""
-    return _markdown_module().apply_span_replacements(content, replacements)
+    return markdown_mod.apply_span_replacements(content, replacements)
 
 
 def _call_is_horizontal_rule(line: str) -> bool:
     """Invokes service_core.markdown.is_horizontal_rule."""
-    return _markdown_module().is_horizontal_rule(line)
+    return markdown_mod.is_horizontal_rule(line)
 
 
 def _call_compute_rel_link(from_file: Path, target_rel: str, root: Path) -> str:
     """Invokes service_core.markdown.compute_rel_link."""
-    return _markdown_module().compute_rel_link(from_file, target_rel, root)
+    return markdown_mod.compute_rel_link(from_file, target_rel, root)
 
 
 def _scan_doc_ensurance_block_kinds(markdown: str) -> list[tuple[str, str]]:
@@ -203,7 +198,7 @@ def test_ebt_fence_helper_functions_contract() -> None:
     """Check whether extract_fence_prefix and is_closing_fence follow CommonMark length and character matching."""
 
     def _probe() -> dict[str, Any]:
-        md = _markdown_module()
+        md = markdown_mod
         return {
             "open_bt3": md.extract_fence_prefix("```python"),
             "open_bt4": md.extract_fence_prefix("  ````markdown"),
@@ -572,7 +567,7 @@ def test_ebt_doc_ensurance_code_snippet_parse_tags_matches_service_core_markdown
 
     def _probe(meta: str) -> dict[str, Any]:
         via_snippet = CodeSnippet.parse_tags(meta)
-        via_core = _markdown_module().parse_kv_attrs(
+        via_core = markdown_mod.parse_kv_attrs(
             meta, mode="unquoted_whitelist", allowed_keys=("session", "raises")
         )
         return {"snippet": via_snippet, "core": via_core, "equal": via_snippet == via_core}

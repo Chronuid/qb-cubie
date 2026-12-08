@@ -4,8 +4,8 @@ from pathlib import Path
 import libcst as cst
 import libcst.matchers as m
 import pytest
-from qb_cubie import EBT, CstLinter, CstRule, ExceptionExpectation, WorldState
 
+from qb_cubie import EBT, CstLinter, CstRule, ExceptionExpectation, WorldState
 
 # --- 1. Definition of Custom Rules ---
 
@@ -56,7 +56,8 @@ def test_cstlinter_finds_eval():
     """Check whether the eval rule triggers as expected with the expected coordinates."""
     bad_target_code = "x = 5\nresult = eval('x + 1')\n"
     def validate_eval_diagnostic(diagnostics: list) -> bool:
-        if len(diagnostics) != 1: return False
+        if len(diagnostics) != 1:
+            return False
         d = diagnostics[0]
         return d.rule_id == "CST001" and d.line == 2
     EBT(

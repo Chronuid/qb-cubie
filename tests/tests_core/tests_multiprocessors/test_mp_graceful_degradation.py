@@ -1,13 +1,21 @@
-from qb_cubie.core.ebt import *
-import pytest
 import errno
+from collections.abc import Callable, Iterable
 from concurrent.futures.process import BrokenProcessPool
-from typing import Callable, Iterable, Any
-class MockTriggeredSignal(BaseException): pass
+from typing import Any
+
+import pytest
+
+from qb_cubie.core.ebt import EBT
+from qb_cubie.core.protocols import WorldState
+
+
+class MockTriggeredSignal(BaseException):
+    pass
+
 
 class GracefulMockProcessor:
     """Ein vollausgestatteter Mock für FSM- und Routing-Tests."""
-    def __init__(self, mock_id: str, priority: int, triggers: bool = True, crash_at: str = None):
+    def __init__(self, mock_id: str, priority: int, triggers: bool = True, crash_at: str | None = None):
         self.mock_id = mock_id
         self.priority = priority
         self.triggers = triggers  # Steuert die check_condition
@@ -17,15 +25,19 @@ class GracefulMockProcessor:
         return self.triggers
 
     def create_handler(self, n_tasks: int):
-        if self.crash_at == "SETUP": raise OSError(errno.EMFILE, f"CRASH_SETUP_{self.mock_id}")
+        if self.crash_at == "SETUP":
+            raise OSError(errno.EMFILE, f"CRASH_SETUP_{self.mock_id}")
         class GracefulMapper:
-            def __init__(self, spy_id: str, crash: str):
+            def __init__(self, spy_id: str, crash: str | None):
                 self.spy_id = spy_id
                 self.crash = crash
-            def __enter__(self): return self
-            def __exit__(self, exc_type, exc_val, exc_tb): pass
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc_val, exc_tb):
+                pass
             def map(self, fn: Callable, *iterables: Iterable, chunksize: int = 1) -> Iterable[Any]:
-                if self.crash == "EXECUTE": raise BrokenProcessPool(f"CRASH_EXECUTE_{self.spy_id}")
+                if self.crash == "EXECUTE":
+                    raise BrokenProcessPool(f"CRASH_EXECUTE_{self.spy_id}")
                 raise MockTriggeredSignal(f"WINNER:{self.spy_id}")
         return GracefulMapper(self.mock_id, self.crash_at)
 
