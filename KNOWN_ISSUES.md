@@ -62,6 +62,36 @@ Nach dem Verschieben von Dokumenten alle verstreuten Links im Repository per Suc
 
 ---
 
+### [BUG-013] `DocFrame` (`DirectiveSpanScanner`) bricht bei ASCII-`->` (bzw. `>`) in gequoteten Tag-Attributen mit `DOCFRAME-MISSING` ab
+
+- **Status:** Offen *(bewusst eingefroren im Rahmen des `DocFrame`-Fokus-Schutzes `E9`)*
+- **Schweregrad:** Niedrig
+- **Bereich:** `src/qb_cubie/core/service_core/markdown.py` (`DirectiveSpanScanner.__init__`, `_open_re`) & `src/qb_cubie/core/services/doc_frame/`
+- **Umgebung / Version:** `v0.1.6` / Commit `afd365cc`, Python `3.13`, Linux (plattformunabhängig)
+
+**Ist-Verhalten:**  
+Enthält ein gequoteter Attributwert in einem `<!-- qb:frame ... -->`-Öffnungs-Tag ein ASCII-`->` (oder beliebiges `>`), z. B. `model="A -> B"` oder `effort="High -> Medium"` in einem `CUBIE_DOC_FRAME_2`-`head`-Tag, erkennt `DirectiveSpanScanner` das Öffnungs-Tag nicht als vollständig und meldet die Zeile als ungeschlossen. `DocFrame.check()` bricht dadurch fälschlich mit `DOCFRAME-MISSING: Unclosed qb:frame comment block in document.` ab — obwohl [`DEV-GUIDE_Agent-Reports.md`](./docs/dev/DEV-GUIDE_Agent-Reports.md) (§2) genau diese Pfeil-Schreibweise für Modell- bzw. Effort-Ketten empfiehlt.
+
+**Soll-Verhalten:**  
+`DirectiveSpanScanner` parst gequotete Attributwerte (`"..."` / `'...'`) kontextsensitiv bis zum schließenden `-->`, sodass Zeichen wie `->` innerhalb von Anführungszeichen das Öffnungs-Tag nicht vorzeitig abbrechen.
+
+**Reproduktion:**  
+```bash
+.venv/bin/python -c 'from qb_cubie.core.service_core.markdown import DirectiveSpanScanner; doc = "<!-- qb:frame id=\"CUBIE_DOC_FRAME_2\" zone=\"head\" env=\"CLI\" model=\"A -> B\" effort=\"High\" -->\n# T\n<!-- /qb:frame -->\n"; print(DirectiveSpanScanner("frame").scan(doc))'
+```
+Ergebnis: `([], [1])` (`0` geschlossene Spans, Zeile `1` als ungeschlossen gemeldet).
+
+**Workaround:**  
+In gequoteten `qb:frame`-Attributen statt ASCII-`->` den Unicode-Pfeil `→` verwenden (z. B. `model="A → B"`).
+
+**Hinweise / Ursache:**  
+In `src/qb_cubie/core/service_core/markdown.py` nutzt `DirectiveSpanScanner.__init__` das Regex `self._open_re = re.compile(rf"^<!--\s*qb:{escaped}(?=\s|-->)([^>]*)-->$")`. Die Zeichenklasse `[^>]*` schließt jedes `>` auch innerhalb gequoteter Attributwerte aus; die Zeile fällt anschließend in `self._incomplete_re` und wird zu `state.unclosed` hinzugefügt.
+
+**Freeze-Hinweis (`E9` — Fokus-Schutz):**  
+`DocFrame` bleibt gemäß `E9` als interner/experimenteller Prototyp eingefroren (siehe [`GUIDE_DocFrame.md`](./docs/services/GUIDE_DocFrame.md)). Der Beifang wird daher unter `src/ = 0` transparent dokumentiert und per Unicode-Workaround (`→`) umgangen.
+
+---
+
 ## Bekannte Einschränkungen / Plattform-Spezifika
 
 Die folgenden Rahmenbedingungen sind dokumentiertes Verhalten (keine unerwarteten Bugs), aber für den produktiven Einsatz zu beachten:

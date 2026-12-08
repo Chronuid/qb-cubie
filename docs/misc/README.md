@@ -25,6 +25,7 @@
 Die Texte zu *Clean-Code-Pragmatism*, *Die Suchmaschine von Babel*,
 *Erweitertes PBT* und *FP-OOP-Isomorphismus* enthalten Hintergrundüberlegungen.
 Sie sind keine verbindlichen API-Verträge oder Nachweise implementierter Funktionen.
+Demgegenüber dokumentieren die [Lektionen aus der Testsuite-Reparatur (`RUN-001`)](./LESSONS_Test-Suite-Repair.md) reale, `DocEnsurance`-verifizierte QA-Muster und Praxisregeln für Menschen und KI-Agenten.
 
 <!-- qb:frame id="CUBIE_DOC_FRAME_3" zone="router" mode="table" dir="." recursive="false" -->
 | Dokument | Inhalt und Geltung |
@@ -33,6 +34,7 @@ Sie sind keine verbindlichen API-Verträge oder Nachweise implementierter Funkti
 | [Die Suchmaschine von Babel: eine Metapher](./Die-Suchmaschine-von-Babel.md) | **Status: konzeptioneller Essay.** Cubie enthält weder eine Suchmaschine für Programme noch einen Codegenerator. Den implementierten Vertrag beschreibt die [Semantikreferenz](../core/GUIDE_Contract-Semantics.md). |
 | [Erweitertes Property-Based Testing: konzeptionelle Einordnung](./Erweitertes-PBT.md) | **Status: konzeptioneller Vorschlag, keine implementierte Cubie-API.** Die frühere Bezeichnung „ePBT“ fasste unterschiedliche Qualitätssicherungsverfahren zusammen. Sie bezeichnet hier keinen etablierten Beweiskalkül und keine automatisch nachgewiesenen universellen Eigenschaften. Die vorhandene Cubie-Semantik steht in der [Vertragsreferenz](../core/GUIDE_Contract-Semantics.md). |
 | [FP-OOP-Isomorphismus](./FP-OOP-Isomorphismus.md) | Dieser Essay untersucht Beziehungen zwischen funktionaler und objektorientierter Programmierung. |
+| [Lektionen aus der Testsuite-Reparatur (`RUN-001`)](./LESSONS_Test-Suite-Repair.md) | Theoretische und praxisnahe QA-Lektionen aus der systematischen Reparatur der `qb-cubie`-Testsuite (`1f7c90ac` → `afd365cc`, `src/ = 0`): elf wiederkehrende Fehlermuster (`P1`–`P11`), ihre vermuteten Ursachen, verifizierte Reparaturen mit ausführbaren `DocEnsurance`-Beispielen sowie eine Checkliste für Menschen und KI-Agenten. |
 <!-- /qb:frame -->
 
 Die hier verbliebenen Agenten-/Benchmark-Konzepte, Anforderungsentwürfe und
@@ -95,6 +97,7 @@ Dokumente ohne feste Bereichszuordnung (CI-Analysen, Konzeptstudien, abgeschloss
 [↦ | Die Suchmaschine von Babel: eine Metapher | ↤](./Die-Suchmaschine-von-Babel.md)  
 [↦ | Erweitertes Property-Based Testing: konzeptionelle Einordnung | ↤](./Erweitertes-PBT.md)  
 [↦ | FP-OOP-Isomorphismus | ↤](./FP-OOP-Isomorphismus.md)  
+[↦ | Lektionen aus der Testsuite-Reparatur (`RUN-001`) | ↤](./LESSONS_Test-Suite-Repair.md)  
 
 </div>
 <!-- /qb:frame -->

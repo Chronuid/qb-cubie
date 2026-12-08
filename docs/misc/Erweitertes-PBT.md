@@ -75,6 +75,7 @@ Cubie implementiert keinen eigenen allgemeinen PBT-Generator und keine Rangordnu
 [↦ | Die Suchmaschine von Babel: eine Metapher | ↤](./Die-Suchmaschine-von-Babel.md)  
 [↦ | Erweitertes Property-Based Testing: konzeptionelle Einordnung | ↤](./Erweitertes-PBT.md)  
 [↦ | FP-OOP-Isomorphismus | ↤](./FP-OOP-Isomorphismus.md)  
+[↦ | Lektionen aus der Testsuite-Reparatur (`RUN-001`) | ↤](./LESSONS_Test-Suite-Repair.md)  
 
 </div>
 <!-- /qb:frame -->
