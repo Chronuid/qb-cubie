@@ -1,4 +1,4 @@
-"""Meta-Gate 2: Check explicit justification for EBT cross-product contracts."""
+"""Enforce explicit justification for EBT cross-product contracts (origin: Meta-Gate 2 / test_gate_2.py)."""
 
 import ast
 from pathlib import Path

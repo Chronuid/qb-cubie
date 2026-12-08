@@ -298,7 +298,7 @@ def test_ebt_cubie_doc_frame_3_updates_router_and_protects_manual_content() -> N
     ).run()
 
 
-def test_ebt_bug_007_epistemic_notice_preserved_injected_and_deduplicated() -> None:
+def test_docframe_epistemic_notice_preserved_injected_and_deduplicated() -> None:
     """Checks BUG-007: DocFrame.update() should not overwrite the epistemic notice in 4-segment headers or duplicate it in 3-segment headers."""
     expected = {
         "has_canonical_epistemic_notice": True,

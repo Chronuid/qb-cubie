@@ -1,4 +1,4 @@
-"""Meta-Gate 1: Check canonical 'qb_cubie' imports without 'src.' prefix."""
+"""Enforce canonical 'qb_cubie' imports without 'src.' prefix (origin: Meta-Gate 1 / test_gate_1.py)."""
 
 from pathlib import Path
 

@@ -149,7 +149,7 @@ def _assert_tests_root_non_empty() -> None:
         / "tests_core"
         / "tests_services"
         / "tests_doc_frame"
-        / "test_bug_008_foot_and_ruleset.py"
+        / "test_docframe_foot_and_ruleset.py"
     ).is_file()
     assert any(TESTS_ROOT.rglob("*.py")), f"No Python modules found under {TESTS_ROOT}."
 

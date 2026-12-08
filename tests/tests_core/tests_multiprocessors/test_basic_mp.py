@@ -1,12 +1,9 @@
-from collections.abc import Callable, Iterable
-from typing import Any, Self
-
 import pytest
 
 from qb_cubie.core.arenas.pyvenv import PyVenv
 from qb_cubie.core.arenas.tempfs import TempFS
 from qb_cubie.core.ebt import EBT
-from qb_cubie.core.protocols import Mapper, WorldState
+from qb_cubie.core.protocols import WorldState
 
 ########################################################################################################################
 # ==========  ARENAS:  PyVenv("tests/.arenas/empty_venv")  |  TempFS()  ================================================
@@ -35,28 +32,6 @@ def target_execute_in_venv(code: str) -> int:
     import sys
 
     return subprocess.run([sys.executable, "-c", code], check=False).returncode
-
-# =========== MOCKS ====================================================================================================
-
-class DummyMapper:
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
-        pass
-
-    def map(self, fn: Callable, *iterables: Iterable, chunksize: int = 1) -> Iterable[Any]:
-        raise NotImplementedError("DummyMapper was successfully triggered!")
-
-class MockProcessor:
-    priority = 999
-
-    @staticmethod
-    def check_condition(pre_states: list, post_states: list) -> bool:
-        return True
-
-    def create_handler(self, n_tasks: int) -> Mapper:
-        return DummyMapper()  # We return our dummy mapper directly
 
 
 ########################################################################################################################

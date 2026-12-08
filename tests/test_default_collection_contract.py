@@ -7,8 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from qb_cubie import EBT, WorldState
-
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY_FILES = {
     "tests/tests_core/tests_multiprocessors/mp_hypothesis.py": 7,
@@ -55,5 +53,4 @@ def test_historical_cases_are_part_of_default_collection(collected_cases, filena
     expected = {node for node in explicit if node.startswith(standard_filename(filename) + "::")}
     assert len(expected) == count, "Explicit collection must still exercise every historical case"
     missing = sorted(expected - regular)
-    result = EBT(target=lambda: missing, post=WorldState(returns=[]), reporter=None).run()
-    assert result.evaluation is True, "Missing from default collection:\n" + "\n".join(missing)
+    assert missing == [], "Missing from default collection:\n" + "\n".join(missing)

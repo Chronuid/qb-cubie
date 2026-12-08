@@ -292,7 +292,7 @@ def _probe_meta_test_experiments_bootstrap(test_file: Path) -> bool:
 # ======================================================================================================================
 
 
-def test_ebt_mw1_root_pyproject_contains_only_qb_cubie_core() -> None:
+def test_root_pyproject_contains_only_qb_cubie_core() -> None:
     """Mutant M-W1: Root pyproject.toml should package exclusively qb_cubie core without experimental artifacts."""
 
     def inspect_root_pyproject() -> dict[str, bool]:
@@ -348,7 +348,7 @@ def test_ebt_mw1_root_pyproject_contains_only_qb_cubie_core() -> None:
     ).run()
 
 
-def test_ebt_mw2_experiments_pyproject_packages_benchmarks_and_ollama_agents() -> None:
+def test_experiments_pyproject_packages_benchmarks_and_ollama_agents() -> None:
     """Mutant M-W2: experiments/pyproject.toml should define a separate local package backed by real directories."""
 
     def inspect_experiments_pyproject() -> dict[str, bool]:
@@ -470,7 +470,7 @@ def test_ebt_mw2_experiments_pyproject_packages_benchmarks_and_ollama_agents() -
     ).run()
 
 
-def test_ebt_mw3_manifest_and_uv_lock_exclude_experiment_packaging() -> None:
+def test_manifest_and_uv_lock_exclude_experiment_packaging() -> None:
     """Mutant M-W3: MANIFEST.in and uv.lock should exclude experiment scripts, fixtures, extras, and pyarrow."""
 
     def inspect_manifest_and_lock() -> dict[str, bool]:
@@ -546,7 +546,7 @@ def test_ebt_mw3_manifest_and_uv_lock_exclude_experiment_packaging() -> None:
     ).run()
 
 
-def test_ebt_mw4_verify_wheel_manifest_enforces_top_level_qb_cubie_only(tmp_path: Path) -> None:
+def test_verify_wheel_manifest_enforces_top_level_qb_cubie_only(tmp_path: Path) -> None:
     """Mutant M-W4: verify_wheel_manifest should accept clean core wheels and reject top-level/dist-info defects."""
 
     def inspect_top_level_manifest_validator() -> dict[str, bool]:
@@ -637,7 +637,7 @@ def test_ebt_mw4_verify_wheel_manifest_enforces_top_level_qb_cubie_only(tmp_path
     ).run()
 
 
-def test_ebt_mw5_verify_wheel_manifest_validates_entrypoints_metadata_and_top_level(tmp_path: Path) -> None:
+def test_verify_wheel_manifest_validates_entrypoints_metadata_and_top_level(tmp_path: Path) -> None:
     """Mutant M-W5: Check whether verify_wheel_manifest checks entry_points.txt, METADATA extras, and top_level.txt."""
 
     def inspect_metadata_manifest_validator() -> dict[str, bool]:
@@ -791,7 +791,7 @@ def test_ebt_mw5_verify_wheel_manifest_validates_entrypoints_metadata_and_top_le
     ).run()
 
 
-def test_ebt_mw6_check_wheel_main_wires_manifest_check_and_drops_benchmark_profile() -> None:
+def test_check_wheel_main_wires_manifest_check_and_drops_benchmark_profile() -> None:
     """Mutant M-W6: scripts/check_wheel.py::main should wire verify_wheel_manifest fail-fast and drop benchmarks."""
 
     def inspect_check_wheel_main() -> dict[str, bool]:
@@ -864,7 +864,7 @@ def test_ebt_mw6_check_wheel_main_wires_manifest_check_and_drops_benchmark_profi
     ).run()
 
 
-def test_ebt_mw7_benchmarks_workflow_installs_local_experiments_package() -> None:
+def test_benchmarks_workflow_installs_local_experiments_package() -> None:
     """Mutant M-W7: .github/workflows/benchmarks.yml should install ./experiments with --no-deps before cubie-bench."""
 
     def inspect_benchmarks_workflow() -> dict[str, bool]:
@@ -944,7 +944,7 @@ def test_ebt_mw7_benchmarks_workflow_installs_local_experiments_package() -> Non
 # ======================================================================================================================
 
 
-def test_ebt_mw8_calibration_smoke_and_meta_tests_decoupled_from_core_wheel() -> None:
+def test_calibration_smoke_and_meta_tests_decoupled_from_core_wheel() -> None:
     """Calibration M-W8: Check whether smoke_installed checks core isolation and meta-tests self-bootstrap experiments/."""
 
     def calibrate_decoupling() -> dict[str, bool]:

@@ -1,4 +1,4 @@
-"""Stage 2 CI-matrix contracts for Win32 .exe launcher relocation, POSIX diff paths, and Windows hygiene."""
+"""Check Win32 .exe launcher relocation, POSIX diff paths, and Windows hygiene (origin: test_ci_platform_stage2.py)."""
 
 import ctypes
 import importlib.util

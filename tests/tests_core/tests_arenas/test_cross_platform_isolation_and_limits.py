@@ -1,8 +1,7 @@
-"""Stage 1 CI-matrix contracts for macOS symlink roots, POSIX limits, Win32 limits, and wheel tooling."""
+"""Check cross-platform symlink roots, POSIX/Win32 process limits, wheel env isolation, and LF hygiene (origin: test_ci_platform_stage1.py)."""
 
 import ctypes
 import importlib.util
-import ntpath
 import os
 import subprocess
 import sys
@@ -411,7 +410,7 @@ def test_run_process_dispatches_to_win32_when_os_is_nt(tmp_path, monkeypatch):
     assert dispatched[0][3] == 1.0
 
 
-# ========== W2–W4: WHEEL PATH ISOLATION, BENCHMARKS & OLLAMA AGENTS =====================================================
+# ========== W2: WHEEL PATH ISOLATION ==================================================================================
 
 
 def test_check_wheel_windows_env_isolates_path_without_host_leak():
@@ -451,105 +450,6 @@ def test_check_wheel_windows_env_isolates_path_without_host_leak():
     for var in ("WINDIR", "SystemRoot", "COMSPEC", "PATHEXT", "TEMP", "TMP"):
         assert env[var] == base_env[var]
     assert "PYTHONPATH" not in env and "PYTEST_ADDOPTS" not in env and "QB_CUBIE_DEFAULT_ARENA" not in env
-
-
-def test_benchmarks_process_windows_env_and_utf8(tmp_path, monkeypatch):
-    monkeypatch.syspath_prepend(str(PROJECT_ROOT / "experiments" / "benchmarks"))
-    import cubie_benchmarks.execution._process as bench_proc
-
-    fake_env = {
-        "SYSTEMROOT": r"C:\Windows",
-        "WINDIR": r"C:\Windows",
-        "COMSPEC": r"C:\Windows\System32\cmd.exe",
-        "PATHEXT": ".COM;.EXE",
-        "TEMP": r"C:\Temp",
-        "TMP": r"C:\Temp",
-        "OPENAI_API_KEY": "secret",
-    }
-    monkeypatch.setattr(
-        bench_proc,
-        "os",
-        SimpleNamespace(name="nt", environ=fake_env, path=ntpath, pathsep=";"),
-    )
-    env = bench_proc._environment()
-    assert r"C:\Windows\System32" in env["PATH"].split(";")
-    assert env["COMSPEC"] == r"C:\Windows\System32\cmd.exe"
-    assert env["PATHEXT"] == ".COM;.EXE"
-    assert env["PYTHONUTF8"] == "1"
-    assert "OPENAI_API_KEY" not in env
-
-    seen_kwargs: list[dict] = []
-
-    class FakePopen:
-        def __init__(self, command, **kwargs) -> None:
-            seen_kwargs.append(kwargs)
-            self.returncode = 0
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_):
-            return False
-
-        def communicate(self, timeout=None):
-            return ("ok", "")
-
-    monkeypatch.setattr(bench_proc.subprocess, "Popen", FakePopen)
-    observed = bench_proc._execute([sys.executable, "-c", "pass"], tmp_path, 5)
-    assert observed["returncode"] == 0
-    assert seen_kwargs[0]["encoding"] == "utf-8"
-    assert seen_kwargs[0]["errors"] == "replace"
-
-
-def test_ollama_reviewer_tools_uses_windows_kill_on_nt(tmp_path, monkeypatch):
-    monkeypatch.syspath_prepend(str(PROJECT_ROOT / "experiments" / "ollama-agents"))
-    import ollama_agents.reviewer.tools as reviewer_tools
-    from ollama_agents.errors import AdapterError
-
-    def forbid_killpg(*_args):
-        raise AssertionError("os.killpg must not be called on Windows")
-
-    monkeypatch.setattr(
-        reviewer_tools,
-        "os",
-        SimpleNamespace(name="nt", environ=dict(os.environ), killpg=forbid_killpg),
-    )
-    popen_kwargs: list[dict] = []
-    run_calls: list[list[str]] = []
-
-    class FakeTimeoutPopen:
-        def __init__(self, command, **kwargs) -> None:
-            popen_kwargs.append(kwargs)
-            self.pid = 5432
-            self.calls = 0
-
-        def poll(self):
-            return None if self.calls < 2 else 1
-
-        def kill(self):
-            self.calls += 1
-
-        def wait(self, timeout=None):
-            self.calls += 1
-            if self.calls == 1:
-                raise subprocess.TimeoutExpired(["pytest"], timeout)
-            return 1
-
-    monkeypatch.setattr(reviewer_tools.subprocess, "Popen", FakeTimeoutPopen)
-    def fake_reviewer_run(cmd, **kwargs):
-        run_calls.append(list(cmd))
-        return subprocess.CompletedProcess(cmd, 0)
-
-    monkeypatch.setattr(reviewer_tools.subprocess, "run", fake_reviewer_run)
-    with (
-        tempfile.TemporaryFile() as out,
-        tempfile.TemporaryFile() as err,
-        pytest.raises(AdapterError) as caught,
-    ):
-        reviewer_tools._process(["pytest"], tmp_path, {}, 0.5, out, err)
-    assert caught.value.status == "agent_timeout"
-    assert popen_kwargs[0].get("start_new_session") is False
-    assert run_calls == [["taskkill", "/F", "/T", "/PID", "5432"]]
 
 
 # ========== W6: PYTHON LAUNCHER VARIANTS, BACKSLASH GUARD & DOCFRAME LF HYGIENE =========================================

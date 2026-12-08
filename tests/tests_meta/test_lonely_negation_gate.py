@@ -1,4 +1,4 @@
-"""Meta-Gate 3: Detect EBT contracts whose post-states only negate (expect=False)."""
+"""Detect EBT contracts whose post-states only negate via expect=False (origin: Meta-Gate 3 / test_gate_3.py)."""
 
 import ast
 from pathlib import Path

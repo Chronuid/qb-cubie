@@ -1,4 +1,4 @@
-"""Reproduces random findings and edge-case regressions in arena execution."""
+"""Check PyVenv IPC codec decontam enforcement during lazy runtime imports (origin: test_random_findings.py)."""
 
 import tempfile
 from pathlib import Path

@@ -419,13 +419,10 @@ def test_ebt_file_check_runner_supports_legacy_file_check_protocol_and_reporters
         custom_id="service_core_rules_runner_legacy_and_json",
     ).run()
 
-    EBT(
-        target=lambda: rules_mod.FileCheckRunner(
+    with pytest.raises(AssertionError, match=r"\[LEGACY-FILE-RULE\]"):
+        rules_mod.FileCheckRunner(
             rules=[_LegacyFileCheckProbe()], target=tmp_path, reporter=PytestReporter()
-        ).run(),
-        post=WorldState(raises=ExceptionExpectation(AssertionError, match=r"\[LEGACY-FILE-RULE\]")),
-        custom_id="service_core_rules_runner_pytest_reporter_asserts",
-    ).run()
+        ).run()
 
 
 def test_ebt_file_check_runner_rejects_empty_rules_empty_dir_and_bare_excludes(tmp_path: Path) -> None:
@@ -827,26 +824,14 @@ def test_ebt_docframe_srp_rule_state_guards() -> None:
     """Mutant M5: STATE-GUARDs should reject bools, invalid severities, and empty profiles/rule sets."""
     svc = services_mod
 
-    EBT(
-        target=lambda: svc.DocFrameFootLinks(severity="fatal"),
-        post=WorldState(raises=ExceptionExpectation(ValueError, match=r"STATE-GUARD:")),
-        custom_id="srp_foot_links_invalid_severity_guard",
-    ).run()
-    EBT(
-        target=lambda: svc.FrameRuleProfile(pattern=cast(Any, True), rules=(svc.DocFrameMissing(),)),
-        post=WorldState(raises=ExceptionExpectation(TypeError, match=r"STATE-GUARD:")),
-        custom_id="srp_profile_bool_pattern_guard",
-    ).run()
-    EBT(
-        target=lambda: svc.FrameRuleProfile(pattern="CUBIE_DOC_FRAME_1", rules=()),
-        post=WorldState(raises=ExceptionExpectation(ValueError, match=r"STATE-GUARD:")),
-        custom_id="srp_profile_empty_rules_guard",
-    ).run()
-    EBT(
-        target=lambda: svc.DocFrameRuleSet(profiles=()),
-        post=WorldState(raises=ExceptionExpectation(ValueError, match=r"STATE-GUARD:")),
-        custom_id="srp_rule_set_empty_profiles_guard",
-    ).run()
+    with pytest.raises(ValueError, match=r"STATE-GUARD:"):
+        svc.DocFrameFootLinks(severity="fatal")
+    with pytest.raises(TypeError, match=r"STATE-GUARD:"):
+        svc.FrameRuleProfile(pattern=cast(Any, True), rules=(svc.DocFrameMissing(),))
+    with pytest.raises(ValueError, match=r"STATE-GUARD:"):
+        svc.FrameRuleProfile(pattern="CUBIE_DOC_FRAME_1", rules=())
+    with pytest.raises(ValueError, match=r"STATE-GUARD:"):
+        svc.DocFrameRuleSet(profiles=())
 
 
 def test_ebt_doc_rule_set_symmetry_and_state_guards(tmp_path: Path) -> None:
@@ -869,13 +854,7 @@ def test_ebt_doc_rule_set_symmetry_and_state_guards(tmp_path: Path) -> None:
         post=WorldState(returns={"passed": True, "rule_count": len(CUBIE_DOC_RULES), "diags": 0}),
         custom_id="srp_doc_rule_set_symmetry_pass",
     ).run()
-    EBT(
-        target=lambda: svc.DocRuleSet(rules=()),
-        post=WorldState(raises=ExceptionExpectation(ValueError, match=r"STATE-GUARD:")),
-        custom_id="srp_doc_rule_set_empty_guard",
-    ).run()
-    EBT(
-        target=lambda: svc.DocRuleSet(rules=(True,)),
-        post=WorldState(raises=ExceptionExpectation(TypeError, match=r"STATE-GUARD:")),
-        custom_id="srp_doc_rule_set_bool_guard",
-    ).run()
+    with pytest.raises(ValueError, match=r"STATE-GUARD:"):
+        svc.DocRuleSet(rules=())
+    with pytest.raises(TypeError, match=r"STATE-GUARD:"):
+        svc.DocRuleSet(rules=cast(Any, (True,)))

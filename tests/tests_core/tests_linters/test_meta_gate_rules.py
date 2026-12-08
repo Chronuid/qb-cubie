@@ -25,7 +25,7 @@ from qb_cubie import (
     WorldState,
 )
 from qb_cubie.core.linter import DEFAULT_EXCLUDES
-from tests.tests_meta import test_gate_3
+from tests.tests_meta import test_lonely_negation_gate
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -1357,7 +1357,7 @@ def test_ast_rules_convert_syntax_error_to_fatal_e999(
 
 
 # ======================================================================================
-# M12: End-to-End 3rd-party multi-layer scenario, repo dogfooding, test_gate_3 parity
+# M12: End-to-End 3rd-party multi-layer scenario, repo dogfooding, lonely-negation gate parity
 # ======================================================================================
 
 
@@ -1495,11 +1495,11 @@ def test_repo_dogfooding_builtin_ebt_meta_gates_on_qb_cubie_tests() -> None:
     assert result.evaluation is True
 
 
-def test_gate_3_and_builtin_lonely_negation_both_recommend_run1_dict_syntax() -> None:
-    """M12: Both test_gate_3.py and NoLonelyNegationRule should avoid RUN-1-invalid set-literal hints."""
+def test_lonely_negation_gate_and_builtin_rule_both_recommend_dict_syntax() -> None:
+    """M12: Both test_lonely_negation_gate.py (origin: test_gate_3.py) and NoLonelyNegationRule avoid set-literal hints."""
     sample = "EBT(target=f, post=WorldState(returns=99, expect=False))\n"
 
-    gate_3_diags = test_gate_3.build_lonely_negation_linter().check(sample)
+    gate_3_diags = test_lonely_negation_gate.build_lonely_negation_linter().check(sample)
     assert len(gate_3_diags) == 1, _format_diagnostics(gate_3_diags)
     assert _has_dict_tag_hint(gate_3_diags[0].message, "meta:negative-invariant"), gate_3_diags[0].message
 

@@ -29,7 +29,7 @@ Dieses Dokument erfasst den aktuellen Plattformsupport in der Continuous Integra
 | Plattform / Runner | Python 3.13 | Python 3.14 | Status | Scope |
 | :--- | :---: | :---: | :--- | :--- |
 | **Linux** (`ubuntu-24.04`) | ✅ Besteht | ✅ Besteht | **Tier 1 (Aktiv)** | `Wheel` + vollständige `Repository`-Testsuite (`not slow` + `slow` inkl. `/proc`-Watchdog & `SIGKILL`-Crash-Check) + provisionierte Test-Arenen |
-| **macOS** (`macos-15`) | ✅ Besteht | ✅ Besteht | **Tier 1 (CI grün, unter Vorbehalt)** | `Wheel` + vollständige `Repository`-Testsuite (`not slow` & `slow`; `/proc`-Watchdog Linux-only, POSIX-Prozessgruppen über `test_process_limits.py` & `test_ci_platform_stage1.py` geprüft); eigenständiger Test durch den Projektverantwortlichen mangels macOS-System nicht möglich |
+| **macOS** (`macos-15`) | ✅ Besteht | ✅ Besteht | **Tier 1 (CI grün, unter Vorbehalt)** | `Wheel` + vollständige `Repository`-Testsuite (`not slow` & `slow`; `/proc`-Watchdog Linux-only, POSIX-Prozessgruppen über `test_process_limits.py` & `test_cross_platform_isolation_and_limits.py` geprüft); eigenständiger Test durch den Projektverantwortlichen mangels macOS-System nicht möglich |
 | **Windows** (`windows-2022`) | ✅ Besteht | ✅ Besteht | **Tier 1 (CI grün, unter Vorbehalt)** | `Wheel` + vollständige `Repository`-Testsuite (`not slow` & `slow`) auf Python `3.13` & `3.14` in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) grün; eigenständiger Test durch den Projektverantwortlichen auf Windows steht noch aus |
 
 > [!IMPORTANT]

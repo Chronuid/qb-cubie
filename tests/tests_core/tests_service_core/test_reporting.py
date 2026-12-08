@@ -419,8 +419,5 @@ def test_ebt_docframe_update_and_check_support_injectable_reporters(tmp_path: Pa
         custom_id="service_core_reporting_docframe_check_json_reporter",
     ).run()
 
-    EBT(
-        target=lambda: DocFrame.check(target=stale_proj, reporter=PytestReporter()),
-        post=WorldState(raises=ExceptionExpectation(AssertionError, match=r"\[DOCFRAME-OUTDATED\]")),
-        custom_id="service_core_reporting_docframe_check_pytest_reporter",
-    ).run()
+    with pytest.raises(AssertionError, match=r"\[DOCFRAME-OUTDATED\]"):
+        DocFrame.check(target=stale_proj, reporter=PytestReporter())

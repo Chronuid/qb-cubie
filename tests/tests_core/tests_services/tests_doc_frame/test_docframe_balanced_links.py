@@ -1,4 +1,4 @@
-"""Check M9 (BUG-010) balanced Markdown link parsing contracts for DocFrame."""
+"""Check balanced Markdown link parsing contracts for DocFrame (origin: BUG-010 / test_bug_010_balanced_links.py)."""
 
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ def _seed_f2_workspace(
 # ========== F1 CALIBRATION ANCHOR (GREEN BASELINE BEFORE & AFTER FIX) =================================================
 
 
-def test_docframe_f1_fixture_baseline_normal_links_and_missing_target(tmp_path: Path) -> None:
+def test_docframe_fixture_baseline_normal_links_and_missing_target(tmp_path: Path) -> None:
     """F1 calibration: Check whether CUBIE_DOC_FRAME_2 fixture syncs idempotently and handles normal links."""
     doc_path = _seed_f2_workspace(
         tmp_path,
