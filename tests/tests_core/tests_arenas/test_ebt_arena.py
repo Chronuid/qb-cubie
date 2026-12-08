@@ -256,6 +256,7 @@ def test_arena_teardown_destroys_clone():
             )
         ),
     ).run()
+    assert result.traces is not None
     clone_venv = Path(result.traces[0].outcome.returns)
     assert arena_instance.workspace_path is None
     assert arena_instance.virtual_path is None

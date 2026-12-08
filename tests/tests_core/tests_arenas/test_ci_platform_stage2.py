@@ -10,6 +10,7 @@ import subprocess
 import sys
 import zipfile
 from pathlib import Path, PureWindowsPath
+from typing import Any, cast
 
 import pytest
 
@@ -89,7 +90,7 @@ def _make_fake_resource_kernel32(
         def UpdateResourceW(self, handle, type_id, name, lang, data, size):
             assert handle == 99 and state["update_open"]
             assert type_id == 10 and name == "UV_PYTHON_PATH" and lang == 0
-            raw = data[:size] if isinstance(data, (bytes, bytearray)) else ctypes.string_at(data, size)
+            raw = bytes(data[:size]) if isinstance(data, (bytes, bytearray)) else ctypes.string_at(data, size)
             updated[name] = raw
             calls.append(("UpdateResourceW", handle, name, size))
             return 1
@@ -280,7 +281,7 @@ def test_ebt_generate_diff_normalizes_windows_path_keys(tmp_path):
 
     exp_missing = {PureWindowsPath("a\\b"): file_a, PureWindowsPath("nested\\report.bin"): file_a}
     act_unexp = {PureWindowsPath("extra\\item.txt"): file_a, PureWindowsPath("nested\\report.bin"): file_b}
-    diff = EBT._generate_diff(exp_missing, act_unexp)
+    diff = EBT._generate_diff(cast(Any, exp_missing), cast(Any, act_unexp))
     assert diff == {
         "missing": ["a/b"],
         "unexpected": ["extra/item.txt"],

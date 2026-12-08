@@ -9,7 +9,7 @@ import sys
 import tomllib
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -183,7 +183,9 @@ def test_lint_waiver_normalization_and_immutability() -> None:
     assert w1.tool is None
     assert w1.reason == "Boundary."
 
-    w2 = waiver_cls(path=Path("src/pkg/mod.py"), rule_id="S102", reason="Exec boundary.", tool="Ruff")
+    w2 = waiver_cls(
+        path=cast(Any, Path("src/pkg/mod.py")), rule_id="S102", reason="Exec boundary.", tool="Ruff"
+    )
     assert w2.path == "src/pkg/mod.py"
     assert w2.symbol is None
     assert w2.tool == "Ruff"
@@ -192,7 +194,7 @@ def test_lint_waiver_normalization_and_immutability() -> None:
     assert w_mem.path == "IN_MEMORY"
 
     with pytest.raises(dataclasses.FrozenInstanceError):
-        w1.path = "other.py"
+        cast(Any, w1).path = "other.py"
 
 
 @pytest.mark.parametrize(
@@ -554,7 +556,7 @@ def test_waiver_path_normalization_and_base_dir(tmp_path: Path, monkeypatch: pyt
 
     # Absolute waiver should match backend returning relative path
     abs_waiver = waiver_cls(
-        path=mod.resolve(), rule_id="BLE001", symbol="guarded", tool="Ruff", reason="Abs waiver."
+        path=cast(Any, mod.resolve()), rule_id="BLE001", symbol="guarded", tool="Ruff", reason="Abs waiver."
     )
     rel_stub = _StubLinter("Ruff", [_diag("pkg/sample.py", 4, rule_id="BLE001", linter_name="Ruff")])
     assert _build_ast_linter(rel_stub, waivers=[abs_waiver], waiver_base_dir=tmp_path).check(mod) == []

@@ -176,7 +176,8 @@ def _worker_cwd_probe(action, error_name=None):
     result.update(
         restored=Path.cwd() == original,
         removed=(
-            not arena.created_workspace.exists()
+            arena.created_workspace is not None
+            and not arena.created_workspace.exists()
             and arena.workspace_path is None
         ),
         error_propagated=(

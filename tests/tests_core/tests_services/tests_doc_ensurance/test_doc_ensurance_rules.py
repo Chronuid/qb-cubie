@@ -104,7 +104,7 @@ def _run_rules_scenario(
         "session_passed": [s.passed for s in report.sessions],
         "outputs": [list(s.actual_outputs) for s in report.sessions],
         "diagnostics": [
-            (d.rule_id, d.severity, d.line, d.session_id, d.message)
+            (d.rule_id, d.severity, d.line, d.session_id if isinstance(d, DocDiagnostic) else None, d.message)
             for d in report.diagnostics
         ],
     }

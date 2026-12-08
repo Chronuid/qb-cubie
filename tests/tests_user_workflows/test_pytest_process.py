@@ -16,7 +16,7 @@ def test_faulty_user_examples_really_fail_pytest(tmp_path):
     environment = dict(os.environ)
     environment["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     environment["PYTEST_ADDOPTS"] = ""
-    environment["PYTHONPATH"] = os.pathsep.join([str(root / "src"), str(root / "tests")])
+    environment["PYTHONPATH"] = os.pathsep.join([str(root), str(root / "src"), str(root / "tests")])
     process = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "--tb=short", "-c", str(config),
          "-p", "no:cacheprovider", f"--junitxml={report}",
@@ -39,5 +39,9 @@ def test_faulty_user_examples_really_fail_pytest(tmp_path):
         assert cases[name].find("error") is None
         assert cases[name].find("skipped") is None
         assert "EBT-Assert failed" in failure.attrib["message"]
-    assert "Expected None | Actual 0" in cases["test_unexpected_count"].find("failure").text
-    assert "Expected 0 | Actual 1" in cases["test_wrong_empty_stock_count"].find("failure").text
+    unexpected_count_failure = cases["test_unexpected_count"].find("failure")
+    assert unexpected_count_failure is not None and unexpected_count_failure.text is not None
+    assert "Expected None | Actual 0" in unexpected_count_failure.text
+    wrong_empty_failure = cases["test_wrong_empty_stock_count"].find("failure")
+    assert wrong_empty_failure is not None and wrong_empty_failure.text is not None
+    assert "Expected 0 | Actual 1" in wrong_empty_failure.text

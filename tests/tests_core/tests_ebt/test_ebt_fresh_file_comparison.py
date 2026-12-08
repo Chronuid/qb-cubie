@@ -2,6 +2,7 @@
 
 import filecmp
 import os
+from pathlib import Path
 
 import pytest
 
@@ -11,9 +12,13 @@ from qb_cubie import EBT, WorldState
 class ReusedWorkspace:
     """Keep comparison paths stable across runs; pytest owns their cleanup."""
 
-    def __init__(self, root):
+    def __init__(self, root: Path):
         self.root = root
         self.cleanups = 0
+
+    @property
+    def workspace_path(self) -> Path | None:
+        return self.root
 
     def setup(self, state):
         pass
@@ -54,7 +59,7 @@ def test_repeated_ebt_reads_current_bytes_at_the_same_paths(
     arena = ReusedWorkspace(actual)
     case = EBT(target=lambda: None, arena=arena, post=post, reporter=None)
     first = case.run()
-    assert first.evaluation is True and first.traces[0].diffs is None
+    assert first.evaluation is True and first.traces is not None and first.traces[0].diffs is None
     changed = (actual if changed_side == "actual" else reference) / "nested/report.bin"
     before = changed.stat()
     changed.write_bytes(content)
@@ -66,11 +71,13 @@ def test_repeated_ebt_reads_current_bytes_at_the_same_paths(
     assert arena.cleanups == 2
     assert first.evaluation is True and first.traces[0].diffs is None
     assert second.evaluation is equal
+    assert second.traces is not None
     assert second.traces[0].evaluation is equal
     if equal:
         assert second.traces[0].diffs is None
     else:
         key = "arena" if scope == "arena" else "fs"
+        assert second.traces[0].diffs is not None
         diff = second.traces[0].diffs[key]
         if scope != "arena":
             diff = diff["nested/report.bin" if scope == "file" else "nested"]

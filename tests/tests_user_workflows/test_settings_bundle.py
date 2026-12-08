@@ -54,9 +54,14 @@ def test_explicit_destinations_preserve_both_settings(tmp_path, monkeypatch, set
 @pytest.mark.parametrize("field", ["pre", "post"])
 def test_ambiguous_settings_are_rejected_before_target_execution(settings_files, field):
     calls = []
+    state = WorldState(fs=settings_files)
     with pytest.raises(ValueError, match="settings.json") as error:
-        EBT(target=lambda: calls.append("executed"), arena=TempFS(),
-            **{field: WorldState(fs=settings_files)}).run()
+        EBT(
+            target=lambda: calls.append("executed"),
+            arena=TempFS(),
+            pre=state if field == "pre" else None,
+            post=state if field == "post" else None,
+        ).run()
     assert calls == []
     assert all(str(path) in str(error.value) for path in settings_files)
 
@@ -81,4 +86,4 @@ def test_empty_next_batch_does_not_reuse_previous_success():
     assert calls == ["executed"]
     assert case.run_trace is None
     assert first.evaluation is True
-    assert len(first.traces) == 1
+    assert first.traces is not None and len(first.traces) == 1

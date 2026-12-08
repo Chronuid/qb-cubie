@@ -49,6 +49,7 @@ def test_directory_entries_are_part_of_recursive_contract(
                  reporter=None).run()
     assert arena.workspace_path is None
     assert result.evaluation is (not changes)
+    assert result.traces is not None
     trace = result.traces[0]
     assert trace.evaluation is result.evaluation
     assert (trace.diffs or {}).get("fs", {}).get("out", {}) == changes
@@ -69,6 +70,7 @@ def test_ignored_directory_excludes_its_entire_subtree(tmp_path):
     case.FS_IGNORES = {"cache"}
     result = case.run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].diffs is None
 
 
@@ -79,6 +81,7 @@ def test_directory_outside_mapped_scope_is_not_checked(tmp_path):
                  pre=WorldState(args=(("out", "unrelated/empty"), {})),
                  post=WorldState(fs={"out": str(reference)}), reporter=None).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].diffs is None
 
 
@@ -88,4 +91,5 @@ def test_missing_explicitly_mapped_empty_directory_is_a_failure(tmp_path):
     result = EBT(target=lambda: None, arena=TempFS(),
                  post=WorldState(fs={"out": str(reference)}), reporter=None).run()
     assert result.evaluation is False
+    assert result.traces is not None and result.traces[0].diffs is not None
     assert result.traces[0].diffs["fs"]["out"]["error"]

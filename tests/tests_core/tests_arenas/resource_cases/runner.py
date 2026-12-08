@@ -7,6 +7,7 @@ import tempfile
 import time
 import traceback
 from pathlib import Path
+from typing import Any
 
 from qb_cubie import EBT, CloudpickleCodec, PyVenv, TempFS, WorldState
 
@@ -47,8 +48,8 @@ def main(config):
     scratch = directory / "scratch"
     scratch.mkdir()
     tempfile.tempdir = str(scratch)
-    observations = {}
-    arena = None
+    observations: dict[str, Any] = {}
+    arena: TempFS | PyVenv | None = None
     started = time.monotonic()
     with _RemoteFailureRecorder(observations):
         if config["arena"] == "tempfs":
@@ -70,6 +71,7 @@ def main(config):
                 script = '''
 import json, os, signal, subprocess, sys, time
 from pathlib import Path
+from typing import Any
 directory, role, stubborn = sys.argv[1:]
 if stubborn == "yes":
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
@@ -117,9 +119,11 @@ while True:
         )
         try:
             if config.get("entrypoint") == "run":
+                assert arena is not None
                 observations["returns"] = arena.run(target, (), {})
             else:
                 trace = case.run()
+                assert trace.traces is not None
                 observations["evaluation"] = trace.evaluation
                 observations["trace_count"] = len(trace.traces)
         finally:

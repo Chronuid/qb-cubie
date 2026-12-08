@@ -11,6 +11,7 @@ import os
 import pickle
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -133,9 +134,13 @@ def test_backend_programming_error_is_not_a_retry_signal(phase, error_type, recw
     error = error_type("invalid backend configuration")
     preferred = ContractProcessor(100, phase=phase, error=error)
     fallback = ContractProcessor(10)
-    calls = []
-    case = make_case(lambda value: calls.append(value) or value,
-                     [preferred, fallback])
+    calls: list[Any] = []
+
+    def record(value: Any) -> Any:
+        calls.append(value)
+        return value
+
+    case = make_case(record, [preferred, fallback])
 
     with pytest.raises(error_type, match="invalid backend configuration") as caught:
         case.run()
@@ -153,9 +158,13 @@ def test_backend_programming_error_is_not_a_retry_signal(phase, error_type, recw
 def test_infrastructure_failure_before_dispatch_allows_fallback(phase, error, recwarn):
     preferred = ContractProcessor(100, phase=phase, error=error)
     fallback = ContractProcessor(10)
-    calls = []
-    case = make_case(lambda value: calls.append(value) or value,
-                     [preferred, fallback])
+    calls: list[Any] = []
+
+    def record(value: Any) -> Any:
+        calls.append(value)
+        return value
+
+    case = make_case(record, [preferred, fallback])
 
     result = case.run()
 
@@ -177,9 +186,13 @@ def test_broken_pool_replays_batch_and_warns_about_duplicate_effects(fail_at, re
         100, fail_at=fail_at, error=BrokenProcessPool("worker disappeared"),
     )
     fallback = ContractProcessor(10)
-    calls = []
-    case = make_case(lambda value: calls.append(value) or value,
-                     [preferred, fallback])
+    calls: list[Any] = []
+
+    def record(value: Any) -> Any:
+        calls.append(value)
+        return value
+
+    case = make_case(record, [preferred, fallback])
 
     result = case.run()
 
@@ -203,9 +216,13 @@ def test_cleanup_error_after_completed_tasks_does_not_replay_batch(recwarn):
     error = OSError(errno.EIO, "pool cleanup failed")
     preferred = ContractProcessor(100, phase="exit", error=error)
     fallback = ContractProcessor(10)
-    calls = []
-    case = make_case(lambda value: calls.append(value) or value,
-                     [preferred, fallback])
+    calls: list[Any] = []
+
+    def record(value: Any) -> Any:
+        calls.append(value)
+        return value
+
+    case = make_case(record, [preferred, fallback])
 
     with pytest.raises(OSError, match="pool cleanup failed") as caught:
         case.run()
@@ -259,7 +276,7 @@ def test_cleanup_failure_preserves_primary_error_and_prevents_replay(origin, rec
         # Keep a separate error for the iterator and for __exit__.
         def fail_map(fn, *iterables):
             raise primary
-        preferred.mapper.map = fail_map
+        cast(Any, preferred.mapper).map = fail_map
     fallback = ContractProcessor(10)
 
     def target(value):
@@ -431,6 +448,7 @@ def test_actual_worker_loss_allows_documented_replay(processor_type, tmp_path, m
     result = case.run()
 
     assert result.evaluation is True
+    assert result.traces is not None
     assert len(result.traces) == 1
     assert log.read_text(encoding="utf-8") == "effect\neffect\n"
     assert preferred.priority == 0

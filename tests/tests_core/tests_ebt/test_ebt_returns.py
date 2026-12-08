@@ -42,6 +42,7 @@ def test_explicit_sentinel_leaves_return_value_unrestricted():
     ).run()
 
     assert result.evaluation is True
+    assert result.traces is not None
     assert not result.traces[0].diffs
 
 
@@ -54,6 +55,7 @@ def test_explicit_none_matches_only_none(actual):
         reporter=None,
     ).run()
 
+    assert result.traces is not None
     assert len(result.traces) == 1
     trace = result.traces[0]
     assert type(trace.outcome.returns) is type(actual)
@@ -63,6 +65,7 @@ def test_explicit_none_matches_only_none(actual):
     if actual is None:
         assert not trace.diffs
     else:
+        assert trace.diffs is not None
         assert "returns" in trace.diffs
         assert trace.diffs["returns"]["actual"] == actual
 
@@ -76,6 +79,7 @@ def test_omitted_return_expectation_accepts_any_actual_value(actual):
         reporter=None,
     ).run()
 
+    assert result.traces is not None
     assert len(result.traces) == 1
     assert type(result.traces[0].outcome.returns) is type(actual)
     assert result.traces[0].outcome.returns == actual
@@ -96,6 +100,7 @@ def test_negative_none_contract_accepts_non_none_values(actual):
         reporter=None,
     ).run()
 
+    assert result.traces is not None
     assert len(result.traces) == 2
     assert [trace.evaluation for trace in result.traces] == [True, False]
     assert result.evaluation is True
@@ -113,6 +118,7 @@ def test_negative_none_contract_rejects_none():
         reporter=None,
     ).run()
 
+    assert result.traces is not None
     assert len(result.traces) == 2
     # A matching negative post-state makes the overall contract fail.
     assert [trace.evaluation for trace in result.traces] == [False, True]
@@ -140,6 +146,7 @@ def test_none_in_alternative_post_states_is_not_a_wildcard(actual, matches):
         reporter=None,
     ).run()
 
+    assert result.traces is not None
     assert len(result.traces) == 2
     assert [trace.evaluation for trace in result.traces] == [
         actual is None, actual == 42,
@@ -192,6 +199,7 @@ def test_filesystem_contract_preserves_return_expectation(tmp_path, actual, spec
         reporter=None,
     ).run()
 
+    assert result.traces is not None
     assert len(result.traces) == 1
     trace = result.traces[0]
     assert trace.outcome.returns == actual

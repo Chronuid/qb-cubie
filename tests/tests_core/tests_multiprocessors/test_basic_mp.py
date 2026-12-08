@@ -21,7 +21,7 @@ def target_state_mutator(val: int) -> int:
     global_mutator_state.append(val)
     return val
 
-global_mutator_state = []
+global_mutator_state: list[int] = []
 
 def target_mutate_fs(filename: str, content: str) -> str:
     """A target that performs physical I/O operations."""
@@ -103,7 +103,7 @@ def test_ebt_standard_multiprocessing_works_implicitly():
     )
     run_trace = engine.run()
     assert run_trace.evaluation is True
-    assert len(run_trace.traces) == 2
+    assert run_trace.traces is not None and len(run_trace.traces) == 2
 
 
 # =========== SÄULE 2: CLOUDPICKLE / LOKY SUPPORT ======================================================================

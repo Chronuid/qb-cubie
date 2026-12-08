@@ -49,6 +49,7 @@ def test_exception_type_and_message_form_one_contract(arena, mode, matches):
         reporter=None,
     ).run()
     assert result.evaluation is matches
+    assert result.traces is not None
     assert len(result.traces) == 1
     trace = result.traces[0]
     assert trace.evaluation is matches
@@ -70,6 +71,7 @@ def test_return_and_exception_are_distinct_post_alternatives(arena, mode, expect
         post=[WorldState(returns=None), WorldState(raises=expectation())], reporter=None,
     ).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert [trace.evaluation for trace in result.traces] == expected
 
 
@@ -85,6 +87,7 @@ def test_forbidden_exception_accepts_allowed_exception_message(arena):
         },
         reporter=None,
     ).run()
+    assert result.traces is not None
     assert [trace.evaluation for trace in result.traces] == [True, False]
     assert result.evaluation is True
 
@@ -101,6 +104,7 @@ def test_forbidden_exception_rejects_matching_exception_message(arena):
         },
         reporter=None,
     ).run()
+    assert result.traces is not None
     assert [trace.evaluation for trace in result.traces] == [True, True]
     assert result.evaluation is False
 
@@ -145,6 +149,7 @@ def test_exception_and_filesystem_expectations_must_both_match(tmp_path, correct
                  post=WorldState(raises=expectation(ValueError), fs={"error.txt": str(reference)}),
                  reporter=None).run()
     assert result.evaluation is correct_fs
+    assert result.traces is not None
     trace = result.traces[0]
     assert "raises" not in (trace.diffs or {})
     assert ("fs" in (trace.diffs or {})) is (not correct_fs)
@@ -161,6 +166,7 @@ def test_exception_matching_is_evaluated_per_input(multiprocessing):
         multiprocessing=multiprocessing, max_workers=2, reporter=None,
     ).run()
     assert result.evaluation is False
+    assert result.traces is not None
     assert [trace.evaluation for trace in result.traces] == [True, False]
     assert len({trace.step_id for trace in result.traces}) == 2
 
@@ -209,6 +215,10 @@ def test_process_control_exceptions_are_never_an_expected_exception_match(arena,
 @pytest.mark.parametrize("stage", ["setup", "execute", "get_state", "teardown"])
 def test_arena_infrastructure_errors_cannot_satisfy_exception_contract(stage):
     class BrokenArena:
+        @property
+        def workspace_path(self) -> Path | None:
+            return None
+
         def setup(self, state):
             if stage == "setup":
                 raise OSError("arena infrastructure")

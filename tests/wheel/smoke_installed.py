@@ -32,7 +32,8 @@ def test_imports_and_distribution():
     assert distribution.metadata["License-Expression"] == "MIT"
     assert distribution.metadata["Author"] == "Dominick Wirzba"
     assert distribution.metadata.get_all("License-File") == ["LICENSE"]
-    assert "Copyright (c) 2026 Dominick Wirzba" in distribution.read_text("licenses/LICENSE")
+    license_text = distribution.read_text("licenses/LICENSE")
+    assert license_text is not None and "Copyright (c) 2026 Dominick Wirzba" in license_text
     assert importlib.util.find_spec("cubie") is None
     assert importlib.util.find_spec("ollama_agents") is None
     assert importlib.util.find_spec("cubie_benchmarks") is None
@@ -47,8 +48,10 @@ def test_imports_and_distribution():
     scripts_dir = Path(sys.executable).parent
     assert not (scripts_dir / "cubie-bench").exists()
     assert not (scripts_dir / "cubie-bench.exe").exists()
-    assert package == Path(distribution.locate_file("qb_cubie/__init__.py")).resolve()
-    direct_url = json.loads(distribution.read_text("direct_url.json"))
+    assert package == Path(str(distribution.locate_file("qb_cubie/__init__.py"))).resolve()
+    direct_url_text = distribution.read_text("direct_url.json")
+    assert direct_url_text is not None
+    direct_url = json.loads(direct_url_text)
     assert direct_url["url"].endswith(".whl")
     assert not direct_url.get("dir_info", {}).get("editable", False)
     assert all(hasattr(qb_cubie, name) for name in qb_cubie.__all__)

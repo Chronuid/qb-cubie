@@ -17,7 +17,7 @@ from qb_cubie import EBT, WorldState
 def contract(target, *args, expected):
     trace = EBT(target=target, pre=WorldState(args=args),
                 post=WorldState(returns=expected), reporter=None).run()
-    assert trace.evaluation is True and trace.traces[0].evaluation is True
+    assert trace.evaluation is True and trace.traces is not None and trace.traces[0].evaluation is True
     return trace.traces[0].outcome.returns
 
 
@@ -48,6 +48,7 @@ def configure(path):
 
 def test_installed_wheel_exposes_custom_workflow_commands(own_example):
     module = importlib.import_module("cubie_benchmarks")
+    assert module.__file__ is not None
     assert Path(module.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
     contract(lambda: cli("--help", cwd=own_example), expected=lambda p: p.returncode == 0 and all(
         name in p.stdout for name in ["init-agent", "validate-agent", "init-scenario", "validate", "list", "compare"]))

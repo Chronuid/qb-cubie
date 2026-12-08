@@ -86,3 +86,13 @@ mypy_path = "src"
 [[tool.mypy.overrides]]
 module = ["cloudpickle", "cloudpickle.*", "loky", "loky.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+    "cowsay",
+    "cubie_benchmarks",
+    "cubie_benchmarks.*",
+    "ollama_agents",
+    "ollama_agents.*",
+]
+ignore_missing_imports = true

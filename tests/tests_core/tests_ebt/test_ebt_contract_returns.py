@@ -23,6 +23,7 @@ def test_nested_none_requires_a_present_key_with_none(arena, actual, matches):
     result = EBT(target=echo, arena=arena, pre=WorldState(args=(actual,)),
                  post=WorldState(returns={"result": None}), reporter=None).run()
     assert result.evaluation is matches
+    assert result.traces is not None
     assert result.traces[0].evaluation is matches
     assert bool((result.traces[0].diffs or {}).get("returns")) is (not matches)
 
@@ -32,6 +33,7 @@ def test_nested_unspecified_is_a_value_not_a_wildcard(arena, actual, matches):
     result = EBT(target=echo, arena=arena, pre=WorldState(args=([actual],)),
                  post=WorldState(returns=[UNSPECIFIED]), reporter=None).run()
     assert result.evaluation is matches
+    assert result.traces is not None
     assert result.traces[0].evaluation is matches
     assert result.traces[0].outcome.returns[0] is actual
 
@@ -40,6 +42,7 @@ def test_returned_exception_is_an_ordinary_return_value(arena):
     result = EBT(target=echo, arena=arena, pre=WorldState(args=(ValueError("invalid"),)),
                  post=WorldState(returns=ValueError), reporter=None).run()
     assert result.evaluation is True
+    assert result.traces is not None
     observed = result.traces[0].outcome.returns
     assert type(observed) is ValueError
     assert str(observed) == "invalid"
@@ -51,4 +54,5 @@ def test_existing_python_value_and_pattern_semantics_remain_explicit(arena, valu
     result = EBT(target=echo, arena=arena, pre=WorldState(args=(value,)),
                  post=WorldState(returns=pattern), reporter=None).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert type(result.traces[0].outcome.returns) is type(value)

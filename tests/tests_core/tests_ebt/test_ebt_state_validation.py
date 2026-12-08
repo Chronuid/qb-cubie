@@ -5,6 +5,7 @@
 # These desired contracts deliberately have no xfail markers.
 
 from functools import partial
+from typing import Any
 
 import pytest
 
@@ -33,6 +34,7 @@ def test_valid_defaults_execute_once(tmp_path, execution_mode, states):
                  multiprocessing=execution_mode, **states).run()
     assert marker.read_text(encoding="utf-8") == "executed"
     assert result.evaluation is True
+    assert result.traces is not None
     assert len(result.traces) == 1
     assert result.traces[0].outcome.returns == 42
 
@@ -42,8 +44,14 @@ def test_valid_defaults_execute_once(tmp_path, execution_mode, states):
 def test_empty_list_is_configuration_error(tmp_path, execution_mode, field, expect):
     marker = tmp_path / "called"
     with pytest.raises(ValueError, match=field):
-        EBT(target=partial(record_call, marker), **{field: []},
-            expect=expect, reporter=None, multiprocessing=execution_mode).run()
+        EBT(
+            target=partial(record_call, marker),
+            pre=[] if field == "pre" else None,
+            post=[] if field == "post" else None,
+            expect=expect,
+            reporter=None,
+            multiprocessing=execution_mode,
+        ).run()
     assert not marker.exists()
 
 
@@ -51,7 +59,11 @@ def test_empty_list_is_configuration_error(tmp_path, execution_mode, field, expe
 def test_default_reporter_rejects_empty_list(tmp_path, field):
     marker = tmp_path / "called"
     with pytest.raises(ValueError, match=field):
-        EBT(target=partial(record_call, marker), **{field: []}).run()
+        EBT(
+            target=partial(record_call, marker),
+            pre=[] if field == "pre" else None,
+            post=[] if field == "post" else None,
+        ).run()
     assert not marker.exists()
 
 
@@ -73,9 +85,15 @@ def test_invalid_container_has_explicit_type_error(tmp_path, execution_mode, fie
                          ids=["none-entry", "int-entry", "string-entry", "dict-entry", "nested-list"])
 def test_invalid_list_entry_is_identified_before_execution(tmp_path, execution_mode, field, invalid):
     marker = tmp_path / "called"
+    bad_states: Any = [WorldState(), invalid]
     with pytest.raises(TypeError, match=field) as error:
-        EBT(target=partial(record_call, marker), **{field: [WorldState(), invalid]},
-            reporter=None, multiprocessing=execution_mode).run()
+        EBT(
+            target=partial(record_call, marker),
+            pre=bad_states if field == "pre" else None,
+            post=bad_states if field == "post" else None,
+            reporter=None,
+            multiprocessing=execution_mode,
+        ).run()
     assert "WorldState" in str(error.value)
     assert "1" in str(error.value)  # The invalid entry's zero-based index.
     assert not marker.exists()
@@ -100,7 +118,12 @@ def test_changed_lists_are_revalidated(tmp_path, execution_mode, field, invalid,
 def test_in_place_mutation_is_revalidated(tmp_path, field):
     marker = tmp_path / "called"
     states = [WorldState()]
-    case = EBT(target=partial(record_call, marker), reporter=None, **{field: states})
+    case = EBT(
+        target=partial(record_call, marker),
+        reporter=None,
+        pre=states if field == "pre" else None,
+        post=states if field == "post" else None,
+    )
     getattr(case, field).append(None)
     with pytest.raises(TypeError, match=field):
         case.run()

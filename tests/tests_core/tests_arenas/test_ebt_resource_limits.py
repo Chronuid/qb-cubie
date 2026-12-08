@@ -106,6 +106,7 @@ def codec_base(tmp_path_factory):
     site = Path(sysconfig.get_path("purelib", vars={"base": str(base), "platbase": str(base)}))
     shutil.copytree(Path(cloudpickle.__file__).parent, site / "cloudpickle")
     distribution = importlib.metadata.distribution("cloudpickle")
+    assert distribution.files is not None
     metadata = next(
         entry for entry in distribution.files
         if entry.name == "METADATA" and entry.parent.name.endswith(".dist-info")

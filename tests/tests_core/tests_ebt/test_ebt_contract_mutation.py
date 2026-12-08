@@ -33,12 +33,13 @@ def test_replacing_return_contract_cannot_rewrite_the_verdict(tmp_path, reportin
     else:
         case.run()
     result = case.run_trace
-    assert result is not None
+    assert result is not None and result.traces is not None
     trace = result.traces[0]
     assert post.returns == 42, "The target must actually have performed the mutation"
     assert trace.post.returns == 7
     assert trace.outcome.returns == 42
     assert trace.evaluation is False
+    assert trace.diffs is not None
     assert trace.diffs["returns"] == {"expected": "7", "actual": 42}
     assert result.evaluation is forbidden
     if reporting == "json":
@@ -57,6 +58,7 @@ def test_nested_expectation_shared_with_input_cannot_follow_target_mutation():
 
     result = EBT(target=mutate, pre=WorldState(args=(shared,)),
                  post=WorldState(returns=shared), reporter=None).run()
+    assert result.traces is not None
     trace = result.traces[0]
     assert shared == {"items": [42]}
     assert trace.pre.args == ({"items": [7]},)
@@ -64,6 +66,7 @@ def test_nested_expectation_shared_with_input_cannot_follow_target_mutation():
     assert trace.outcome.returns == {"items": [42]}
     assert result.evaluation is False
     assert trace.evaluation is False
+    assert trace.diffs is not None
     assert trace.diffs["returns"] == {
         "expected": "{'items': [7]}", "actual": {"items": [42]},
     }
@@ -78,6 +81,7 @@ def test_target_cannot_remove_an_unsatisfied_post_from_the_matrix():
 
     result = EBT(target=mutate, post=posts, reporter=None).run()
     assert posts == []
+    assert result.traces is not None
     assert len(result.traces) == 1
     assert result.traces[0].post.returns == 7
     assert result.traces[0].outcome.returns == 42
@@ -93,10 +97,12 @@ def test_target_cannot_replace_expected_exception_before_comparison():
         raise TypeError("actual")
 
     result = EBT(target=mutate, post=post, reporter=None).run()
+    assert result.traces is not None
     trace = result.traces[0]
     assert trace.post.raises == ExceptionExpectation(ValueError, match="^required$")
     assert isinstance(trace.outcome.exception, TypeError)
     assert trace.evaluation is False
+    assert trace.diffs is not None
     assert "raises" in trace.diffs
     assert result.evaluation is False
 
@@ -106,6 +112,7 @@ def test_snapshotting_contract_preserves_identity_predicates_on_actual_values():
     result = EBT(target=lambda: value,
                  post=WorldState(returns=lambda actual: actual is value)).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].evaluation is True
     assert result.traces[0].diffs is None
 
@@ -139,6 +146,7 @@ def test_all_inputs_use_the_contract_fixed_at_run_start():
     result = EBT(target=mutate, pre=[WorldState(args=(7,)), WorldState(args=(42,))],
                  post=post, reporter=None).run()
     assert post.returns == 42
+    assert result.traces is not None
     assert [trace.post.returns for trace in result.traces] == [7, 7]
     assert [trace.evaluation for trace in result.traces] == [True, False]
     assert result.evaluation is False

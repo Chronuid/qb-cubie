@@ -8,7 +8,7 @@ import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -833,7 +833,7 @@ def test_ebt_docframe_srp_rule_state_guards() -> None:
         custom_id="srp_foot_links_invalid_severity_guard",
     ).run()
     EBT(
-        target=lambda: svc.FrameRuleProfile(pattern=True, rules=(svc.DocFrameMissing(),)),
+        target=lambda: svc.FrameRuleProfile(pattern=cast(Any, True), rules=(svc.DocFrameMissing(),)),
         post=WorldState(raises=ExceptionExpectation(TypeError, match=r"STATE-GUARD:")),
         custom_id="srp_profile_bool_pattern_guard",
     ).run()

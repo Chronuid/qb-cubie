@@ -39,9 +39,11 @@ def test_return_mismatch_reports_both_values_even_when_one_is_falsy(expected, ac
     ).run()
 
     assert result.evaluation is False
+    assert result.traces is not None
     assert len(result.traces) == 1
     trace = result.traces[0]
     assert trace.evaluation is False
+    assert trace.diffs is not None
     assert trace.diffs["returns"]["actual"] == actual
 
     with pytest.raises(AssertionError) as error:
@@ -53,7 +55,7 @@ def test_return_mismatch_reports_both_values_even_when_one_is_falsy(expected, ac
 
 
 def test_all_alternative_falsy_return_expectations_are_reported():
-    expected_values = [None, 0, False, "", [], {}, (), set()]
+    expected_values: list[object] = [None, 0, False, "", [], {}, (), set()]
     case = EBT(
         target=echo,
         pre=WorldState(args=("unexpected-value",)),
@@ -62,6 +64,7 @@ def test_all_alternative_falsy_return_expectations_are_reported():
     with pytest.raises(AssertionError) as error:
         case.run()
 
+    assert case.run_trace is not None and case.run_trace.traces is not None
     assert case.run_trace.evaluation is False
     assert len(case.run_trace.traces) == len(expected_values)
     assert all(trace.evaluation is False for trace in case.run_trace.traces)
@@ -86,6 +89,7 @@ def test_allowed_falsy_return_passes_with_negative_filter(value):
     ).run()
 
     assert result.evaluation is True
+    assert result.traces is not None
     assert [trace.evaluation for trace in result.traces] == [True, False]
 
 
@@ -102,6 +106,7 @@ def test_forbidden_falsy_return_reports_the_matching_value(value):
     with pytest.raises(AssertionError) as error:
         case.run()
 
+    assert case.run_trace is not None and case.run_trace.traces is not None
     assert case.run_trace.evaluation is False
     assert [trace.evaluation for trace in case.run_trace.traces] == [False, True]
     lines = str(error.value).splitlines()
@@ -121,6 +126,7 @@ def test_omitted_return_expectation_accepts_non_matching_negative_filter():
     ).run()
 
     assert result.evaluation is True
+    assert result.traces is not None
     assert [trace.evaluation for trace in result.traces] == [True, False]
 
 
@@ -133,6 +139,7 @@ def test_omitted_return_expectation_does_not_invent_a_return_comparison():
     with pytest.raises(AssertionError) as error:
         case.run()
 
+    assert case.run_trace is not None
     assert case.run_trace.evaluation is False
     assert "Returns:" not in str(error.value)
     assert "UNSPECIFIED" not in str(error.value)

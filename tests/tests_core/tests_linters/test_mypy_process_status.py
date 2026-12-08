@@ -46,6 +46,7 @@ def test_successful_empty_analysis_is_an_empty_diagnostic_list(simulated_process
     ).run()
 
     assert result.evaluation is True
+    assert result.traces is not None
     assert len(result.traces) == 1
     assert result.traces[0].outcome.returns == []
     assert calls == [[
@@ -66,6 +67,7 @@ def test_diagnostic_exit_code_preserves_structured_findings(simulated_process):
     ).run()
 
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].outcome.returns == [expected]
 
 
@@ -135,6 +137,7 @@ def test_real_silent_process_exit_is_classified_without_mypy_installation(return
     if returncode == 0:
         result = case.run()
         assert result.evaluation is True
+        assert result.traces is not None
         assert result.traces[0].outcome.returns == []
     else:
         with pytest.raises(RuntimeError):

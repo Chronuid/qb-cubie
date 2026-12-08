@@ -143,7 +143,7 @@ def test_fs_verdict_and_recorded_changes_agree_with_reference(publication_run):
     assert trace.evaluation is result.evaluation
     assert trace.outcome.returns is None
     # Decode public diff records; the expected categories/paths above are literals.
-    recorded = {category: set() for category in ("missing", "unexpected", "modified")}
+    recorded: dict[str, set[str]] = {category: set() for category in ("missing", "unexpected", "modified")}
     for scope, diff in (trace.diffs or {}).get("fs", {}).items():
         assert "error" not in diff, diff
         for category, names in diff.items():
@@ -214,8 +214,11 @@ def test_fs_match_is_reported_when_only_the_return_is_wrong(tmp_path):
         case.run()
     assert "    - FS: Match" in str(error.value)
     assert "Details:" not in str(error.value)
-    assert "returns" in case.run_trace.traces[0].diffs
-    assert "fs" not in case.run_trace.traces[0].diffs
+    assert case.run_trace is not None and case.run_trace.traces is not None
+    diffs = case.run_trace.traces[0].diffs
+    assert diffs is not None
+    assert "returns" in diffs
+    assert "fs" not in diffs
 
 
 @pytest.mark.parametrize("kind", ["missing-target", "file-replaced-by-directory"])
@@ -226,6 +229,7 @@ def test_comparison_errors_are_explained_instead_of_reporting_zero_changes(tmp_p
     result = EBT(target=partial(write_publication, actual), arena=TempFS(),
                  post=WorldState(fs={"report.csv": str(reference)}), reporter=None).run()
     assert result.evaluation is False
+    assert result.traces is not None and result.traces[0].diffs is not None
     detail = result.traces[0].diffs["fs"]["report.csv"]
     assert detail["error"]
     with pytest.raises(AssertionError, match="EBT-Assert failed") as error:

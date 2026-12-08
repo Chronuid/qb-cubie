@@ -6,7 +6,7 @@ import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import libcst as cst
 
@@ -463,7 +463,7 @@ def _run_registration_and_file_flows(mode: str) -> dict[str, Any]:
     if mode == "pattern_block_rule":
         pattern = ExamplePattern(
             pre=(Explanation(min_chars=20),),
-            anchor=CodeSnippet(lang="python", rules=[AstLinter(CstLinter(rules=[_NoEvalArchRule()]))]),
+            anchor=CodeSnippet(lang="python", rules=[cast(Any, AstLinter(CstLinter(rules=[_NoEvalArchRule()])))]),
             post=(CollapsibleResult(),),
         )
         report = DocEnsurance(

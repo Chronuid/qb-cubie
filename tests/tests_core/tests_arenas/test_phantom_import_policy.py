@@ -43,6 +43,7 @@ def test_missing_pytest_supports_declarations_without_leaking_into_runtime(
                  arena=PyVenv(str(bare_environment), codec=PickleCodec()),
                  pre=declarations, post=WorldState(returns=expected)).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].outcome.returns == expected
 
 

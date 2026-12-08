@@ -72,6 +72,7 @@ def test_closing_a_reused_reviewer_discards_previous_decision_and_report(
     result = EBT(target=review_twice, post=WorldState(returns=(
         ReviewData(passed, {"text": "First report"}), ReviewData(False),
     )), reporter=None).run()
+    assert result.traces is not None
     first, second = result.traces[0].outcome.returns
     assert first == ReviewData(passed, {"text": "First report"})
     assert second.passed is False
@@ -103,6 +104,7 @@ def test_first_window_close_is_rejection_and_drops_unsubmitted_report(gui_sessio
     result = EBT(target=reviewer.review,
                  pre=WorldState(args=("Target", "Check")),
                  post=WorldState(returns=ReviewData(False))).run()
+    assert result.traces is not None
     assert result.traces[0].outcome.returns == ReviewData(False)
 
 

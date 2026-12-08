@@ -25,7 +25,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = PROJECT_ROOT / "src" / "qb_cubie"
 TESTS_ROOT = PROJECT_ROOT / "tests"
 TOOLS = ("ruff", "pylint", "mypy")
-ALL_TESTS_TOOLS = ("ruff", "pylint")
 ALL_TESTS_EXCLUDES: tuple[str, ...] = (".arenas", "tests/fixtures/bad_code.py")
 
 SRC_RUFF_WAIVER_SPECS: tuple[tuple[str, str, str, str], ...] = (
@@ -133,15 +132,6 @@ def build_src_ruff_waivers() -> tuple[LintWaiver, ...]:
     )
 
 
-def _top_level_test_files() -> tuple[Path, ...]:
-    """Discover top-level tests/test_*.py modules with non-empty sanity guards."""
-    files = tuple(sorted(TESTS_ROOT.glob("test_*.py")))
-    assert files, "No top-level test_*.py modules found under tests/."
-    names = {path.name for path in files}
-    assert {"test_lint.py", "test_doc_frame.py", "test_doc_ensurance.py"}.issubset(names)
-    return files
-
-
 def _assert_src_root_non_empty() -> None:
     """Guard against vacuous scans by checking whether src/qb_cubie and pyvenv.py exist."""
     assert SRC_ROOT.is_dir(), f"Expected source package directory at {SRC_ROOT}."
@@ -152,7 +142,8 @@ def _assert_src_root_non_empty() -> None:
 def _assert_tests_root_non_empty() -> None:
     """Guard against vacuous test scans by checking whether top-level and nested test modules exist."""
     assert TESTS_ROOT.is_dir(), f"Expected tests directory at {TESTS_ROOT}."
-    assert (TESTS_ROOT / "test_lint.py").is_file()
+    for name in ("test_lint.py", "test_doc_frame.py", "test_doc_ensurance.py"):
+        assert (TESTS_ROOT / name).is_file()
     assert (
         TESTS_ROOT
         / "tests_core"
@@ -291,36 +282,22 @@ def test_src_lint(tool: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert diagnostics == [], _format_diagnostics(diagnostics)
 
 
-@pytest.mark.parametrize("tool", ALL_TESTS_TOOLS)
+@pytest.mark.parametrize("tool", TOOLS)
 def test_all_tests_lint(
     tool: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Run Ruff and Pylint across all of tests/ (excluding .arenas and fixtures/bad_code.py)."""
+    """Run Ruff, Pylint, and MyPy across all of tests/ (excluding .arenas and fixtures/bad_code.py)."""
     _assert_tests_root_non_empty()
     monkeypatch.delenv("MYPYPATH", raising=False)
-    backend: Ruff | Pylint = (
-        _build_ruff()
-        if tool == "ruff"
-        else _build_pylint(tmp_path, monkeypatch, ignore=("bad_code.py",))
+    backend = (
+        _build_pylint(tmp_path, monkeypatch, ignore=("bad_code.py",))
+        if tool == "pylint"
+        else _build_backend(tool, tmp_path, monkeypatch)
     )
     linter = AstLinter(backend, excludes=ALL_TESTS_EXCLUDES)
     diagnostics = linter.check(TESTS_ROOT)
-    assert diagnostics == [], _format_diagnostics(diagnostics)
-
-
-def test_top_level_tests_mypy(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Run MyPy on top-level tests/test_*.py without MYPYPATH."""
-    files = _top_level_test_files()
-    monkeypatch.delenv("MYPYPATH", raising=False)
-    linter = AstLinter(_build_mypy(tmp_path))
-    diagnostics: list[LinterDiagnostic] = []
-    for path in files:
-        diagnostics.extend(linter.check(path))
     assert diagnostics == [], _format_diagnostics(diagnostics)
 
 

@@ -21,7 +21,7 @@ from qb_cubie import EBT, WorldState
 
 def contract(target, *args, expected):
     trace = EBT(target=target, pre=WorldState(args=args), post=WorldState(returns=expected), reporter=None).run()
-    assert trace.evaluation is True and trace.traces[0].evaluation is True
+    assert trace.evaluation is True and trace.traces is not None and trace.traces[0].evaluation is True
     return trace.traces[0].outcome.returns
 
 

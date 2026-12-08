@@ -48,6 +48,7 @@ def test_file_diagnostics_keep_paths_locations_and_codes(tmp_path, process_resul
     result = EBT(target=MyPy(executable="mypy-test-double").check,
                  pre=WorldState(args=(source,)), post=WorldState(returns=[expected])).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].outcome.returns == [expected]
     assert calls == [["mypy-test-double", "--show-error-codes", "--no-error-summary", str(source)]]
 
@@ -84,6 +85,7 @@ def test_mixed_posix_and_windows_diagnostics_are_not_partially_discarded(process
                post=WorldState(returns=[]), reporter=None)
     result = case.run()
     assert result.evaluation is False
+    assert result.traces is not None
     assert [item.file_path for item in result.traces[0].outcome.returns] == paths
 
 
@@ -93,6 +95,7 @@ def test_successful_empty_analysis_remains_a_clean_gate(process_result):
                  pre=WorldState(args=("answer: int = 42",)),
                  post=WorldState(returns=[])).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].outcome.returns == []
 
 

@@ -13,6 +13,7 @@ The final cases also check execution in real child processes.
 """
 
 import os
+from typing import Any, cast
 
 import pytest
 
@@ -90,11 +91,9 @@ def make_engine(backend, n_tasks, monkeypatch, **kwargs):
         reporter=None,
         **kwargs,
     )
-    processor_type = {
-        "pickle": multiprocessors.PickleProcessor,
-        "loky": multiprocessors.LokyProcessor,
-    }[backend]
-    processor = processor_type()
+    processor: multiprocessors.PickleProcessor | multiprocessors.LokyProcessor = (
+        multiprocessors.PickleProcessor() if backend == "pickle" else multiprocessors.LokyProcessor()
+    )
     # Force one backend so resolver heuristics/fallback should not hide a violation.
     monkeypatch.setattr(processor, "check_condition", lambda pre, post: True)
     engine.MULTIPROCESSORS = [processor]
@@ -286,7 +285,7 @@ def test_explicit_limit_is_not_silently_ignored_by_legacy_processor(executors):
 
     engine = EBT(target=echo, pre=WorldState(args=(0,)), reporter=None,
                  multiprocessing=True, max_workers=2)
-    engine.MULTIPROCESSORS = [LegacyProcessor()]
+    engine.MULTIPROCESSORS = [cast(Any, LegacyProcessor())]
 
     with pytest.raises(TypeError, match="max_workers"):
         engine.run()

@@ -62,7 +62,7 @@ def _fake_win32_process(pid: int = 4321, handle: int = 100):
         def __init__(self) -> None:
             self.pid = pid
             self._handle = handle
-            self.returncode = None
+            self.returncode: int | None = None
 
         def poll(self):
             return self.returncode
@@ -106,7 +106,9 @@ def test_tempfs_resolves_symlinked_mkdtemp_workspace(tmp_path, monkeypatch):
         reporter=None,
     ).run()
     assert trace.evaluation is True
+    assert trace.traces is not None
     reported_fs = trace.traces[0].outcome.fs
+    assert reported_fs is not None
     assert reported_fs == trace.traces[0].outcome.returns["cwd"]
     assert Path(reported_fs).is_relative_to(real_dir)
 
@@ -138,9 +140,12 @@ def test_pyvenv_resolves_symlinked_mkdtemp_root(tmp_path, monkeypatch):
         reporter=None,
     ).run()
     assert trace.evaluation is True
-    assert trace.traces[0].outcome.fs == trace.traces[0].outcome.returns["cwd"]
+    assert trace.traces is not None
+    reported_fs = trace.traces[0].outcome.fs
+    assert reported_fs is not None
+    assert reported_fs == trace.traces[0].outcome.returns["cwd"]
     assert trace.traces[0].outcome.arena == trace.traces[0].outcome.returns["virtual_env"]
-    assert Path(trace.traces[0].outcome.fs).is_relative_to(real_dir)
+    assert Path(reported_fs).is_relative_to(real_dir)
 
 
 def test_relocate_link_handles_symlinked_base_prefix(tmp_path):
@@ -376,11 +381,12 @@ def test_win32_job_object_lifecycle_and_taskkill_fallback(monkeypatch):
     fake_fail_lib = FakeKernel32(assign_result=0)
     monkeypatch.setattr(_process_win32, "_kernel32", lambda: fake_fail_lib)
     taskkill_cmds: list[list[str]] = []
-    monkeypatch.setattr(
-        _process_win32.subprocess,
-        "run",
-        lambda cmd, **kwargs: taskkill_cmds.append(list(cmd)) or subprocess.CompletedProcess(cmd, 0),
-    )
+
+    def fake_taskkill_run(cmd, **kwargs):
+        taskkill_cmds.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(_process_win32.subprocess, "run", fake_taskkill_run)
     proc2, proc2_events = _fake_win32_process(pid=9876)
     assert _process_win32._attach_job(proc2) is None
     assert ("CloseHandle", 777) in calls
@@ -530,11 +536,11 @@ def test_ollama_reviewer_tools_uses_windows_kill_on_nt(tmp_path, monkeypatch):
             return 1
 
     monkeypatch.setattr(reviewer_tools.subprocess, "Popen", FakeTimeoutPopen)
-    monkeypatch.setattr(
-        reviewer_tools.subprocess,
-        "run",
-        lambda cmd, **kwargs: run_calls.append(list(cmd)) or subprocess.CompletedProcess(cmd, 0),
-    )
+    def fake_reviewer_run(cmd, **kwargs):
+        run_calls.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(reviewer_tools.subprocess, "run", fake_reviewer_run)
     with (
         tempfile.TemporaryFile() as out,
         tempfile.TemporaryFile() as err,

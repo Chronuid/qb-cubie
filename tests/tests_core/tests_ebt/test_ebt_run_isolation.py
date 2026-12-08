@@ -87,6 +87,7 @@ def test_repeated_run_has_exactly_current_matrix_and_outcomes(execution_mode):
                tags={"meta:cross-product-reason": "Intentionally exercises a 2x2 trace matrix across repeated runs to verify trace and outcome isolation."})
     case.run()
     result = case.run()
+    assert result.traces is not None
     assert len(result.traces) == 4
     assert len(case._outcome) == 2
     assert [state.returns for state in case._outcome] == [1, 2]
@@ -96,8 +97,10 @@ def test_each_run_and_its_steps_have_distinct_ids(execution_mode):
     case = EBT(target=echo, pre=WorldState(args=(1,)), reporter=None,
                custom_id="repeat", multiprocessing=execution_mode)
     first = case.run()
+    assert first.traces is not None
     first_ids = {trace.step_id for trace in first.traces}
     second = case.run()
+    assert second.traces is not None
     assert second.run_id != first.run_id
     assert first_ids.isdisjoint(trace.step_id for trace in second.traces)
     assert all(trace.step_id == f"{second.run_id}_0" for trace in second.traces)
@@ -132,6 +135,7 @@ def test_retry_after_reporter_assertion_has_no_stale_traces():
     snapshot = deepcopy(failed)
     result = case.run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert len(result.traces) == 1
     assert failed == snapshot
 
@@ -148,6 +152,7 @@ def test_retry_after_partial_execution_discards_incomplete_run():
         case.run()
     case.pre = [WorldState(args=(3,))]
     result = case.run()
+    assert result.traces is not None
     assert len(result.traces) == 1
     assert result.traces[0].outcome.returns == 3
     assert len(case._outcome) == 1
@@ -180,6 +185,7 @@ def test_history_is_detached_from_nested_caller_owned_data(field):
     snapshot = deepcopy(result)
 
     if field == "pre":
+        assert pre.kwargs is not None
         pre.kwargs["unused"]["items"].append(4)
     elif field == "post":
         expected["items"].append(4)
@@ -188,6 +194,7 @@ def test_history_is_detached_from_nested_caller_owned_data(field):
         # The returned object also occurs in diffs['returns']['actual'].
         actual["items"].append(4)
 
+    assert result.traces is not None and snapshot.traces is not None
     trace = result.traces[0]
     assert getattr(trace, field) == getattr(snapshot.traces[0], field)
     assert result == snapshot
@@ -213,6 +220,7 @@ def test_pre_snapshot_records_arguments_before_target_mutation():
 
     value = {"items": [1]}
     result = EBT(target=mutate, pre=WorldState(args=(value,)), reporter=None).run()
+    assert result.traces is not None
     assert result.traces[0].pre.args == ({"items": [1]},)
     assert result.traces[0].outcome.returns == {"items": [1, 2]}
 
@@ -227,6 +235,7 @@ def test_later_step_cannot_change_already_recorded_outcome():
     result = EBT(target=append,
                  pre=[WorldState(args=(1,)), WorldState(args=(2,))],
                  reporter=None).run()
+    assert result.traces is not None
     assert [trace.outcome.returns for trace in result.traces] == [[1], [1, 2]]
 
 
@@ -253,6 +262,7 @@ def test_manager_resources_execute_normally_and_history_survives_shutdown():
         assert event.is_set()
         assert result.evaluation is True
 
+    assert result.traces is not None and result.traces[0].pre.args is not None
     reference = result.traces[0].pre.args[0]
     assert reference.resource_type == "Event"
     assert isinstance(reference.resource_id, str)
@@ -265,5 +275,6 @@ def test_predicates_see_original_return_value_before_history_is_copied():
                  post=WorldState(returns=lambda actual: actual is value),
                  reporter=None).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].outcome.returns == value
     assert result.traces[0].outcome.returns is not value

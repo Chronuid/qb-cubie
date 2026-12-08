@@ -48,9 +48,15 @@ def test_collisions_fail_before_arena_setup(
     arena, marker = TempFS(), tmp_path / "called"
     setup = Mock(wraps=arena.setup)
     monkeypatch.setattr(arena, "setup", setup)
+    state = WorldState(fs=fs)
     with pytest.raises(ValueError) as error:
-        EBT(target=partial(mark_execution, marker), arena=arena,
-            **{field: WorldState(fs=fs)}, reporter=None).run()
+        EBT(
+            target=partial(mark_execution, marker),
+            arena=arena,
+            pre=state if field == "pre" else None,
+            post=state if field == "post" else None,
+            reporter=None,
+        ).run()
     message = str(error.value)
     assert field in message and "fs" in message and "shared" in message
     assert all(str(source) in message for source in sources)
@@ -66,9 +72,14 @@ def test_equal_contents_do_not_resolve_ambiguous_sources(tmp_path, field):
         source.parent.mkdir()
         source.write_text("identical", encoding="utf-8")
     marker = tmp_path / "called"
+    state = WorldState(fs=sources)
     with pytest.raises(ValueError, match="same.txt"):
-        EBT(target=partial(mark_execution, marker),
-            **{field: WorldState(fs=sources)}, reporter=None).run()
+        EBT(
+            target=partial(mark_execution, marker),
+            pre=state if field == "pre" else None,
+            post=state if field == "post" else None,
+            reporter=None,
+        ).run()
     assert not marker.exists()
 
 
@@ -77,10 +88,16 @@ def test_equal_contents_do_not_resolve_ambiguous_sources(tmp_path, field):
 def test_global_negation_does_not_accept_collisions(tmp_path, monkeypatch, field, multiprocessing):
     monkeypatch.setattr("qb_cubie.core.multiprocessors.os.cpu_count", lambda: 2)
     marker = tmp_path / "called"
+    state = WorldState(fs=["first/shared", "second/shared"])
     with pytest.raises(ValueError, match="shared"):
-        EBT(target=partial(mark_execution, marker), expect=False, reporter=None,
+        EBT(
+            target=partial(mark_execution, marker),
+            expect=False,
+            reporter=None,
             multiprocessing=multiprocessing,
-            **{field: WorldState(fs=["first/shared", "second/shared"])}).run()
+            pre=state if field == "pre" else None,
+            post=state if field == "post" else None,
+        ).run()
     assert not marker.exists()
 
 
@@ -102,9 +119,11 @@ def test_explicit_targets_disambiguate_basenames(colliding_sources, mismatch):
     result = EBT(target=read_workspace, arena=TempFS(), pre=WorldState(fs=fs),
                  post=WorldState(fs=post_fs, returns=expected), reporter=None).run()
     assert result.evaluation is (not mismatch)
+    assert result.traces is not None
     assert len(result.traces) == 1
     assert result.traces[0].outcome.returns == expected
     if mismatch:
+        assert result.traces[0].diffs is not None
         assert "right/shared" in result.traces[0].diffs["fs"]
     else:
         assert not result.traces[0].diffs
@@ -119,6 +138,7 @@ def test_unique_basenames_preserve_all_sources(tmp_path, collection):
                  pre=WorldState(fs=collection([str(first), str(second)])),
                  post=WorldState(fs=collection([str(first), str(second)])), reporter=None).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert len(result.traces) == 1
     assert result.traces[0].outcome.returns == {"first.txt": "first", "second.txt": "second"}
     assert not result.traces[0].diffs
@@ -133,6 +153,7 @@ def test_repeated_source_is_unambiguous(tmp_path, collection):
     result = EBT(target=read_workspace, arena=TempFS(), pre=WorldState(fs=fs),
                  post=WorldState(fs=fs), reporter=None).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].outcome.returns == {"source/content.txt": "same"}
 
 
@@ -141,8 +162,12 @@ def test_collision_preserves_declared_fs_for_retry(tmp_path, field):
     first = WorldState(fs=["fixtures/unique"])
     second = WorldState(fs=["first/shared", "second/shared"])
     marker = tmp_path / "called"
-    case = EBT(target=partial(mark_execution, marker), reporter=None,
-               **{field: [first, second]})
+    case = EBT(
+        target=partial(mark_execution, marker),
+        reporter=None,
+        pre=[first, second] if field == "pre" else None,
+        post=[first, second] if field == "post" else None,
+    )
     with pytest.raises(ValueError, match="shared"):
         case.run()
     assert first.fs == ["fixtures/unique"]
@@ -158,9 +183,14 @@ def test_collision_error_preserves_backslash_paths_without_escaping(tmp_path, fi
         r"C:\Users\runneradmin\second/shared",
     ]
     marker = tmp_path / "called"
+    state = WorldState(fs=sources)
     with pytest.raises(ValueError) as error:
-        EBT(target=partial(mark_execution, marker),
-            **{field: WorldState(fs=sources)}, reporter=None).run()
+        EBT(
+            target=partial(mark_execution, marker),
+            pre=state if field == "pre" else None,
+            post=state if field == "post" else None,
+            reporter=None,
+        ).run()
     message = str(error.value)
     assert all(source in message for source in sources)
     assert not marker.exists()

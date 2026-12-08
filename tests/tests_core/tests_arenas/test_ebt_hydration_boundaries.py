@@ -29,6 +29,7 @@ def hydration_base(tmp_path_factory):
     assert spec is not None and spec.origin is not None
     shutil.copytree(Path(spec.origin).parent, site / "cloudpickle")
     distribution = importlib.metadata.distribution("cloudpickle")
+    assert distribution.files is not None
     metadata = next(
         entry for entry in distribution.files
         if entry.name == "METADATA" and entry.parent.name.endswith(".dist-info")
@@ -300,6 +301,7 @@ def test_trusted_host_sources_are_copied_to_relative_destinations(arena, tmp_pat
         }),
     ).run()
     assert trace.evaluation is True
+    assert trace.traces is not None
     assert trace.traces[0].outcome.returns == "host original"
     assert host_file.read_text(encoding="utf-8") == "host original"
     assert arena.workspace_path is None

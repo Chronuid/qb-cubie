@@ -135,6 +135,16 @@ class _HeadingRule:
         """Returns the structural role identifier for headings."""
         return "heading"
 
+    @property
+    def severity(self) -> str:
+        """Returns the default diagnostic severity."""
+        return "error"
+
+    @property
+    def rules(self) -> tuple[Any, ...]:
+        """Returns no attached custom rules."""
+        return ()
+
     def matches(self, block: MdBlock) -> bool:
         """Checks whether the inspected block is a heading."""
         return block.kind == "heading"

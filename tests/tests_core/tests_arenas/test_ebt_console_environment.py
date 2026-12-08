@@ -94,6 +94,7 @@ def test_cli_uses_clone_dependencies_or_is_explicitly_rejected_before_target(
                )), post=WorldState(returns=uses_clone), reporter=Reporter())
     try:
         result = case.run()
+        assert result.traces is not None
         observed = result.traces[0].outcome.returns
         assert started.exists()
         assert Path(observed["prefix"]).resolve() != base.resolve()

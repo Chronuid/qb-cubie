@@ -95,5 +95,6 @@ def test_unused_test_import_does_not_prevent_an_independent_target_from_running(
                  pre=WorldState(fs={source.name: str(source)}),
                  post=WorldState(returns="accepted")).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].outcome.returns == "accepted"
     assert arena.workspace_path is None

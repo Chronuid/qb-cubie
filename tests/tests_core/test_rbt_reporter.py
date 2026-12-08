@@ -6,6 +6,7 @@ Injected reporters consume the ReviewData returned by the reviewer.
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -23,7 +24,7 @@ class StubReviewer:
 
     def __init__(self, result: ReviewData):
         self.result = result
-        self.calls = []
+        self.calls: list[tuple[Any, Any]] = []
 
     def review(self, target, check) -> ReviewData:
         self.calls.append((target, check))
@@ -154,7 +155,7 @@ def test_reporting_requires_a_review_result():
 
 def run_with_missing_review_result():
     reporter = RecordingReporter()
-    rbt = RBT(check="Check", reviewer=StubReviewer(None), reporter=reporter)
+    rbt = RBT(check="Check", reviewer=StubReviewer(cast(Any, None)), reporter=reporter)
     with pytest.raises(RuntimeError, match="review phase yielded no result"):
         rbt.run()
     return len(reporter.results)

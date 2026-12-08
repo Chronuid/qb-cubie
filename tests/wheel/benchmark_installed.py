@@ -22,7 +22,7 @@ def contract(target, *args, expected):
     trace = EBT(target=target, pre=WorldState(args=args),
                 post=WorldState(returns=expected), reporter=None).run()
     assert trace.evaluation is True
-    assert trace.traces[0].evaluation is True
+    assert trace.traces is not None and trace.traces[0].evaluation is True
     return trace.traces[0].outcome.returns
 
 
@@ -53,6 +53,7 @@ def test_distribution_exposes_benchmark_extra_and_cli():
                and ep.name == "cubie-bench"]
     assert len(entries) == 1 and callable(entries[0].load())
     module = __import__("cubie_benchmarks", fromlist=["cubie_benchmarks"])
+    assert module.__file__ is not None
     assert Path(module.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
     assert sys.prefix != sys.base_prefix
 

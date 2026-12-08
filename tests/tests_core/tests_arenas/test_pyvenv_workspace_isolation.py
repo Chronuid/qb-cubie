@@ -145,6 +145,7 @@ def test_full_workspace_comparison_matches_empty_reference(tmp_path: Path, codec
         post=WorldState(returns=7, fs={".": str(empty_ref)}),
     ).run()
     assert trace.evaluation is True
+    assert trace.traces is not None
     assert trace.traces[0].diffs is None
 
 
@@ -303,10 +304,12 @@ def test_repeated_execute_calls_leave_workspace_and_root_clean(tmp_path: Path, m
     try:
         first = arena.execute("os:listdir", (".",), {})
         assert sorted(first) == ["keep.txt"]
+        assert arena._root_path is not None
         assert sorted(p.name for p in arena._root_path.iterdir()) == [".venv", "workspace"]
 
         second = arena.execute("os:listdir", (".",), {})
         assert sorted(second) == ["keep.txt"]
+        assert arena._root_path is not None
         assert sorted(p.name for p in arena._root_path.iterdir()) == [".venv", "workspace"]
 
         arena.teardown()

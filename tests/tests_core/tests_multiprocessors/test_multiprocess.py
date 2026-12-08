@@ -24,7 +24,7 @@ def target_state_mutator(val: int) -> int:
     global_mutator_state.append(val)
     return val
 
-global_mutator_state = []
+global_mutator_state: list[int] = []
 
 def target_mutate_fs(filename: str, content: str) -> str:
     """A target that performs physical I/O operations."""
@@ -45,7 +45,7 @@ def target_execute_in_venv(code: str) -> int:
 
     return subprocess.run([sys.executable, "-c", code], check=False).returncode
 
-_global_memory_state = []
+_global_memory_state: list[str] = []
 def target_mutate_in_memory(val: str) -> str:
     """Mutates the RAM state. In multiprocessing scenarios, the host state should remain unchanged."""
     _global_memory_state.append(val)
@@ -207,14 +207,13 @@ def test_multiprocess_with_types(
     active_processor = processor_factory()
     if active_arena is None and target in [target_mutate_fs_adapter, target_mutate_venv]:
         pytest.skip("Skipped: Preventing host filesystem mutation during unisolated matrix tests.")
-    kwargs = {"multiprocessors": [active_processor]} if active_processor else {}
     engine = EBT(
         target=target,
         arena=active_arena,
         pre=[WorldState(args=("TEST",))],
         post=[WorldState(returns=Any)],
         multiprocessing=True,
-        **kwargs
+        multiprocessors=[active_processor] if active_processor else None,
     )
     run_trace = engine.run()
     assert run_trace.evaluation is True
@@ -234,18 +233,17 @@ def test_forall_multiprocessing_scaling(
     """
     active_arena = arena_factory()
     active_processor = processor_factory()
-    kwargs = {"multiprocessors": [active_processor]} if active_processor else {}
     engine = EBT(
         target=target_process_batch_item,
         arena=active_arena,
         pre=pre_state_forall_factory(scale),
         post=[WorldState(returns=re.compile(r"^PROCESSED_ITEM_\d+$"))],
         multiprocessing=True,
-        **kwargs
+        multiprocessors=[active_processor] if active_processor else None,
     )
     run_trace = engine.run()
     assert run_trace.evaluation is True
-    assert len(run_trace.traces) == scale
+    assert run_trace.traces is not None and len(run_trace.traces) == scale
 
 
 
@@ -264,18 +262,17 @@ def test_heavy_workload_scaling(
     """
     active_arena = arena_factory()
     active_processor = processor_factory()
-    kwargs = {"multiprocessors": [active_processor]} if active_processor else {}
     engine = EBT(
         target=target_heavy_computation_and_io,
         arena=active_arena,
         pre=pre_state_heavy_factory(scale),
         post=[WorldState(returns=re.compile(r"^[a-f0-9]{64}$"))],
         multiprocessing=True,
-        **kwargs
+        multiprocessors=[active_processor] if active_processor else None,
     )
     run_trace = engine.run()
     assert run_trace.evaluation is True
-    assert len(run_trace.traces) == scale
+    assert run_trace.traces is not None and len(run_trace.traces) == scale
 
 
 MUTATION_TARGETS = TARGETS[2:] # We filter our targets: FS adapter, venv mutation, in-memory mutation
@@ -295,7 +292,6 @@ def test_multiprocessing_mutations_scaling(
     """
     active_arena = arena_factory()
     active_processor = processor_factory()
-    kwargs = {"multiprocessors": [active_processor]} if active_processor else {}
     pre_states = [WorldState(args=(f"MUTATION_{i}",)) for i in range(scale)]
     engine = EBT(
         target=target,
@@ -303,11 +299,11 @@ def test_multiprocessing_mutations_scaling(
         pre=pre_states,
         post=[WorldState(returns=Any)],
         multiprocessing=True,
-        **kwargs
+        multiprocessors=[active_processor] if active_processor else None,
     )
     run_trace = engine.run()
     assert run_trace.evaluation is True
-    assert len(run_trace.traces) == scale
+    assert run_trace.traces is not None and len(run_trace.traces) == scale
     if target == target_mutate_in_memory:
         assert len(_global_memory_state) == 0
 
@@ -355,14 +351,13 @@ def test_multiprocess_with_lambda_predicates(
     Tests whether dynamic predicates from loky are serialized across all arenas.
     """
     active_processor = processor_factory()
-    kwargs = {"multiprocessors": [active_processor]} if active_processor else {}
     engine = EBT(
         target=target_state_mutator,
         arena=arena_factory(),
         pre=[WorldState(args=("CUBIE",))],
         post=[WorldState(returns=lambda x: isinstance(x, str))],
         multiprocessing=True,
-        **kwargs
+        multiprocessors=[active_processor] if active_processor else None,
     )
     run_trace = engine.run()
     assert run_trace.evaluation is True
@@ -378,7 +373,6 @@ def test_multiprocess_with_local_closures(
     Tests whether closures are transferred to the workers across all arenas using Loky.
     """
     active_processor = processor_factory()
-    kwargs = {"multiprocessors": [active_processor]} if active_processor else {}
     secret_value = "CUBIE_CLOSURE"
     def my_local_closure(actual: str) -> bool: return actual == secret_value
     engine = EBT(
@@ -387,7 +381,7 @@ def test_multiprocess_with_local_closures(
         pre=[WorldState(args=("CUBIE_CLOSURE",))],
         post=[WorldState(returns=my_local_closure)], # We pass our local closure as a validator
         multiprocessing=True,
-        **kwargs
+        multiprocessors=[active_processor] if active_processor else None,
     )
     run_trace = engine.run()
     assert run_trace.evaluation is True

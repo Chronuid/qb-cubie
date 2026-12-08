@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path, PureWindowsPath
-from typing import Any
+from typing import Any, cast
 
 import libcst as cst
 import pytest
@@ -127,13 +127,13 @@ def _run_workspace_view_scenario(mode: str) -> dict[str, bool]:
         }
     (root / "docs" / ".assets").mkdir(parents=True)
     (root / "docs" / ".assets" / "logo.png").write_bytes(b"PNG")
-    view = ws.FileSystemWorkspaceView(root=root)
+    fs_view = ws.FileSystemWorkspaceView(root=root)
     return {
-        "matches_protocol": isinstance(view, ws.WorkspaceView),
-        "finds_exact_file": view.has_path("docs/.assets/logo.png"),
-        "finds_abs_path": view.has_path(root / "docs" / ".assets" / "logo.png"),
-        "finds_parent_dir": view.has_path("docs/.assets"),
-        "rejects_missing_file": not view.has_path("docs/.assets/absent.png"),
+        "matches_protocol": isinstance(fs_view, ws.WorkspaceView),
+        "finds_exact_file": fs_view.has_path("docs/.assets/logo.png"),
+        "finds_abs_path": fs_view.has_path(root / "docs" / ".assets" / "logo.png"),
+        "finds_parent_dir": fs_view.has_path("docs/.assets"),
+        "rejects_missing_file": not fs_view.has_path("docs/.assets/absent.png"),
     }
 
 
@@ -434,13 +434,13 @@ def test_ebt_in_memory_workspace_view_handles_windows_driveless_rooted_paths(
         ws = workspace_mod
         monkeypatch.setattr(ws, "Path", PureWindowsPath)
         view = ws.InMemoryWorkspaceView(
-            root=PureWindowsPath("/virtual_repo"),
+            root=cast(Any, PureWindowsPath("/virtual_repo")),
             paths=("docs/GUIDE_Alpha.md", "docs/.assets/cubie-small.png"),
         )
         return {
             "finds_rooted_asset_str": view.has_path("/virtual_repo/docs/.assets/cubie-small.png"),
             "finds_rooted_doc_str": view.has_path("/virtual_repo/docs/GUIDE_Alpha.md"),
-            "finds_rooted_doc_path": view.has_path(PureWindowsPath("/virtual_repo/docs/GUIDE_Alpha.md")),
+            "finds_rooted_doc_path": view.has_path(cast(Any, PureWindowsPath("/virtual_repo/docs/GUIDE_Alpha.md"))),
             "finds_relative_doc": view.has_path("docs/GUIDE_Alpha.md"),
             "rejects_missing_under_root": not view.has_path("/virtual_repo/docs/missing.md"),
             "rejects_other_root": not view.has_path("/other_repo/docs/GUIDE_Alpha.md"),

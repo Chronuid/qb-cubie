@@ -9,6 +9,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -52,6 +53,7 @@ def test_ebt_hydrates_mutates_and_removes_workspace(tmp_path, restore_host_cwd):
 
     assert Path.cwd() == restore_host_cwd
     assert source.read_text(encoding="utf-8") == "host content"
+    assert trace.traces is not None and trace.traces[0].outcome.fs is not None
     assert not Path(trace.traces[0].outcome.fs).exists()
     assert arena.workspace_path is None
 
@@ -71,7 +73,9 @@ def test_ebt_sequential_states_receive_fresh_workspaces(restore_host_cwd):
         post=WorldState(returns=True),
     ).run()
 
-    workspaces = [Path(step.outcome.fs) for step in trace.traces]
+    assert trace.traces is not None
+    workspaces = [Path(fs) for step in trace.traces if (fs := step.outcome.fs) is not None]
+    assert len(workspaces) == 2
     assert len(set(workspaces)) == 2
     assert all(not workspace.exists() for workspace in workspaces)
     assert Path.cwd() == restore_host_cwd
@@ -118,11 +122,13 @@ def test_nested_ebt_restores_outer_then_host_cwd(restore_host_cwd):
     def outer_target():
         workspace = Path.cwd()
         trace = EBT(arena=inner, target=inner_target, post=WorldState(returns=True)).run()
+        assert trace.traces is not None
         return {"restored": Path.cwd() == workspace, "inner_workspace": trace.traces[0].outcome.fs}
 
     trace = EBT(arena=outer, target=outer_target,
                 post=WorldState(returns=lambda result: result["restored"])).run()
 
+    assert trace.traces is not None and trace.traces[0].outcome.fs is not None
     workspaces = [Path(trace.traces[0].outcome.fs), Path(trace.traces[0].outcome.returns["inner_workspace"])]
     assert len(set(workspaces)) == 2
     assert all(not workspace.exists() for workspace in workspaces)
@@ -151,6 +157,7 @@ def _probe_overlapping_execution(coordination):
     try:
         for arena, label in zip(arenas, ("A", "B")):
             arena.setup(WorldState())
+            assert arena.workspace_path is not None
             (arena.workspace_path / "marker.txt").write_text(label, encoding="utf-8")
 
         def target_a():
@@ -178,6 +185,7 @@ def _probe_overlapping_execution(coordination):
             observed = future_a.result(timeout=10)
             future_b.result(timeout=10)
 
+        assert arenas[0].workspace_path is not None and arenas[1].workspace_path is not None
         return {
             "relative_reads_stay_in_a": observed == "A",
             "relative_writes_stay_in_a": (
@@ -230,12 +238,13 @@ def test_abrupt_target_exit_preserves_host_and_cleans_workspace(exit_code, resto
         EBT(arena=arena, target=exit_without_result).run()
 
     assert Path.cwd() == restore_host_cwd
+    assert arena.created_workspace is not None
     assert not arena.created_workspace.exists()
     assert arena.workspace_path is None
 
 
 def test_targets_and_results_are_copies_across_process_boundary():
-    original = []
+    original: list[str] = []
 
     def mutate_copy(value):
         value.append("child")
@@ -262,7 +271,7 @@ def test_unserializable_result_reports_error_and_cleans_workspace(
     def unpicklable_result():
         if mode == "exception":
             error = RuntimeError("unserializable exception")
-            error.lock = Lock()
+            cast(Any, error).lock = Lock()
             raise error
         return Lock()
 
@@ -270,6 +279,7 @@ def test_unserializable_result_reports_error_and_cleans_workspace(
         arena.run(unpicklable_result, (), {})
 
     assert Path.cwd() == restore_host_cwd
+    assert arena.created_workspace is not None
     assert not arena.created_workspace.exists()
     assert arena.workspace_path is None
     assert list(tmp_path.iterdir()) == []
@@ -285,6 +295,7 @@ def test_unserializable_input_cleans_workspace(restore_host_cwd, tmp_path, monke
         arena.run(lambda value: value, (Lock(),), {})
 
     assert Path.cwd() == restore_host_cwd
+    assert arena.created_workspace is not None
     assert not arena.created_workspace.exists()
     assert arena.workspace_path is None
     assert list(tmp_path.iterdir()) == []

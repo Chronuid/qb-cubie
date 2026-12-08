@@ -178,7 +178,7 @@ def exercise(feature, base):
                 "states": [WorldState(returns=3), WorldState(returns=99, expect=False)],
             },
         ).run()
-        assert trace.evaluation is True and len(trace.traces) == 4
+        assert trace.evaluation is True and trace.traces is not None and len(trace.traces) == 4
         with pytest.raises(AssertionError):
             EBT(target=sum, pre=WorldState(args=([1],)),
                 post=WorldState(returns=2)).run()
@@ -227,7 +227,7 @@ def exercise(feature, base):
             )),
             multiprocessing=True,
         ).run()
-        assert trace.evaluation is True and len(trace.traces) == 2
+        assert trace.evaluation is True and trace.traces is not None and len(trace.traces) == 2
         assert all(t.outcome.returns != worker_pid for t in trace.traces)
     elif feature == "rbt":
         from qb_cubie.core.protocols import ReviewData
@@ -238,12 +238,12 @@ def exercise(feature, base):
                 assert target == "Example" and check == "Check"
                 return ReviewData(passed=False, report={"text": "offline"})
 
-        class Reporter:
+        class ReviewReporter:
             def report(self, result):
                 received.append(result)
 
         received = []
-        RBT("Check", "Example", Reviewer(), reporter=Reporter()).run()
+        RBT("Check", "Example", Reviewer(), reporter=ReviewReporter()).run()
         assert len(received) == 1 and received[0].report == {"text": "offline"}
         review = RBT("Check", "Example", Reviewer(), reporter=None).run()
         assert review.passed is False and review.report == {"text": "offline"}
@@ -261,11 +261,12 @@ def exercise(feature, base):
         diagnostics = qb_cubie.CstLinter([ForbidEval()]).check("eval('1')")
         assert len(diagnostics) == 1 and diagnostics[0].rule_id == "OFF001"
     elif feature in {"pylint", "mypy", "linter-aggregation"}:
-        backends = {
+        backend_map: dict[str, list[qb_cubie.Pylint | qb_cubie.MyPy]] = {
             "pylint": [qb_cubie.Pylint()],
             "mypy": [qb_cubie.MyPy()],
             "linter-aggregation": [qb_cubie.Pylint(), qb_cubie.MyPy()],
-        }[feature]
+        }
+        backends = backend_map[feature]
         diagnostics = qb_cubie.AstLinter(*backends).check("value: int = 'wrong'\n")
         assert diagnostics
         if feature != "pylint":
@@ -293,11 +294,11 @@ def exercise(feature, base):
             "pyvenv-msgspec": qb_cubie.MSGspecCodec(),
             "pyvenv-cloudpickle": qb_cubie.CloudpickleCodec(),
         }
-        arena = qb_cubie.PyVenv(env_path=base, codec=codecs[feature])
-        EBT(target="builtins:sum", arena=arena,
+        pyvenv_arena = qb_cubie.PyVenv(env_path=base, codec=codecs[feature])
+        EBT(target="builtins:sum", arena=pyvenv_arena,
             pre=WorldState(args=([1, 2, 3],)),
             post=WorldState(returns=6)).run()
-        assert arena.workspace_path is None
+        assert pyvenv_arena.workspace_path is None
     elif feature.startswith("builder-reuse"):
         from qb_cubie.core.arenas.pyvenv import ArenaBuilder
 

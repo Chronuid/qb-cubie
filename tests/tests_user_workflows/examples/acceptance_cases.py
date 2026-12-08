@@ -1,16 +1,15 @@
 """Intentionally red user examples, run explicitly by test_pytest_process.py.
 
 This filename deliberately does not match pytest's default test_*.py pattern.
-Run manually with PYTHONPATH=src:tests from the repository root:
+Run manually with PYTHONPATH=.:src from the repository root:
 python -m pytest tests/tests_user_workflows/examples/acceptance_cases.py
 Expected: one pass, four failures (exit code 1).
 """
 
 from functools import partial
 
-from tests_user_workflows.targets import Stock, availability, export_orders
-
 from qb_cubie import EBT, TempFS, WorldState
+from tests.tests_user_workflows.targets import Stock, availability, export_orders
 
 
 def export_case(tmp_path, fault=None):

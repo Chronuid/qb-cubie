@@ -139,7 +139,7 @@ def test_setup_validates_codec_without_installing(
     if requirement == "msgspec>=1":
         try:
             arena.setup(WorldState())
-            assert arena.virtual_path.is_dir()
+            assert arena.virtual_path is not None and arena.virtual_path.is_dir()
         finally:
             arena.teardown()
     else:
@@ -232,6 +232,7 @@ def test_probe_accepts_win32_venvlauncher_pyvenv_cfg_error(base_env, monkeypatch
 def test_provision_script_clears_only_incomplete_venvs(tmp_path, base_env):
     script_path = Path(__file__).resolve().parents[3] / "scripts" / "provision_test_arenas.py"
     spec = importlib.util.spec_from_file_location("provision_test_arenas", script_path)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
@@ -280,6 +281,7 @@ def test_default_builder_provisions_configured_default_base(base_env, installer_
 def test_provision_script_profiles_stay_outside_core_package():
     script_path = Path(__file__).resolve().parents[3] / "scripts" / "provision_test_arenas.py"
     spec = importlib.util.spec_from_file_location("provision_test_arenas", script_path)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 

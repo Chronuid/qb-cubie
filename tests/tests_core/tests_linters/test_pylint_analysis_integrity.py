@@ -8,13 +8,14 @@ import json
 import os
 import subprocess
 import sys
+from typing import Any
 
 import pytest
 
 from qb_cubie import EBT, LinterDiagnostic, Pylint, WorldState
 
 SOURCE = "answer = 42"
-FINDING = {
+FINDING: dict[str, Any] = {
     "path": "example.py", "message-id": "E0602", "line": 1, "column": 9,
     "message": "Undefined variable 'missing'", "type": "error", "obj": "",
 }
@@ -90,6 +91,7 @@ def test_valid_diagnostic_bitmasks_preserve_findings(process_result, returncode,
     result = EBT(target=Pylint(executable="pylint-test-double").check,
                  pre=WorldState(args=(SOURCE,)), post=WorldState(returns=expected)).run()
     assert result.evaluation is True
+    assert result.traces is not None
     assert result.traces[0].outcome.returns == expected
 
 

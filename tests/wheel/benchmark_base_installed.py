@@ -13,7 +13,7 @@ from qb_cubie import EBT, WorldState
 
 def contract(target, *args, expected):
     trace = EBT(target=target, pre=WorldState(args=args), post=WorldState(returns=expected), reporter=None).run()
-    assert trace.evaluation is True and trace.traces[0].evaluation is True
+    assert trace.evaluation is True and trace.traces is not None and trace.traces[0].evaluation is True
     return trace.traces[0].outcome.returns
 
 
@@ -25,6 +25,7 @@ def cli(*args, cwd):
 
 def test_installed_base_is_complete_relocatable_and_discoverable(tmp_path):
     module = importlib.import_module("cubie_benchmarks")
+    assert module.__file__ is not None
     assert Path(module.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
     original = tmp_path / "base"
     contract(lambda: cli("init-base", original, "--format", "json", cwd=tmp_path), expected=lambda value: value.returncode == 0)

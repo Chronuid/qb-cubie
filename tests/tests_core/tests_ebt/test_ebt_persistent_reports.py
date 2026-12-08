@@ -40,6 +40,7 @@ def test_json_keeps_falsy_values_and_their_types(tmp_path, value, type_name):
     assert document["evaluation"] is True
     assert len(document["traces"]) == 1
     trace = document["traces"][0]
+    assert result.traces is not None
     assert trace["step_id"] == result.traces[0].step_id
     encoded = {"kind": "value", "type": f"builtins.{type_name}",
                "value": [] if isinstance(value, tuple) else value}
@@ -77,6 +78,7 @@ def test_delayed_json_report_is_self_contained_after_workspace_and_reference_rem
                  post=WorldState(returns=None, fs={"out": str(reference)}), reporter=None).run()
     assert result.evaluation is False
     assert arena.workspace_path is None
+    assert result.traces is not None and result.traces[0].outcome.fs is not None
     assert not Path(result.traces[0].outcome.fs).exists()
     shutil.rmtree(reference)
     path = tmp_path / "report.json"

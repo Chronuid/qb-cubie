@@ -78,10 +78,9 @@ def _run_nested_ebt(backend_name, worker_id, shared, monkeypatch):
         "ProcessPoolExecutor",
         partial(ProcessPoolExecutor, mp_context=multiprocessing.get_context("spawn")),
     )
-    processor = {
-        "pickle": multiprocessors.PickleProcessor,
-        "loky": multiprocessors.LokyProcessor,
-    }[backend_name]()
+    processor: multiprocessors.PickleProcessor | multiprocessors.LokyProcessor = (
+        multiprocessors.PickleProcessor() if backend_name == "pickle" else multiprocessors.LokyProcessor()
+    )
     sources = {}
     for suffix in ("A", "B"):
         label = f"{worker_id}-{suffix}"
@@ -110,7 +109,7 @@ def _run_nested_ebt(backend_name, worker_id, shared, monkeypatch):
     trace = engine.run()
 
     assert trace.evaluation is True
-    assert len(trace.traces) == 2
+    assert trace.traces is not None and len(trace.traces) == 2
     results = [step.outcome.returns for step in trace.traces]
     assert len({result["pid"] for result in results}) == 2
     assert all(result["pid"] != os.getpid() for result in results)

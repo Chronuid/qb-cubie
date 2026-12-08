@@ -74,6 +74,7 @@ def test_expected_errors_across_every_codec(arena, source, tmp_path, mode, accep
                         fs={"error.txt": str(reference)}), reporter=None,
     ).run()
     assert result.evaluation is accepted
+    assert result.traces is not None
     assert result.traces[0].evaluation is accepted
     assert "fs" not in (result.traces[0].diffs or {})
     assert arena.workspace_path is None
