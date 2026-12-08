@@ -245,7 +245,9 @@ def exercise(feature, base):
         received = []
         RBT("Check", "Example", Reviewer(), reporter=Reporter()).run()
         assert len(received) == 1 and received[0].report == {"text": "offline"}
-        RBT("Check", "Example", Reviewer(), reporter=None).run()
+        review = RBT("Check", "Example", Reviewer(), reporter=None).run()
+        assert review.passed is False and review.report == {"text": "offline"}
+        assert len(received) == 1
         with pytest.raises(AssertionError, match="offline"):
             RBT("Check", "Example", Reviewer()).run()
     elif feature == "cst":

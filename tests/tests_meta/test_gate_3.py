@@ -252,7 +252,6 @@ def test_lonely_negation_rule_accepts_clean_probes(clean_source: str) -> None:
         target=linter.check,
         pre=WorldState(args=(clean_source,)),
         post=WorldState(returns=[]),
-        reporter=None,
     ).run()
 
 
@@ -372,7 +371,6 @@ def test_lonely_negation_rule_detects_fault_probes(
         target=linter.check,
         pre=WorldState(args=(bad_source,)),
         post=WorldState(returns=has_expected_diagnostic),
-        reporter=None,
     ).run()
 
 

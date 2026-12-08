@@ -86,6 +86,19 @@ def _format_diagnostics(diagnostics: list[LinterDiagnostic]) -> str:
     )
 
 
+def _assert_isolated_import_probe(probe_script: str, failure_message: str) -> None:
+    """Execute an isolated-import subprocess probe and fail with stdout/stderr on non-zero exit."""
+    proc = subprocess.run(
+        [sys.executable, "-c", probe_script],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    assert proc.returncode == 0, f"{failure_message}:\n{proc.stdout}\n{proc.stderr}"
+
+
 def _service_depth_from_file(file_path: str, service_name: str, default_level: int = 2) -> int:
     """Compute the relative-import dot count that reaches qb_cubie.core.services from file_path."""
     if not file_path or file_path in {"<string>", "IN_MEMORY"}:
@@ -399,7 +412,6 @@ def test_service_isolation_rule_accepts_clean_probes(clean_source: str) -> None:
         target=linter.check,
         pre=WorldState(args=(clean_source,)),
         post=WorldState(returns=[]),
-        reporter=None,
     ).run()
 
 
@@ -417,8 +429,10 @@ def test_service_isolation_rule_accepts_clean_probes(clean_source: str) -> None:
             "..doc_frame.doc_frame",
         ),
         (
-            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n"
-            "    from ..doc_ensurance.protocols import DocDiagnostic\n",
+            (
+                "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n"
+                "    from ..doc_ensurance.protocols import DocDiagnostic\n"
+            ),
             3,
             "..doc_ensurance.protocols",
         ),
@@ -524,7 +538,6 @@ def test_pure_domain_io_rule_accepts_clean_probes(clean_source: str) -> None:
         target=linter.check,
         pre=WorldState(args=(clean_source,)),
         post=WorldState(returns=[]),
-        reporter=None,
     ).run()
 
 
@@ -723,27 +736,10 @@ def test_service_imports_in_isolation_with_siblings_blocked(service_name: str) -
         "assert not leaked, f'Leaked sibling modules: {leaked}'\n"
     )
 
-    def run_isolation_probe() -> int:
-        proc = subprocess.run(
-            [sys.executable, "-c", probe_script],
-            cwd=PROJECT_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=20,
-            check=False,
-        )
-        if proc.returncode != 0:
-            raise AssertionError(
-                f"Service '{service_name}' failed isolated import (siblings blocked: {siblings}):\n"
-                f"{proc.stdout}\n{proc.stderr}"
-            )
-        return proc.returncode
-
-    EBT(
-        target=run_isolation_probe,
-        post=WorldState(returns=0),
-        reporter=None,
-    ).run()
+    _assert_isolated_import_probe(
+        probe_script,
+        f"Service '{service_name}' failed isolated import (siblings blocked: {siblings})",
+    )
 
 
 def _internal_module_edges(service_dir: Path, service_name: str) -> dict[str, set[str]]:
@@ -958,27 +954,10 @@ def test_service_core_imports_in_isolation_with_services_blocked() -> None:
         "assert not leaked, f'Leaked service modules: {leaked}'\n"
     )
 
-    def run_isolation_probe() -> int:
-        proc = subprocess.run(
-            [sys.executable, "-c", probe_script],
-            cwd=PROJECT_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=20,
-            check=False,
-        )
-        if proc.returncode != 0:
-            raise AssertionError(
-                "core.service_core failed isolated import with services blocked:\n"
-                f"{proc.stdout}\n{proc.stderr}"
-            )
-        return proc.returncode
-
-    EBT(
-        target=run_isolation_probe,
-        post=WorldState(returns=0),
-        reporter=None,
-    ).run()
+    _assert_isolated_import_probe(
+        probe_script,
+        "core.service_core failed isolated import with services blocked",
+    )
 
 
 # ========== 5. WÄCHTER-KALIBRIERUNG & REPO-GATES: ZYKLUS 2 (MARKDOWN, CLI-SPEC, LAZY CLI, LAYOUT) ====================
@@ -1004,7 +983,6 @@ def test_cli_lazy_import_rule_accepts_clean_probes(clean_source: str) -> None:
         target=linter.check,
         pre=WorldState(args=(clean_source,)),
         post=WorldState(returns=[]),
-        reporter=None,
     ).run()
 
 
@@ -1093,27 +1071,10 @@ def test_service_core_cycle_2_imports_in_isolation_with_services_blocked() -> No
         "assert not leaked, f'Leaked service modules: {leaked}'\n"
     )
 
-    def run_isolation_probe() -> int:
-        proc = subprocess.run(
-            [sys.executable, "-c", probe_script],
-            cwd=PROJECT_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=20,
-            check=False,
-        )
-        if proc.returncode != 0:
-            raise AssertionError(
-                "Cycle 2 service_core modules failed isolated import with services blocked:\n"
-                f"{proc.stdout}\n{proc.stderr}"
-            )
-        return proc.returncode
-
-    EBT(
-        target=run_isolation_probe,
-        post=WorldState(returns=0),
-        reporter=None,
-    ).run()
+    _assert_isolated_import_probe(
+        probe_script,
+        "Cycle 2 service_core modules failed isolated import with services blocked",
+    )
 
 
 def test_service_core_domain_neutral_modules_do_not_import_markdown() -> None:
@@ -1139,27 +1100,10 @@ def test_service_core_domain_neutral_modules_do_not_import_markdown() -> None:
         "assert BLOCKED not in sys.modules, 'Optional markdown layer leaked into domain-neutral core!'\n"
     )
 
-    def run_markdown_isolation_probe() -> int:
-        proc = subprocess.run(
-            [sys.executable, "-c", probe_script],
-            cwd=PROJECT_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=20,
-            check=False,
-        )
-        if proc.returncode != 0:
-            raise AssertionError(
-                "Domain-neutral service_core modules failed with optional markdown.py blocked:\n"
-                f"{proc.stdout}\n{proc.stderr}"
-            )
-        return proc.returncode
-
-    EBT(
-        target=run_markdown_isolation_probe,
-        post=WorldState(returns=0),
-        reporter=None,
-    ).run()
+    _assert_isolated_import_probe(
+        probe_script,
+        "Domain-neutral service_core modules failed with optional markdown.py blocked",
+    )
 
 
 @pytest.mark.parametrize("service_name", _discover_service_packages())
