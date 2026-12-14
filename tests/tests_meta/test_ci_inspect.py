@@ -1,10 +1,12 @@
-"""Offline contract tests (S1-S10) for scripts/inspect_ci.py."""
+"""Offline contract tests (S1-S15) for scripts/inspect_ci.py."""
 
 from __future__ import annotations
 
 import ast
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -25,6 +27,9 @@ RUN_ID = 48002644099
 WIN_314_JOB_ID = 147261313671
 WIN_313_JOB_ID = 147261313704
 UBUNTU_JOB_ID = 147261313712
+WHEEL_WIN_314_JOB_ID = 147261313755
+SKIPPED_JOB_ID = 147261316698
+OLDER_JOB_ID = 147200000001
 GENERIC_JOB_ID = 147261313799
 EMPTY_JOB_ID = 147261313800
 
@@ -601,3 +606,290 @@ def test_s10_script_style_and_no_inline_suppressions() -> None:
             doc = ast.get_docstring(node)
             if doc is not None:
                 assert len(doc.splitlines()) == 1, f"{getattr(node, 'name', '<module>')} docstring must be one line"
+
+
+def _make_extended_fixture_routes(
+    *,
+    latest_failed: bool = False,
+    include_wheel: bool = False,
+    include_skipped_neg_dur: bool = False,
+) -> dict[str, tuple[int, str, str]]:
+    """Build extended fake gh api routes covering green latest runs, wheel matrix jobs, and skipped jobs."""
+    routes = _make_fixture_routes()
+    green_run_id = RUN_ID + 1
+    green_jobs: dict[str, Any] = {
+        "total_count": 1,
+        "jobs": [
+            {
+                "id": UBUNTU_JOB_ID,
+                "name": "Repository / ubuntu-24.04 / Python 3.14",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-08T07:00:00Z",
+                "completed_at": "2026-12-08T07:01:10Z",
+                "steps": _make_steps(failed=False),
+            }
+        ],
+    }
+    routes[f"repos/Chronuid/qb-cubie/actions/runs/{green_run_id}/jobs?per_page=100&page=1"] = (
+        0,
+        json.dumps(green_jobs),
+        "",
+    )
+    failed_jobs_payload = json.loads(routes[f"repos/Chronuid/qb-cubie/actions/runs/{RUN_ID}/jobs?per_page=100&page=1"][1])
+    if include_wheel:
+        failed_jobs_payload["jobs"].append(
+            {
+                "id": WHEEL_WIN_314_JOB_ID,
+                "name": "Wheel / windows-2022 / Python 3.14",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-08T06:40:00Z",
+                "completed_at": "2026-12-08T06:41:05Z",
+                "steps": _make_steps(failed=False),
+            }
+        )
+        failed_jobs_payload["total_count"] = len(failed_jobs_payload["jobs"])
+        routes[f"repos/Chronuid/qb-cubie/actions/jobs/{WHEEL_WIN_314_JOB_ID}/logs"] = (0, _make_pytest_raw_log(crlf=True), "")
+    if include_skipped_neg_dur:
+        failed_jobs_payload["jobs"].append(
+            {
+                "id": SKIPPED_JOB_ID,
+                "name": "Documentation Gates",
+                "status": "completed",
+                "conclusion": "skipped",
+                "started_at": "2026-12-08T06:40:01Z",
+                "completed_at": "2026-12-08T06:40:00Z",
+                "steps": [],
+            }
+        )
+        failed_jobs_payload["total_count"] = len(failed_jobs_payload["jobs"])
+    routes[f"repos/Chronuid/qb-cubie/actions/runs/{RUN_ID}/jobs?per_page=100&page=1"] = (
+        0,
+        json.dumps(failed_jobs_payload),
+        "",
+    )
+    if latest_failed:
+        runs_payload = json.loads(routes["repos/Chronuid/qb-cubie/actions/runs?per_page=10"][1])
+        runs_payload["workflow_runs"] = list(reversed(runs_payload["workflow_runs"]))
+        encoded_runs = json.dumps(runs_payload)
+        routes["repos/Chronuid/qb-cubie/actions/runs?per_page=10"] = (0, encoded_runs, "")
+        routes["repos/Chronuid/qb-cubie/actions/runs?per_page=20"] = (0, encoded_runs, "")
+    routes[f"repos/Chronuid/qb-cubie/actions/jobs/{OLDER_JOB_ID}"] = (
+        0,
+        json.dumps(
+            {
+                "id": OLDER_JOB_ID,
+                "run_id": RUN_ID - 10,
+                "name": "Repository / windows-2022 / Python 3.14",
+                "status": "completed",
+                "conclusion": "failure",
+                "started_at": "2026-12-08T06:40:00Z",
+                "completed_at": "2026-12-08T06:41:22Z",
+                "steps": _make_steps(failed=True),
+            }
+        ),
+        "",
+    )
+    routes[f"repos/Chronuid/qb-cubie/actions/jobs/{OLDER_JOB_ID}/logs"] = (0, _make_pytest_raw_log(crlf=True), "")
+    return routes
+
+
+# ======================================================================================================================
+# S11: Bare-Invocation & Root-Flag-Default
+# ======================================================================================================================
+
+
+def test_s11_bare_invocation_and_root_flags_default_to_summary(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """S11: Bare invocation and root flags route to summary; unknown positional command exits 2."""
+    mod = _load_inspect_module()
+    transport, calls = _make_fake_transport(mod, _make_extended_fixture_routes())
+
+    def fake_git_run(*_args: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            args=["git", "remote", "get-url", "origin"],
+            returncode=0,
+            stdout="https://github.com/Chronuid/qb-cubie.git\n",
+            stderr="",
+        )
+
+    monkeypatch.setattr(mod.subprocess, "run", fake_git_run)
+    code_bare = mod.main([], transport=transport)
+    cap_bare = capsys.readouterr()
+    assert code_bare == 0
+    assert cap_bare.err == ""
+    assert f"run={RUN_ID + 1}" in cap_bare.out
+
+    code_json = mod.main(["--repo", "Chronuid/qb-cubie", "--format", "json"], transport=transport)
+    cap_json = capsys.readouterr()
+    assert code_json == 0
+    assert cap_json.err == ""
+    assert json.loads(cap_json.out)["run_id"] == RUN_ID + 1
+
+    code_failed = mod.main(
+        ["--repo", "Chronuid/qb-cubie", "--failed-run", "--format", "json"],
+        transport=transport,
+    )
+    cap_failed = capsys.readouterr()
+    assert code_failed == 0
+    assert cap_failed.err == ""
+    assert json.loads(cap_failed.out)["run_id"] == RUN_ID
+
+    calls.clear()
+    code_unknown = mod.main(["unknown-cmd"], transport=transport)
+    cap_unknown = capsys.readouterr()
+    assert code_unknown == 2
+    assert cap_unknown.err.strip() != ""
+    assert calls == []
+
+
+# ======================================================================================================================
+# S12: Zero-Flag log & Job-Auto-Selection
+# ======================================================================================================================
+
+
+def test_s12_zero_flag_log_auto_selection_and_direct_job_step_lookup(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """S12: log auto-selects failed/first job, supports --failed-run, and resolves numeric job steps directly."""
+    mod = _load_inspect_module()
+
+    t_fail, _ = _make_fake_transport(mod, _make_extended_fixture_routes(latest_failed=True, include_wheel=True))
+    code_fail = mod.main(["log", "--repo", "Chronuid/qb-cubie", "--format", "json"], transport=t_fail)
+    cap_fail = capsys.readouterr()
+    assert code_fail == 0
+    assert cap_fail.err == ""
+    assert json.loads(cap_fail.out)["job_id"] == WIN_314_JOB_ID
+
+    t_green, _ = _make_fake_transport(mod, _make_extended_fixture_routes(latest_failed=False))
+    code_green = mod.main(["log", "--repo", "Chronuid/qb-cubie", "--format", "json"], transport=t_green)
+    cap_green = capsys.readouterr()
+    assert code_green == 0
+    assert cap_green.err == ""
+    assert json.loads(cap_green.out)["job_id"] == UBUNTU_JOB_ID
+
+    code_failed_run = mod.main(
+        ["log", "--repo", "Chronuid/qb-cubie", "--failed-run", "--format", "json"],
+        transport=t_green,
+    )
+    cap_failed_run = capsys.readouterr()
+    assert code_failed_run == 0
+    assert cap_failed_run.err == ""
+    assert json.loads(cap_failed_run.out)["job_id"] == WIN_314_JOB_ID
+
+    t_direct, direct_calls = _make_fake_transport(mod, _make_extended_fixture_routes(latest_failed=False))
+    code_direct = mod.main(
+        ["log", "--repo", "Chronuid/qb-cubie", "--job", str(OLDER_JOB_ID), "--step", "7", "--format", "json"],
+        transport=t_direct,
+    )
+    cap_direct = capsys.readouterr()
+    assert code_direct == 0
+    assert cap_direct.err == ""
+    direct_payload = json.loads(cap_direct.out)
+    assert direct_payload["job_id"] == OLDER_JOB_ID
+    line_texts = [item["text"] for item in direct_payload["lines"]]
+    assert any("FAILED tests/test_fs.py::test_post_fs_allows_confined_paths_and_internal_symlinks" in t for t in line_texts)
+    assert all("Runner Image Provisioner" not in t for t in line_texts)
+    assert all("Post job cleanup." not in t for t in line_texts)
+    assert any(f"repos/Chronuid/qb-cubie/actions/jobs/{OLDER_JOB_ID}" in call for call in direct_calls)
+    assert all("actions/runs" not in " ".join(call) for call in direct_calls)
+
+
+# ======================================================================================================================
+# S13: Clean --help & Non-Negative Duration
+# ======================================================================================================================
+
+
+def test_s13_clean_help_and_non_negative_duration(capsys: pytest.CaptureFixture[str]) -> None:
+    """S13: --help exits 0 with empty stderr and mentions summary default; negative job durations normalize to None/-."""
+    mod = _load_inspect_module()
+
+    code_help = mod.main(["--help"])
+    cap_help = capsys.readouterr()
+    assert code_help == 0
+    assert cap_help.err == ""
+    assert "summary" in cap_help.out.lower()
+
+    code_log_help = mod.main(["log", "--help"])
+    cap_log_help = capsys.readouterr()
+    assert code_log_help == 0
+    assert cap_log_help.err == ""
+    assert "--job" in cap_log_help.out
+
+    transport, _ = _make_fake_transport(mod, _make_extended_fixture_routes(include_skipped_neg_dur=True))
+    code_json = mod.main(
+        ["summary", "--repo", "Chronuid/qb-cubie", "--run", str(RUN_ID), "--format", "json"],
+        transport=transport,
+    )
+    cap_json = capsys.readouterr()
+    assert code_json == 0
+    assert cap_json.err == ""
+    jobs_by_id = {item["job_id"]: item for item in json.loads(cap_json.out)["jobs"]}
+    assert jobs_by_id[SKIPPED_JOB_ID]["duration_s"] is None
+
+    code_text = mod.main(
+        ["summary", "--repo", "Chronuid/qb-cubie", "--run", str(RUN_ID), "--format", "text"],
+        transport=transport,
+    )
+    cap_text = capsys.readouterr()
+    assert code_text == 0
+    assert cap_text.err == ""
+    assert "-1s" not in cap_text.out
+    assert "Documentation Gates" in cap_text.out
+
+
+# ======================================================================================================================
+# S14: Direct Executability (#! & +x)
+# ======================================================================================================================
+
+
+def test_s14_direct_script_executability() -> None:
+    """S14: scripts/inspect_ci.py starts with python3 shebang, has +x bit, and runs directly with --help."""
+    first_line = SCRIPT_PATH.read_text(encoding="utf-8").splitlines()[0]
+    assert first_line == "#!/usr/bin/env python3"
+    assert os.access(SCRIPT_PATH, os.X_OK), f"{SCRIPT_PATH} must be executable (+x)"
+    proc = subprocess.run([str(SCRIPT_PATH), "--help"], capture_output=True, text=True, timeout=10, check=False)
+    assert proc.returncode == 0
+    assert proc.stderr == ""
+    assert "summary" in proc.stdout.lower()
+
+
+# ======================================================================================================================
+# S15: Realistic Repository+Wheel Matrix Parity
+# ======================================================================================================================
+
+
+def test_s15_repository_and_wheel_matrix_parity(capsys: pytest.CaptureFixture[str]) -> None:
+    """S15: Ambiguous Repository/Wheel substring fails with both candidates; full Repository selector matches cleanly."""
+    mod = _load_inspect_module()
+    transport, _ = _make_fake_transport(mod, _make_extended_fixture_routes(include_wheel=True))
+
+    code_ambig = mod.main(
+        ["log", "--repo", "Chronuid/qb-cubie", "--failed-run", "--job", "windows-2022 / Python 3.14"],
+        transport=transport,
+    )
+    cap_ambig = capsys.readouterr()
+    assert code_ambig == 1
+    assert "Repository / windows-2022 / Python 3.14" in cap_ambig.err
+    assert "Wheel / windows-2022 / Python 3.14" in cap_ambig.err
+
+    code_exact = mod.main(
+        [
+            "log",
+            "--repo",
+            "Chronuid/qb-cubie",
+            "--failed-run",
+            "--job",
+            "Repository / windows-2022 / Python 3.14",
+            "--format",
+            "json",
+        ],
+        transport=transport,
+    )
+    cap_exact = capsys.readouterr()
+    assert code_exact == 0
+    assert cap_exact.err == ""
+    assert json.loads(cap_exact.out)["job_id"] == WIN_314_JOB_ID
