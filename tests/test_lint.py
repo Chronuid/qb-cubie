@@ -216,7 +216,7 @@ def _build_pylint(
     )
 
 
-def _build_mypy(tmp_path: Path) -> MyPy:
+def _build_mypy(tmp_path: Path, *, platform: str | None = None) -> MyPy:
     """Build an isolated MyPy backend independent of MYPYPATH with pyproject.toml overrides."""
     cfg = tmp_path / "mypy.ini"
     if not cfg.exists():
@@ -225,17 +225,21 @@ def _build_mypy(tmp_path: Path) -> MyPy:
             *_load_mypy_override_sections(),
         ]
         cfg.write_text("\n\n".join(sections) + "\n", encoding="utf-8")
-    cache_dir = tmp_path / "mypy-cache"
+    cache_name = f"mypy-cache-{platform}" if platform is not None else "mypy-cache"
+    cache_dir = tmp_path / cache_name
+    extra_args = [
+        "--warn-unused-ignores",
+        "--show-column-numbers",
+        "--no-pretty",
+        f"--cache-dir={cache_dir}",
+    ]
+    if platform is not None:
+        extra_args.extend(["--platform", platform])
     return MyPy(
         warn_unreachable=True,
         check_untyped_defs=True,
         config_file=cfg,
-        extra_args=(
-            "--warn-unused-ignores",
-            "--show-column-numbers",
-            "--no-pretty",
-            f"--cache-dir={cache_dir}",
-        ),
+        extra_args=tuple(extra_args),
     )
 
 
@@ -297,6 +301,21 @@ def test_all_tests_lint(
         else _build_backend(tool, tmp_path, monkeypatch)
     )
     linter = AstLinter(backend, excludes=ALL_TESTS_EXCLUDES)
+    diagnostics = linter.check(TESTS_ROOT)
+    assert diagnostics == [], _format_diagnostics(diagnostics)
+
+
+@pytest.mark.parametrize("platform", ("linux", "darwin", "win32"))
+def test_all_tests_mypy_cross_platform(
+    platform: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run MyPy across tests/ for all CI target platforms with identical flags and excludes."""
+    _assert_tests_root_non_empty()
+    assert ALL_TESTS_EXCLUDES == (".arenas", "tests/fixtures/bad_code.py")
+    monkeypatch.delenv("MYPYPATH", raising=False)
+    linter = AstLinter(_build_mypy(tmp_path, platform=platform), excludes=ALL_TESTS_EXCLUDES)
     diagnostics = linter.check(TESTS_ROOT)
     assert diagnostics == [], _format_diagnostics(diagnostics)
 
