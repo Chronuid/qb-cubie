@@ -190,8 +190,11 @@ def test_source_linter_rejects_nonexistent_path(tmp_path: Path, case: str) -> No
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="POSIX mkfifo required")
 def test_source_linter_rejects_unsuitable_path(tmp_path: Path) -> None:
     """M1: SourceLinter.check should reject existing paths that are neither files nor directories."""
+    mkfifo = getattr(os, "mkfifo", None)
+    if mkfifo is None:
+        raise RuntimeError("os.mkfifo is required when test is not skipped")
     fifo_path = tmp_path / "named_pipe"
-    os.mkfifo(fifo_path)
+    mkfifo(fifo_path)
     linter = _build_source_linter(rules=[_build_rule("NoInlineSuppressionRule")])
     with pytest.raises(ValueError, match=r"STATE-GUARD:"):
         linter.check(fifo_path)

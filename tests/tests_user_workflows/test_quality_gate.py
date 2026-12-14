@@ -60,7 +60,13 @@ def test_silent_tool_crash_never_becomes_a_clean_gate(tmp_path, exit_kind):
     command = [sys.executable, str(script), str(marker)]
     # The fake executable is a consumer-controlled fault injector; it really runs.
     process = subprocess.run(command, check=False, capture_output=True, text=True, timeout=10)
-    expected_code = -signal.SIGKILL if exit_kind == "sigkill" else int(exit_kind.split('-')[1])
+    if exit_kind == "sigkill":
+        sigkill = getattr(signal, "SIGKILL", None)
+        if sigkill is None:
+            raise RuntimeError("signal.SIGKILL is required on POSIX")
+        expected_code = -int(sigkill)
+    else:
+        expected_code = int(exit_kind.split("-")[1])
     assert process.returncode == expected_code
     assert process.stdout == process.stderr == ""
     marker.unlink()

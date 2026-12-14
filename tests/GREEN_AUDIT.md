@@ -173,3 +173,46 @@ Warum Option 2 unter `--warn-unreachable` und den bestehenden Capability-Checks 
 4. **Inkonsistenz zum Bestand:** Widerspricht den bestehenden Capability-Checks via `hasattr(os, "mkfifo")`, `getattr(os, "geteuid", ...)` (`test_arena_readonly_symlink_cleanup.py:27`) und `getattr` in `src/qb_cubie/core/arenas/_process.py:154,159`.
 
 *(Hinweis: Eine dritte Umgehung über modulweite `[[tool.mypy.overrides]]` in `pyproject.toml` würde statische Typfehler wie API-Tippfehler gegen `qb_cubie`/`EBT` in allen 4 Testmodulen blind unterdrücken und kommt daher ebenfalls nicht infrage.)*
+
+---
+
+## 5. `NODE_GREEN_AUDIT`-Abschluss (`AUDIT-REPRO` $\to$ `AUDIT-CLOSE`)
+
+**Status: RESOLVED**
+
+### 5.1 `AUDIT-REPRO` (Unabhängige Reproduktion vor Edits)
+
+- **Reproduzierter Test-Fehlschlag (`0` Edits):**
+  - `.venv/bin/python -m pytest -q -o addopts= tests/test_lint.py -k "test_all_tests_mypy_cross_platform and win32"` $\to$ **`1 failed, 24 deselected in 4.11s`** (`Exit-Code 1`) mit exakt den `6` gemeldeten `[Mypy] ... attr-defined`-Diagnosen (`SIGKILL`, `killpg`, `mkfifo`) in den `4` eingefrorenen Testmodulen.
+- **Unabhängige Prüfung von `src/`:**
+  - `.venv/bin/python -m pytest -q tests/tests_core/tests_arenas/test_cross_platform_shebangs_and_typing.py` $\to$ **`9 passed in 5.73s`** (`src/qb_cubie/core/arenas/_process.py:154,159` löst `SIGKILL` und `os.killpg` bereits dynamisch über `getattr` auf).
+
+### 5.2 `AUDIT-VERDICT` (`CONFIRMED`)
+
+- **Urteil:** **`CONFIRMED`** — alle `6` Fehler liegen ausschließlich im Prüfaufbau der `4` POSIX-geguardeten Testmodule, deren Laufzeit-Guards (`pytestmark`, `os.name != "posix"`, `hasattr(os, "mkfifo")`) den statischen `typeshed`-Kontext unter `--platform win32` nicht einengen. In `src/` besteht kein Defekt.
+- **Gewählte Minimal-Reparatur (Option 1):** Dynamische Capability-Auflösung via `getattr(..., None)` mit explizitem Fail-Loud `RuntimeError` bei fehlendem Symbol ausschließlich in den `4` betroffenen Testmodulen:
+  1. `tests/tests_core/tests_arenas/test_ebt_resource_limits.py`: Auflösung von `sigkill = getattr(signal, "SIGKILL", None)` und `killpg = getattr(os, "killpg", None)` vor `subprocess.Popen` / `try:` mit `RuntimeError`-Guard; Aufruf über `os.kill(identity[0], sigkill)` und `killpg(process.pid, sigkill)` im `finally:`-Block.
+  2. `tests/tests_user_workflows/test_quality_gate.py`: Erhalt von `if exit_kind == "sigkill" and os.name != "posix": pytest.skip(...)`, Auflösung von `sigkill = getattr(signal, "SIGKILL", None)` + `RuntimeError`-Guard und `expected_code = -int(sigkill)`.
+  3. `tests/tests_core/tests_linters/test_linter_cst.py`: Erhalt von `@pytest.mark.skipif(not hasattr(os, "mkfifo"), ...)`, Auflösung von `mkfifo = getattr(os, "mkfifo", None)` + `RuntimeError`-Guard + `mkfifo(fifo_path)`.
+  4. `tests/tests_core/tests_linters/test_meta_gate_rules.py`: Erhalt von `@pytest.mark.skipif(not hasattr(os, "mkfifo"), ...)`, Auflösung von `mkfifo = getattr(os, "mkfifo", None)` + `RuntimeError`-Guard + `mkfifo(fifo_path)`.
+- **Vertragsschutz:** `0` Änderungen an `tests/test_lint.py` (`0` Assertion-Edits), `0` Inline-Suppressions, kein `SIGTERM`-Fallback und kein stilles `pytest.skip` auf Linux/POSIX.
+
+### 5.3 Verifikationstabelle nach `AUDIT-FIX`
+
+| Gate / Kommando | Ergebnis | Bemerkung |
+| :--- | :--- | :--- |
+| `.venv/bin/python -m pytest -q -o addopts= tests/test_lint.py` | **`25 passed in 36.99s`** | Alle `test_lint.py`-Prüfungen inkl. `test_all_tests_mypy_cross_platform[linux\|darwin\|win32]` |
+| `.venv/bin/python -m pytest -q -o addopts= tests/tests_core/tests_arenas/test_ebt_resource_limits.py tests/tests_user_workflows/test_quality_gate.py tests/tests_core/tests_linters/test_linter_cst.py tests/tests_core/tests_linters/test_meta_gate_rules.py` | **`289 passed in 44.33s`** | Alle `4` reparierten Testmodule grün (`0` Assertion-Edits) |
+| `.venv/bin/ruff check tests/tests_core/tests_arenas/test_ebt_resource_limits.py tests/tests_user_workflows/test_quality_gate.py tests/tests_core/tests_linters/test_linter_cst.py tests/tests_core/tests_linters/test_meta_gate_rules.py` | **`All checks passed!`** (Exit `0`) | Statische Ruff-Hygiene auf allen `4` Testdateien |
+| `MYPYPATH=src .venv/bin/mypy --warn-unused-ignores tests/tests_core/tests_arenas/test_ebt_resource_limits.py tests/tests_user_workflows/test_quality_gate.py tests/tests_core/tests_linters/test_linter_cst.py tests/tests_core/tests_linters/test_meta_gate_rules.py` | **`Success: no issues found in 4 source files`** (Exit `0`) | Statische MyPy-Hygiene auf allen `4` Testdateien |
+| `.venv/bin/python -m pytest -q tests/test_styleguide.py` | **`13 passed in 1.34s`** | Aktive Stil-Gates grün |
+| `.venv/bin/python -m pytest -q --ignore=tests/test_doc_frame.py --ignore=tests/test_doc_ensurance.py` | **`2866 passed, 12 skipped, 175 deselected, 6 warnings in 251.45s (0:04:11)`** | Vollständige funktionale `not slow`-Suite ohne Regression |
+
+### 5.4 Schreibgrenzen-Nachweis
+
+- `src/` Diff: **`0` Dateien**
+- `docs/` & Root-`*.md` Diff: **`0` Dateien**
+- `tests/test_lint.py` Diff: **`0` Dateien** (`0` Assertion-Edits)
+- Geänderte Dateien insgesamt (`5`): `tests/GREEN_AUDIT.md` sowie die `4` betroffenen Testmodule (`test_ebt_resource_limits.py`, `test_quality_gate.py`, `test_linter_cst.py`, `test_meta_gate_rules.py`).
+- Übergabe: Bereit für [`NODE_LIVING_DOCS`](../docs/tgd/NODE_LIVING_DOCS.md) (inkl. nachgelagerter Archivierung von `tests/GREEN_AUDIT.md` nach Abschluss von `NODE_LIVING_DOCS`).
+

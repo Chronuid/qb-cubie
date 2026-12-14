@@ -52,6 +52,10 @@ def _probe(directory, config, *, watchdog=15):
     config_path.write_text(json.dumps(config))
     environment = dict(os.environ)
     environment["PYTHONPATH"] = str(ROOT / "src")
+    sigkill = getattr(signal, "SIGKILL", None)
+    killpg = getattr(os, "killpg", None)
+    if sigkill is None or killpg is None:
+        raise RuntimeError("signal.SIGKILL and os.killpg are required on Linux")
     process = subprocess.Popen(
         [sys.executable, str(RUNNER), str(config_path)],
         cwd=ROOT, env=environment, start_new_session=True,
@@ -88,11 +92,11 @@ def _probe(directory, config, *, watchdog=15):
         for identity in reversed(list(_identities(directory).values())):
             if _same_live_process(identity):
                 try:
-                    os.kill(identity[0], signal.SIGKILL)
+                    os.kill(identity[0], sigkill)
                 except ProcessLookupError:
                     pass
         try:
-            os.killpg(process.pid, signal.SIGKILL)
+            killpg(process.pid, sigkill)
         except ProcessLookupError:
             pass
         process.wait(timeout=5)

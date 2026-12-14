@@ -121,8 +121,11 @@ def test_cstlinter_rejects_nonexistent_path(tmp_path: Path, case: str) -> None:
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="POSIX mkfifo required")
 def test_cstlinter_rejects_unsuitable_path(tmp_path: Path) -> None:
     """Existing Path targets that are neither file nor directory should raise ValueError."""
+    mkfifo = getattr(os, "mkfifo", None)
+    if mkfifo is None:
+        raise RuntimeError("os.mkfifo is required when test is not skipped")
     fifo_path = tmp_path / "named_pipe"
-    os.mkfifo(fifo_path)
+    mkfifo(fifo_path)
     EBT(
         target=CstLinter(rules=[ForbidEvalRule()]).check,
         pre=WorldState(kwargs={"target": fifo_path}),
