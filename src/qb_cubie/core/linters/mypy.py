@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -25,6 +26,26 @@ def _validate_config_file(value: Any) -> Optional[str]:
     if isinstance(value, str):
         return validate_non_empty_str(value, "config_file")
     raise TypeError(f"STATE-GUARD: config_file must be a str, Path, or None; received {type(value).__name__}.")
+
+
+def _is_cross_drive(target: Path) -> bool:
+    """Return whether a filesystem target resides on a different drive than cwd."""
+    target_drive, _ = os.path.splitdrive(os.fspath(target))
+    if not target_drive:
+        return False
+    cwd_drive, _ = os.path.splitdrive(os.getcwd())
+    return target_drive.casefold() != cwd_drive.casefold()
+
+
+def _resolve_subprocess_cwd(target: Union[str, Path]) -> Optional[Path]:
+    """Return an existing target directory as cwd only for cross-drive Path targets."""
+    if not isinstance(target, Path) or not _is_cross_drive(target):
+        return None
+    if target.is_dir():
+        return target
+    if target.parent.is_dir():
+        return target.parent
+    return None
 
 
 class MyPy:
@@ -67,8 +88,9 @@ class MyPy:
 
     def check(self, target: Union[str, Path]) -> List["LinterDiagnostic"]:
         """Execute Mypy on a code string or filesystem path and return diagnostics."""
-        cmd = self._build_command(target)
-        process = self._execute_subprocess(cmd, target)
+        cwd = _resolve_subprocess_cwd(target)
+        cmd = self._build_command(target, cwd=cwd)
+        process = self._execute_subprocess(cmd, target, cwd=cwd)
         self._guard_process_success(process, cmd)
         try:
             diagnostics = self._parse_stdout(process.stdout)
@@ -78,17 +100,19 @@ class MyPy:
             raise self._process_error(process, cmd, "Error status without recognized error diagnostics")
         return diagnostics
 
-    def _build_command(self, target: Union[str, Path]) -> List[str]:
+    def _build_command(self, target: Union[str, Path], *, cwd: Optional[Path] = None) -> List[str]:
         """Construct the Mypy CLI command in canonical option order."""
         cmd = [*self._resolve_executable(), "--show-error-codes", "--no-error-summary"]
-        cmd.extend(self._option_flags())
+        cmd.extend(self._option_flags(cwd=cwd))
+        if cwd is not None:
+            cmd.append("--show-absolute-path")
         if self._excludes and isinstance(target, Path):
             for excl in sorted(self._excludes):
                 cmd.extend(["--exclude", f"(?i){re.escape(excl)}"])
         cmd.extend(self._extra_args)
         return cmd
 
-    def _option_flags(self) -> List[str]:
+    def _option_flags(self, *, cwd: Optional[Path] = None) -> List[str]:
         """Build configured Mypy CLI flags in deterministic order."""
         flags: List[str] = []
         if self._strict:
@@ -98,7 +122,8 @@ class MyPy:
         if self._check_untyped_defs:
             flags.append("--check-untyped-defs")
         if self._config_file is not None:
-            flags.extend(["--config-file", self._config_file])
+            config_path = os.path.abspath(self._config_file) if cwd is not None else self._config_file
+            flags.extend(["--config-file", config_path])
         return flags
 
     def _parse_stdout(self, stdout: str) -> List[LinterDiagnostic]:
@@ -130,12 +155,16 @@ class MyPy:
         return _ensure_installed("mypy", "QB_CUBIE_MYPY_PATH")
 
     @staticmethod
-    def _execute_subprocess(cmd: List[str], target: Union[str, Path]) -> subprocess.CompletedProcess[str]:
+    def _execute_subprocess(
+        cmd: List[str],
+        target: Union[str, Path],
+        *,
+        cwd: Optional[Path] = None,
+    ) -> subprocess.CompletedProcess[str]:
         """Execute the Mypy subprocess against an inline snippet or filesystem path."""
-        if isinstance(target, str):
-            cmd.extend(["-c", target])
-            return subprocess.run(cmd, text=True, capture_output=True, encoding="utf-8", errors="replace")
-        cmd.append(str(target))
+        cmd.extend(["-c", target] if isinstance(target, str) else [str(target)])
+        if cwd is not None:
+            return subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, encoding="utf-8", errors="replace")
         return subprocess.run(cmd, text=True, capture_output=True, encoding="utf-8", errors="replace")
 
     @staticmethod
