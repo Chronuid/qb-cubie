@@ -64,9 +64,11 @@ def simulated_mypy_process(
 
 def test_mypy_default_command_matches_explicit_default_options(
     simulated_mypy_process: Callable[..., list[list[str]]],
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Default MyPy() and explicit false/None options should produce the legacy CLI command."""
+    monkeypatch.chdir(tmp_path)
     clean_file = tmp_path / "clean.py"
     clean_file.write_text(CLEAN_SOURCE, encoding="utf-8")
     calls = simulated_mypy_process(0)
@@ -113,9 +115,11 @@ def test_mypy_default_command_matches_explicit_default_options(
 
 def test_mypy_warn_unreachable_and_check_untyped_defs_flag_order(
     simulated_mypy_process: Callable[..., list[list[str]]],
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """warn_unreachable and check_untyped_defs flags should precede -c and Path targets."""
+    monkeypatch.chdir(tmp_path)
     target_file = tmp_path / "sample.py"
     target_file.write_text(UNTYPED_CLEAN_SOURCE, encoding="utf-8")
     calls = simulated_mypy_process(0)
@@ -267,9 +271,11 @@ def test_mypy_single_options_produce_expected_cli_flags(
 
 def test_mypy_combined_options_preserve_canonical_order_and_sorted_excludes(
     simulated_mypy_process: Callable[..., list[list[str]]],
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """All options and sorted excludes should appear in canonical order before the Path target."""
+    monkeypatch.chdir(tmp_path)
     cfg = tmp_path / "mypy.ini"
     cfg.write_text("[mypy]\n", encoding="utf-8")
     target_file = tmp_path / "mod.py"
@@ -496,9 +502,11 @@ def test_mypy_real_subprocess_fail_closed_on_cli_or_format_errors(
 
 def test_mypy_command_escapes_regex_metacharacters_in_excludes(
     simulated_mypy_process: Callable[..., list[list[str]]],
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Mutant M-R7-04: MyPy should escape regex metacharacters like dots in DEFAULT_EXCLUDES."""
+    monkeypatch.chdir(tmp_path)
     target_dir = tmp_path / "pkg"
     target_dir.mkdir()
     calls = simulated_mypy_process(0)

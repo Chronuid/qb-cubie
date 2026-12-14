@@ -36,7 +36,9 @@ def process_result(monkeypatch):
     r"\\server\share\example.py", "/work/example.py", "relative/example.py",
 ], ids=["drive-backslash", "drive-slash", "drive-spaces", "unc", "posix", "relative"])
 @pytest.mark.parametrize("column", [None, 7], ids=["line-only", "line-and-column"])
-def test_file_diagnostics_keep_paths_locations_and_codes(tmp_path, process_result, path, column):
+def test_file_diagnostics_keep_paths_locations_and_codes(tmp_path, monkeypatch, process_result, path, column):
+    # Keep cwd on the tmp_path drive so Windows runners (repo on D:, temp on C:) do not trigger cross-drive cwd.
+    monkeypatch.chdir(tmp_path)
     source = tmp_path / "example.py"
     source.write_text('answer: int = "wrong"\n', encoding="utf-8")
     location = "12:" if column is None else f"12:{column}:"

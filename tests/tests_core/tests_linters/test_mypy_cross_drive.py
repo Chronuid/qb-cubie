@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import ntpath
 import os
+import posixpath
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 import pytest
@@ -16,6 +17,9 @@ from qb_cubie import AstLinter, LintWaiver, MyPy
 from qb_cubie.core.linters.waivers import apply_waivers
 
 pytestmark = pytest.mark.linter
+
+_ORIG_NT_SPLITDRIVE = ntpath.splitdrive
+_ORIG_OS_PATH = os.path
 
 CLEAN_SOURCE = "answer: int = 42\n"
 UNREACHABLE_SOURCE = "def dead() -> int:\n    return 1\n    x = 2\n"
@@ -59,11 +63,39 @@ def spy_mypy_subprocess(
     return configure
 
 
+class _OsPathProxy:
+    """Proxy os.path for MyPy tests without mutating global ntpath.splitdrive."""
+
+    def __init__(self, splitdrive_fn: Callable[[Any], tuple[Any, Any]]) -> None:
+        self.splitdrive = splitdrive_fn
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(_ORIG_OS_PATH, name)
+
+
+class _OsProxy:
+    """Proxy os inside qb_cubie.core.linters.mypy so pathlib and pytest keep real os.path."""
+
+    def __init__(self, splitdrive_fn: Callable[[Any], tuple[Any, Any]]) -> None:
+        self.path = _OsPathProxy(splitdrive_fn)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(os, name)
+
+
+def _is_abs_no_hook(raw: str) -> bool:
+    """Check path absoluteness without invoking a potentially patched os.path.isabs."""
+    if os.name == "posix":
+        return raw.startswith("/")
+    drv, tail = _ORIG_NT_SPLITDRIVE(raw)
+    return bool(drv and tail[:1] in ("/", "\\"))
+
+
 def _make_nt_splitdrive(
     mount_table: dict[Path, str],
     default_prefix: str = "D:",
 ) -> Callable[[Any], tuple[str, str] | tuple[bytes, bytes]]:
-    """Map POSIX roots to Windows drive or UNC prefixes and delegate to ntpath.splitdrive."""
+    """Map filesystem roots to Windows drive or UNC prefixes without recursing on ntpath."""
     mounts = [(os.fspath(root), win_prefix) for root, win_prefix in mount_table.items()]
 
     def fake_splitdrive(path: Any) -> tuple[str, str] | tuple[bytes, bytes]:
@@ -72,12 +104,23 @@ def _make_nt_splitdrive(
             return b"", raw
         for root, win_prefix in mounts:
             if raw == root or raw.startswith(root + os.sep):
-                return ntpath.splitdrive(win_prefix + raw[len(root) :])
-        if os.path.isabs(raw):
-            return ntpath.splitdrive(default_prefix + raw)
-        return ntpath.splitdrive(raw)
+                return _ORIG_NT_SPLITDRIVE(win_prefix + raw[len(root) :])
+        if _is_abs_no_hook(raw):
+            _, tail = _ORIG_NT_SPLITDRIVE(raw)
+            if not tail.startswith(("/", "\\")):
+                tail = os.sep + tail
+            return _ORIG_NT_SPLITDRIVE(default_prefix + tail)
+        return _ORIG_NT_SPLITDRIVE(raw)
 
     return fake_splitdrive
+
+
+def _patch_mypy_splitdrive(
+    monkeypatch: pytest.MonkeyPatch,
+    splitdrive_fn: Callable[[Any], tuple[Any, Any]],
+) -> None:
+    """Bind splitdrive only on MyPy's os proxy so global ntpath and pathlib stay intact."""
+    monkeypatch.setattr("qb_cubie.core.linters.mypy.os", _OsProxy(splitdrive_fn))
 
 
 # --- M1: Cross-drive directory target ---
@@ -96,7 +139,7 @@ def test_cross_drive_directory_target_sets_cwd_to_target(
     target.mkdir(parents=True)
 
     monkeypatch.chdir(caller_dir)
-    monkeypatch.setattr(os.path, "splitdrive", _make_nt_splitdrive({c_drive: "C:"}, "D:"))
+    _patch_mypy_splitdrive(monkeypatch, _make_nt_splitdrive({c_drive: "C:"}, "D:"))
     calls = spy_mypy_subprocess()
 
     diagnostics = MyPy(executable="mypy-test-double").check(target)
@@ -126,7 +169,7 @@ def test_cross_drive_file_target_sets_cwd_to_parent(
     target.write_text(CLEAN_SOURCE, encoding="utf-8")
 
     monkeypatch.chdir(caller_dir)
-    monkeypatch.setattr(os.path, "splitdrive", _make_nt_splitdrive({c_drive: "C:"}, "D:"))
+    _patch_mypy_splitdrive(monkeypatch, _make_nt_splitdrive({c_drive: "C:"}, "D:"))
     calls = spy_mypy_subprocess()
 
     diagnostics = MyPy(executable="mypy-test-double").check(target)
@@ -154,7 +197,7 @@ def test_cross_drive_nonexistent_target_and_parent_omits_cwd(
     target = c_drive / "missing" / "bad.py"
 
     monkeypatch.chdir(caller_dir)
-    monkeypatch.setattr(os.path, "splitdrive", _make_nt_splitdrive({c_drive: "C:"}, "D:"))
+    _patch_mypy_splitdrive(monkeypatch, _make_nt_splitdrive({c_drive: "C:"}, "D:"))
     calls = spy_mypy_subprocess()
 
     diagnostics = MyPy(executable="mypy-test-double").check(target)
@@ -181,7 +224,7 @@ def test_same_drive_case_insensitive_windows_omits_cwd(
     target.mkdir(parents=True)
 
     monkeypatch.chdir(caller_dir)
-    monkeypatch.setattr(os.path, "splitdrive", _make_nt_splitdrive({c_lower: "c:"}, "C:"))
+    _patch_mypy_splitdrive(monkeypatch, _make_nt_splitdrive({c_lower: "c:"}, "C:"))
     calls = spy_mypy_subprocess()
 
     diagnostics = MyPy(executable="mypy-test-double").check(target)
@@ -197,11 +240,14 @@ def test_same_drive_case_insensitive_windows_omits_cwd(
 
 def test_posix_same_drive_omits_cwd_and_preserves_command(
     spy_mypy_subprocess: Callable[..., list[SubprocessCall]],
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Mutant M5: POSIX targets should omit cwd and keep the CLI command byte-identical."""
     pkg = tmp_path / "pkg"
     pkg.mkdir()
+    monkeypatch.chdir(tmp_path)
+    _patch_mypy_splitdrive(monkeypatch, posixpath.splitdrive)
     calls = spy_mypy_subprocess()
 
     diagnostics = MyPy(executable="mypy-test-double").check(pkg)
@@ -229,7 +275,7 @@ def test_inline_string_target_never_sets_cwd(
     caller_dir = tmp_path / "d_repo"
     caller_dir.mkdir()
     monkeypatch.chdir(caller_dir)
-    monkeypatch.setattr(os.path, "splitdrive", _make_nt_splitdrive({}, "D:"))
+    _patch_mypy_splitdrive(monkeypatch, _make_nt_splitdrive({}, "D:"))
     calls = spy_mypy_subprocess()
 
     diagnostics = MyPy(executable="mypy-test-double").check(CLEAN_SOURCE)
@@ -260,7 +306,7 @@ def test_cross_drive_absolutizes_relative_config_file_only_on_switch(
 
     monkeypatch.chdir(caller_dir)
     expected_abs_config = os.path.abspath("configs/mypy.ini")
-    monkeypatch.setattr(os.path, "splitdrive", _make_nt_splitdrive({cross_root: "C:"}, "D:"))
+    _patch_mypy_splitdrive(monkeypatch, _make_nt_splitdrive({cross_root: "C:"}, "D:"))
     calls = spy_mypy_subprocess()
 
     linter = MyPy(executable="mypy-test-double", config_file="configs/mypy.ini")
@@ -308,7 +354,7 @@ def test_cross_drive_real_mypy_loads_relative_config_and_resolves_waivers(
         return real_run(*args, **kwargs)
 
     monkeypatch.chdir(caller_dir)
-    monkeypatch.setattr(os.path, "splitdrive", _make_nt_splitdrive({target_root: "C:"}, "D:"))
+    _patch_mypy_splitdrive(monkeypatch, _make_nt_splitdrive({target_root: "C:"}, "D:"))
     monkeypatch.setattr("qb_cubie.core.linters.mypy.subprocess.run", recording_run)
 
     linter = AstLinter(
@@ -353,6 +399,7 @@ def test_same_drive_does_not_pass_cwd_kwarg_to_strict_mock(
     """Mutant M9: Same-drive and inline runs must omit cwd so strict mocks without cwd keep working."""
     pkg = tmp_path / "pkg"
     pkg.mkdir()
+    monkeypatch.chdir(tmp_path)
     calls: list[list[str]] = []
 
     def strict_run(
@@ -394,11 +441,7 @@ def test_unc_share_target_detected_as_cross_drive(
     target.mkdir(parents=True)
 
     monkeypatch.chdir(caller_dir)
-    monkeypatch.setattr(
-        os.path,
-        "splitdrive",
-        _make_nt_splitdrive({unc_root: r"\\server\share"}, "C:"),
-    )
+    _patch_mypy_splitdrive(monkeypatch, _make_nt_splitdrive({unc_root: r"\\server\share"}, "C:"))
     calls = spy_mypy_subprocess()
 
     diagnostics = MyPy(executable="mypy-test-double").check(target)
@@ -423,7 +466,7 @@ def test_relative_windows_target_treated_as_same_drive(
     target = Path("src/pkg")
 
     monkeypatch.chdir(caller_dir)
-    monkeypatch.setattr(os.path, "splitdrive", _make_nt_splitdrive({}, "D:"))
+    _patch_mypy_splitdrive(monkeypatch, _make_nt_splitdrive({}, "D:"))
     calls = spy_mypy_subprocess()
 
     diagnostics = MyPy(executable="mypy-test-double").check(target)
@@ -432,3 +475,32 @@ def test_relative_windows_target_treated_as_same_drive(
     assert len(calls) == 1
     assert "cwd" not in calls[0].kwargs
     assert "--show-absolute-path" not in calls[0].cmd
+
+
+# --- M12: Proxy isolation and recursion safety for Windows ntpath.splitdrive ---
+
+
+def test_fake_splitdrive_avoids_ntpath_recursion_and_global_mutation(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Mutant M12: Cross-drive test helper must not recurse or mutate global ntpath.splitdrive."""
+    caller_dir = tmp_path / "caller"
+    caller_dir.mkdir()
+    c_drive = tmp_path / "c_drive"
+    c_drive.mkdir()
+    monkeypatch.chdir(caller_dir)
+
+    fake = _make_nt_splitdrive({c_drive: "C:"}, "D:")
+    _patch_mypy_splitdrive(monkeypatch, fake)
+
+    from qb_cubie.core.linters import mypy as mypy_module
+
+    assert ntpath.splitdrive(r"C:\pkg") == ("C:", r"\pkg")
+    assert PureWindowsPath("C:/pkg").with_suffix(".py") == PureWindowsPath("C:/pkg.py")
+    assert mypy_module.os.path.abspath("mypy.ini") == os.path.abspath("mypy.ini")
+
+    monkeypatch.setattr(ntpath, "splitdrive", fake)
+    assert fake(c_drive / "pkg") == ("C:", os.sep + "pkg")
+    assert fake(caller_dir)[0] == "D:"
+    assert fake("rel/pkg") == ("", "rel/pkg")

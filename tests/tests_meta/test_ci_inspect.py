@@ -847,11 +847,12 @@ def test_s13_clean_help_and_non_negative_duration(capsys: pytest.CaptureFixture[
 
 
 def test_s14_direct_script_executability() -> None:
-    """S14: scripts/inspect_ci.py starts with python3 shebang, has +x bit, and runs directly with --help."""
+    """S14: scripts/inspect_ci.py starts with python3 shebang, has +x bit, and runs directly on POSIX."""
     first_line = SCRIPT_PATH.read_text(encoding="utf-8").splitlines()[0]
     assert first_line == "#!/usr/bin/env python3"
     assert os.access(SCRIPT_PATH, os.X_OK), f"{SCRIPT_PATH} must be executable (+x)"
-    proc = subprocess.run([str(SCRIPT_PATH), "--help"], capture_output=True, text=True, timeout=10, check=False)
+    command = [str(SCRIPT_PATH), "--help"] if os.name == "posix" else [sys.executable, str(SCRIPT_PATH), "--help"]
+    proc = subprocess.run(command, capture_output=True, text=True, timeout=10, check=False)
     assert proc.returncode == 0
     assert proc.stderr == ""
     assert "summary" in proc.stdout.lower()

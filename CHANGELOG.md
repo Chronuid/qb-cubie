@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert.
 
+## [0.1.8] - 2026-12-14
+
+> **Hinweis zum Release-Status:** In `v0.1.7` deckte die `windows-2022`-CI-Matrix einen Windows-spezifischen `RecursionError` (`INTERNALERROR` in `test_mypy_cross_drive.py` durch `ntpath.splitdrive`-Rekursion) sowie `C:`/`D:`-`tmp_path`-Mock-Fehler auf, wodurch `v0.1.7` nicht auf PyPI veröffentlicht wurde. Mit [`docs/misc/runs/RUN-005.md`](./docs/misc/runs/RUN-005.md) wurde versucht, diesen entdeckten Recursion-Bug und die begleitenden Windows-Test-Regressionen zu beheben; die finale CI-Bestätigung auf `windows-2022` erfolgt mit dem Release-Push.
+
+### Fixed
+- **Windows-`RecursionError` (`ntpath.splitdrive`) & `C:`/`D:`-`tmp_path`-Mocks in `MyPy`-Tests (`RUN-005`):**
+  - [`tests/tests_core/tests_linters/test_mypy_cross_drive.py`](./tests/tests_core/tests_linters/test_mypy_cross_drive.py), [`tests/tests_core/tests_linters/test_mypy_analysis_integrity.py`](./tests/tests_core/tests_linters/test_mypy_analysis_integrity.py) und [`tests/tests_core/tests_linters/test_mypy_options.py`](./tests/tests_core/tests_linters/test_mypy_options.py) so angepasst, dass `splitdrive`-Monkeypatches unter Windows nicht rekursiv auf `ntpath.splitdrive` laufen und `tmp_path`-/Cross-Drive-Simulationen deterministisch funktionieren.
+- **CI-Inspektionstests (`RUN-005`):**
+  - [`tests/tests_meta/test_ci_inspect.py`](./tests/tests_meta/test_ci_inspect.py) aktualisiert.
+
+### Documentation
+- [`CI_PLATFORM_STATUS.md`](./CI_PLATFORM_STATUS.md), [`KNOWN_ISSUES.md`](./KNOWN_ISSUES.md) und [`docs/misc/runs/RUN-005.md`](./docs/misc/runs/RUN-005.md) auf den Stand der `RUN-005`-Analyse und -Fixes aktualisiert.
+- Aktive Versions- und Wheel-Referenzen auf `0.1.8` angehoben.
+
 ## [0.1.7] - 2026-12-14
 
 ### Added
