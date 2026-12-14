@@ -2,17 +2,18 @@
 
 from collections import deque
 import os
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePath, PureWindowsPath
 import re
 import time
 import types
-from typing import Any, Callable, Optional, Set, Union, get_args, get_origin
+from typing import Any, Callable, Optional, Set, TypeVar, Union, get_args, get_origin
 
 from ._execution import RemoteException, exception_details, qualified_name
 from ._files import same_contents
 from .protocols import EvaluationTrace, ExceptionExpectation, UNSPECIFIED, WorldState
 
 _MAX_SYMLINK_DEPTH = 40
+_PathT = TypeVar("_PathT", bound=PurePath)
 
 
 def evaluate_step(
@@ -175,6 +176,18 @@ def _confine_fs_path(outcome_root: Path, root_resolved: Path, relative: Any) -> 
     return outcome_root / raw
 
 
+def _strip_extended_length_prefix(path: _PathT) -> _PathT:
+    """Remove a Windows extended-length prefix when the result remains absolute."""
+    raw = str(path)
+    if raw[:8].upper() == "\\\\?\\UNC\\":
+        stripped = type(path)("\\\\" + raw[8:])
+    elif raw.startswith("\\\\?\\"):
+        stripped = type(path)(raw[4:])
+    else:
+        return path
+    return stripped if stripped.is_absolute() else path
+
+
 def _follow_confined_link(
     candidate: Path, current: Path, root_resolved: Path, raw: str, pending: deque[str], followed: int,
 ) -> tuple[Path, int]:
@@ -182,12 +195,13 @@ def _follow_confined_link(
     followed += 1
     if followed > _MAX_SYMLINK_DEPTH:
         raise ValueError(f"STATE-GUARD: Invalid post.fs path '{raw}': symlink loop or excessive link depth.")
-    link = candidate.readlink()
+    link = _strip_extended_length_prefix(candidate.readlink())
+    root = _strip_extended_length_prefix(root_resolved)
     if link.anchor:
-        if not link.is_absolute() or not link.is_relative_to(root_resolved):
+        if not link.is_absolute() or not link.is_relative_to(root):
             raise ValueError(f"STATE-GUARD: Invalid post.fs path '{raw}': symlink escapes workspace.")
         current = root_resolved
-        parts = link.relative_to(root_resolved).parts
+        parts = link.relative_to(root).parts
     else:
         parts = link.parts
     pending.extendleft(reversed(parts))
@@ -196,10 +210,11 @@ def _follow_confined_link(
 
 def _resolve_confined_junction(candidate: Path, root_resolved: Path, raw: str) -> Path:
     """Resolve a Windows junction and reject any target outside root_resolved."""
-    resolved = candidate.resolve() if candidate.is_junction() else candidate
-    if not resolved.is_relative_to(root_resolved):
+    resolved = _strip_extended_length_prefix(candidate.resolve() if candidate.is_junction() else candidate)
+    root = _strip_extended_length_prefix(root_resolved)
+    if not resolved.is_relative_to(root):
         raise ValueError(f"STATE-GUARD: Invalid post.fs path '{raw}': junction escapes workspace.")
-    return resolved
+    return root_resolved / resolved.relative_to(root)
 
 
 def evaluate_fs(expected_fs: dict[str, Any], outcome_fs: Optional[str], fs_ignores: Set[str]) -> Optional[dict[str, Any]]:
