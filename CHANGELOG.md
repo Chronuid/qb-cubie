@@ -2,6 +2,22 @@
 
 Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert.
 
+## [0.1.9] - 2026-12-14
+
+> **Hinweis zum Release-Status:** In `v0.1.8` bestanden unter `windows-2022` erstmals sämtliche Fast-Tests in CI Step `7` (`2845 passed`), während CI Step `8` (`Run slow repository tests`) in `tests/test_lint.py::test_all_tests_lint[mypy]` `6` `attr-defined`-Diagnosen auf POSIX-exklusiven Symbolen (`signal.SIGKILL` inkl. `maybe "SIGILL"?`, `os.killpg`, `os.mkfifo`) aufdeckte und den PyPI-Release von `v0.1.8` blockierte. Mit `RUN-006` wurden diese `4` POSIX-Testmodule gehärtet und ein Cross-Platform-MyPy-Gate für `tests/` ergänzt; die finale `windows-2022`-CI-Bestätigung inklusive Step `8` erfolgt mit dem Release-Push.
+
+### Added
+- **Cross-Platform-MyPy-Gate für `tests/` (`RUN-006`):**
+  - [`tests/test_lint.py`](./tests/test_lint.py) prüft über `test_all_tests_mypy_cross_platform` (`linux`, `darwin`, `win32`) die gesamte Testsuite mit identischen `MyPy`-Flags (`--warn-unreachable`, `--check-untyped-defs`, `--warn-unused-ignores`) und `ALL_TESTS_EXCLUDES` plattformübergreifend.
+
+### Fixed
+- **Windows-MyPy-`attr-defined`-Diagnosen auf POSIX-Symbolen in `tests/` (`RUN-006`):**
+  - [`tests/tests_core/tests_arenas/test_ebt_resource_limits.py`](./tests/tests_core/tests_arenas/test_ebt_resource_limits.py), [`tests/tests_user_workflows/test_quality_gate.py`](./tests/tests_user_workflows/test_quality_gate.py), [`tests/tests_core/tests_linters/test_linter_cst.py`](./tests/tests_core/tests_linters/test_linter_cst.py) und [`tests/tests_core/tests_linters/test_meta_gate_rules.py`](./tests/tests_core/tests_linters/test_meta_gate_rules.py) lösen `signal.SIGKILL`, `os.killpg` und `os.mkfifo` nun per Laufzeit-`getattr(..., None)`-Capability-Prüfung mit Fail-Loud-`RuntimeError`-Guards (und `0` Inline-Suppressions) auf.
+
+### Documentation
+- [`CI_PLATFORM_STATUS.md`](./CI_PLATFORM_STATUS.md), [`KNOWN_ISSUES.md`](./KNOWN_ISSUES.md) sowie das archivierte Audit-Protokoll [`docs/misc/lake/GREEN_AUDIT_RUN-006.md`](./docs/misc/lake/GREEN_AUDIT_RUN-006.md) auf den Stand von `RUN-006` aktualisiert.
+- Aktive Versions- und Wheel-Referenzen auf `0.1.9` angehoben.
+
 ## [0.1.8] - 2026-12-14
 
 > **Hinweis zum Release-Status:** In `v0.1.7` deckte die `windows-2022`-CI-Matrix einen Windows-spezifischen `RecursionError` (`INTERNALERROR` in `test_mypy_cross_drive.py` durch `ntpath.splitdrive`-Rekursion) sowie `C:`/`D:`-`tmp_path`-Mock-Fehler auf, wodurch `v0.1.7` nicht auf PyPI veröffentlicht wurde. Mit [`docs/misc/runs/RUN-005.md`](./docs/misc/runs/RUN-005.md) wurde versucht, diesen entdeckten Recursion-Bug und die begleitenden Windows-Test-Regressionen zu beheben; die finale CI-Bestätigung auf `windows-2022` erfolgt mit dem Release-Push.
