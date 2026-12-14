@@ -2,6 +2,29 @@
 
 Alle nennenswerten Änderungen an `qb-cubie` werden in dieser Datei dokumentiert.
 
+## [0.1.7] - 2026-12-14
+
+### Added
+- **Agentenfreundliches CI-Log-Inspektionsskript (`RUN-002` / `RUN-003`):**
+  - Neues Skript [`scripts/inspect_ci.py`](./scripts/inspect_ci.py) zur strukturierten Auswertung von GitHub-Actions-CI-Läufen inklusive Zero-Flag-Defaults, direkter Ausführbarkeit und Offline-Vertragstests in [`tests/tests_meta/test_ci_inspect.py`](./tests/tests_meta/test_ci_inspect.py).
+
+### Changed
+- **Testsuite-Hygiene, Linter-Abdeckung & Marker-Topologie (`RUN-001`):**
+  - Marker-Topologie-Auto-Tagging korrigiert und vertraglich abgesichert (`RUN-001-1`).
+  - 13 vakuose `EBT`-Pässe sowie den `RBT`-Offline-Check gehärtet (`RUN-001-2`).
+  - Ruff-, Pylint- und MyPy-Hygiene über `tests/**` bereinigt und die Abdeckung von [`tests/test_lint.py`](./tests/test_lint.py) erweitert (`RUN-001-3a` / `RUN-001-3b`).
+  - Ursprüngliche Tests domänenorientiert umbenannt, Experimente weiter entkoppelt, Altberichte archiviert und `EBT`-Testzeremonie vereinfacht (`RUN-001-4`).
+
+### Fixed
+- **`MyPy`-Adapter unter Windows bei Cross-Drive-Pfaden (`RUN-004-1`):**
+  - [`src/qb_cubie/core/linters/mypy.py`](./src/qb_cubie/core/linters/mypy.py) setzt bei Pfaden auf unterschiedlichen Windows-Laufwerksbuchstaben (`ValueError` bei `os.path.relpath`) das Arbeitsverzeichnis (`cwd`) sauber auf das Zielverzeichnis; abgesichert in [`tests/tests_core/tests_linters/test_mypy_cross_drive.py`](./tests/tests_core/tests_linters/test_mypy_cross_drive.py).
+- **`post.fs`-Confinement mit Windows-Extended-Length-Präfixen (`RUN-004-2`):**
+  - [`src/qb_cubie/core/_ebt_evaluation.py`](./src/qb_cubie/core/_ebt_evaluation.py) entfernt Windows-Extended-Length-Präfixe (`\\?\` / `\\?\UNC\`) bei der Pfad-Confinement-Prüfung in `post.fs`; abgesichert in [`tests/tests_core/tests_ebt/test_ebt_post_fs_confinement_windows.py`](./tests/tests_core/tests_ebt/test_ebt_post_fs_confinement_windows.py).
+
+### Documentation
+- [`CI_PLATFORM_STATUS.md`](./CI_PLATFORM_STATUS.md), [`KNOWN_ISSUES.md`](./KNOWN_ISSUES.md) und [`docs/core/GUIDE_Linter.md`](./docs/core/GUIDE_Linter.md) auf den Stand von `RUN-002` bis `RUN-004-2` aktualisiert; Reparatur-Lessons (`P1`–`P11`) sowie `BUG-013` dokumentiert (`RUN-001-5`).
+- Aktive Versions- und Wheel-Referenzen auf `0.1.7` angehoben.
+
 ## [0.1.6] - 2026-12-07
 
 > **Hinweis zum Release-Status:** Die `v0.1.6` wurde **nicht auf PyPI veröffentlicht**, da die CI-Matrix einen Windows-spezifischen Bug aufgedeckt hat. Das ist zwar ärgerlich, zugleich aber ein positives Signal: Der Fund zeigt, dass unsere jüngsten Umbauten am GitHub-Workflow (insbesondere das harte CI-Matrix-Gate vor dem PyPI-Publish) genau so greifen, wie sie greifen sollten.
