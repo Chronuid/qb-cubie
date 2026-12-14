@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Agent-friendly GitHub Actions CI inspector using gh api instead of gh run view."""
 
 from __future__ import annotations
@@ -25,6 +26,13 @@ _SECRET_RES = (
     (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b"), "[REDACTED]"),
 )
 _AUTH_HINTS = ("gh auth login", "not logged into", "http 401", "authentication failed")
+_COMMON_FLAGS: tuple[tuple[str, dict[str, Any]], ...] = (("--repo", {"default": None}), ("--format", {"choices": ("text", "json"), "default": "text"}), ("--max-lines", {"type": int, "default": 120}), ("--max-chars", {"type": int, "default": 16000}), ("--timeout", {"type": int, "default": 30}))
+_SUBCMD_SPECS: dict[str, tuple[tuple[str, dict[str, Any]], ...]] = {
+    "runs": (("--limit", {"type": int, "default": 10}), *(("--" + k, {"default": None}) for k in ("branch", "workflow", "status", "conclusion", "sha"))),
+    "summary": (("--run", {"default": None}), ("--failed-run", {"action": "store_true"})),
+    "failures": (("--run", {"default": None}), ("--job", {"default": None}), ("--no-dedup", {"action": "store_true"})),
+    "log": (*(("--" + k, {"default": None}) for k in ("job", "run", "step", "grep", "lines")), ("--failed-run", {"action": "store_true"}), ("--context", {"type": int, "default": 0}), ("--tail", {"type": int, "default": None}), ("--head", {"type": int, "default": None}), ("--keep-timestamps", {"action": "store_true"}), ("--raw", {"action": "store_true"})),
+}
 
 
 class InspectError(Exception):
@@ -103,66 +111,57 @@ def main(argv: Sequence[str] | None = None, *, transport: GhTransport | None = N
     """Run the CLI and return a deterministic exit code (0=ok, 1=API/missing, 2=input/auth)."""
     handlers = {"runs": _cmd_runs, "summary": _cmd_summary, "failures": _cmd_failures, "log": _cmd_log}
     try:
-        ns = _parse_args(argv)
+        if (ns := _parse_args(argv)) is None:
+            return 0
         _validate_args(ns)
-        if ns.repo is not None:
-            repo = parse_repo_slug(ns.repo)
-        else:
+        raw_repo = ns.repo
+        if raw_repo is None:
             p = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True, timeout=10, check=False)
             if p.returncode != 0 or not p.stdout.strip():
                 raise InspectError("could not resolve git origin remote; pass --repo owner/repo", exit_code=2)
-            repo = parse_repo_slug(p.stdout.strip())
-        gh = transport if transport is not None else _make_gh_transport(ns.timeout)
-        return handlers[ns.command](ns, repo, gh)
+            raw_repo = p.stdout.strip()
+        return handlers[ns.command](ns, parse_repo_slug(raw_repo), transport or _make_gh_transport(ns.timeout))
     except InspectError as exc:
         print(f"error: {redact_secrets(str(exc))}", file=sys.stderr)
         return exc.exit_code
     except (FileNotFoundError, ValueError, re.error) as exc:
-        prefix = "gh CLI not found: " if isinstance(exc, FileNotFoundError) else ""
-        print(f"error: {prefix}{redact_secrets(str(exc))}", file=sys.stderr)
+        print(f"error: {'gh CLI not found: ' if isinstance(exc, FileNotFoundError) else ''}{redact_secrets(str(exc))}", file=sys.stderr)
         return 2
 
 
-def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
-    """Build and execute the CLI argument parser with shared flags."""
+def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace | None:
+    """Build and execute the CLI argument parser with default summary routing."""
     common = argparse.ArgumentParser(add_help=False)
-    for flag, kw in (("--repo", {"default": None}), ("--format", {"choices": ("text", "json"), "default": "text"}), ("--max-lines", {"type": int, "default": 120}), ("--max-chars", {"type": int, "default": 16000}), ("--timeout", {"type": int, "default": 30})):
+    for flag, kw in _COMMON_FLAGS:
         common.add_argument(flag, **kw)
-    parser = argparse.ArgumentParser(prog="inspect_ci.py", description="Inspect GitHub Actions CI via gh api.")
+    parser = argparse.ArgumentParser(prog="inspect_ci.py", description="Inspect GitHub Actions CI via gh api (default command: summary on latest run).")
     sub = parser.add_subparsers(dest="command", required=True)
-    specs: dict[str, tuple[tuple[str, dict[str, Any]], ...]] = {
-        "runs": (("--limit", {"type": int, "default": 10}), *(("--" + k, {"default": None}) for k in ("branch", "workflow", "status", "conclusion", "sha"))),
-        "summary": (("--run", {"default": None}), ("--failed-run", {"action": "store_true"})),
-        "failures": (("--run", {"default": None}), ("--job", {"default": None}), ("--no-dedup", {"action": "store_true"})),
-        "log": (("--job", {"required": True}), *(("--" + k, {"default": None}) for k in ("run", "step", "grep", "lines")), ("--context", {"type": int, "default": 0}), ("--tail", {"type": int, "default": None}), ("--head", {"type": int, "default": None}), ("--keep-timestamps", {"action": "store_true"}), ("--raw", {"action": "store_true"})),
-    }
-    for name, opts in specs.items():
+    for name, opts in _SUBCMD_SPECS.items():
         sp = sub.add_parser(name, parents=[common])
         for flag, kwargs in opts:
             sp.add_argument(flag, **kwargs)
+    tokens = list(sys.argv[1:] if argv is None else argv)
+    if not tokens or (tokens[0].startswith("-") and tokens[0] not in ("-h", "--help")):
+        tokens = ["summary", *tokens]
     try:
-        return parser.parse_args(list(argv) if argv is not None else None)
+        return parser.parse_args(tokens)
     except SystemExit as exc:
+        if exc.code == 0:
+            return None
         raise InspectError("invalid CLI arguments", exit_code=exc.code if isinstance(exc.code, int) else 2) from exc
 
 
 def _validate_args(ns: argparse.Namespace) -> None:
     """Validate CLI inputs before any transport call is executed."""
-    for name in ("max_lines", "max_chars", "timeout"):
-        validate_positive_int(name.replace("_", "-"), getattr(ns, name))
+    for name in ("max_lines", "max_chars", "timeout", "run", "limit", "tail", "head"):
+        if (val := getattr(ns, name, None)) is not None:
+            validate_positive_int(name.replace("_", "-"), val)
     if ns.repo is not None:
         parse_repo_slug(ns.repo)
-    if getattr(ns, "run", None) is not None:
-        validate_positive_int("run", ns.run)
-    if ns.command == "runs":
-        validate_positive_int("limit", ns.limit)
     if ns.command != "log":
         return
-    if not str(ns.job).strip() or ns.context < 0:
+    if (ns.job is not None and not str(ns.job).strip()) or ns.context < 0:
         raise ValueError("job must be non-empty and context must be >= 0")
-    for name in ("tail", "head"):
-        if getattr(ns, name) is not None:
-            validate_positive_int(name, getattr(ns, name))
     if ns.grep is not None:
         re.compile(ns.grep)
     if ns.lines is not None:
@@ -212,12 +211,7 @@ def _cmd_failures(ns: argparse.Namespace, repo: str, gh: GhTransport) -> int:
 
 def _cmd_log(ns: argparse.Namespace, repo: str, gh: GhTransport) -> int:
     """Fetch and slice a single job log by step, grep, range, head, or tail."""
-    if ns.job.isdigit() and ns.step is None:
-        jid = validate_positive_int("job", ns.job)
-        job = JobSummary(jid, str(jid), "", "", None, None, ())
-    else:
-        run = _resolve_run(repo, gh, run_id=ns.run, failed_only=False)
-        job = _match_item(_fetch_jobs(repo, int(run["id"]), gh), ns.job, lambda j: j.job_id, lambda j: j.name, "job")
+    job = _resolve_log_job(ns, repo, gh)
     raw = _gh_api_text(gh, f"repos/{repo}/actions/jobs/{job.job_id}/logs")
     if ns.raw:
         sys.stdout.write(raw)
@@ -232,10 +226,23 @@ def _cmd_log(ns: argparse.Namespace, repo: str, gh: GhTransport) -> int:
     return 0
 
 
+def _resolve_log_job(ns: argparse.Namespace, repo: str, gh: GhTransport) -> JobSummary:
+    """Resolve a numeric job ID directly or select a job from the target run."""
+    if ns.job is not None and ns.job.isdigit():
+        jid = validate_positive_int("job", ns.job)
+        return _parse_job(_gh_api_json(gh, f"repos/{repo}/actions/jobs/{jid}")) if ns.step else JobSummary(jid, str(jid), "", "", None, None, ())
+    run = _resolve_run(repo, gh, run_id=ns.run, failed_only=ns.failed_run)
+    jobs = _fetch_jobs(repo, int(run["id"]), gh)
+    if ns.job is not None:
+        return _match_item(jobs, ns.job, lambda j: j.job_id, lambda j: j.name, "job")
+    if not jobs:
+        raise InspectError("no jobs found in run", exit_code=1)
+    return next((j for j in jobs if j.conclusion == "failure"), jobs[0])
+
+
 def parse_repo_slug(raw: str) -> str:
     """Normalize a GitHub HTTPS/SSH URL or owner/repo string into owner/repo."""
-    match = _REPO_URL_RE.match(raw.strip())
-    slug = match.group(1) if match else raw.strip()
+    slug = match.group(1) if (match := _REPO_URL_RE.match(raw.strip())) else raw.strip()
     if not _REPO_SLUG_RE.match(slug) or ".." in slug.split("/"):
         raise ValueError(f"invalid GitHub repository slug: {raw!r}")
     return slug
@@ -262,12 +269,7 @@ def redact_secrets(text: str) -> str:
 def normalize_log(raw: bytes | str) -> list[LogLine]:
     """Strip BOM, CRLF, and ANSI codes while preserving line numbers and UTC timestamps."""
     text = (raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else raw).removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
-    result: list[LogLine] = []
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        clean = _ANSI_RE.sub("", line)
-        match = _TS_RE.match(clean)
-        result.append(LogLine(lineno, match.group(1), match.group(2) or "") if match else LogLine(lineno, None, clean))
-    return result
+    return [LogLine(i, m.group(1), m.group(2) or "") if (m := _TS_RE.match(c)) else LogLine(i, None, c) for i, line in enumerate(text.splitlines(), 1) for c in (_ANSI_RE.sub("", line),)]
 
 
 def parse_step_info(raw: Mapping[str, Any]) -> StepInfo:
@@ -281,11 +283,9 @@ def slice_step_lines(lines: Sequence[LogLine], steps: Sequence[StepInfo], select
     start, end = _parse_iso_utc(step.started_at), _parse_iso_utc(step.completed_at)
     if start is not None and end is not None:
         lo, hi = start - timedelta(seconds=1), end + timedelta(seconds=1)
-        idxs = [i for i, l in enumerate(lines) if (ts := _parse_iso_utc(l.timestamp)) and lo <= ts <= hi]
-        if idxs:
+        if idxs := [i for i, l in enumerate(lines) if (ts := _parse_iso_utc(l.timestamp)) and lo <= ts <= hi]:
             return step, list(lines[idxs[0] : idxs[-1] + 1])
-    needle = step.name.lower()
-    idx = next((i for i, l in enumerate(lines) if l.text.startswith("##[group]") and needle in l.text.lower()), None)
+    idx = next((i for i, l in enumerate(lines) if l.text.startswith("##[group]") and step.name.lower() in l.text.lower()), None)
     if idx is None:
         return step, []
     out = [lines[idx]]
@@ -307,8 +307,7 @@ def extract_job_failures(job: JobSummary, lines: Sequence[LogLine]) -> list[Fail
             scope = sliced or scope
         except InspectError:
             pass
-    pytest_groups = _extract_pytest_groups(job, scope)
-    if pytest_groups:
+    if pytest_groups := _extract_pytest_groups(job, scope):
         return pytest_groups
     errors = [l.text for l in scope if l.text.startswith("##[error]")]
     tail = [l.text for l in scope[-10:] if l.text]
@@ -330,8 +329,7 @@ def apply_budget(lines: Sequence[str], *, max_lines: int, max_chars: int, keep_t
     validate_positive_int("max_lines", max_lines)
     validate_positive_int("max_chars", max_chars)
     total = len(lines)
-    candidate = list(lines[-max_lines:] if keep_tail else lines[:max_lines])
-    ordered = list(reversed(candidate)) if keep_tail else candidate
+    ordered = list(reversed(lines[-max_lines:])) if keep_tail else list(lines[:max_lines])
     kept: list[str] = []
     used, trimmed = 0, False
     for line in ordered:
@@ -339,11 +337,10 @@ def apply_budget(lines: Sequence[str], *, max_lines: int, max_chars: int, keep_t
         if used + extra <= max_chars:
             kept.append(line)
             used += extra
-        else:
-            if not kept:
-                kept.append(line[:max_chars])
-                trimmed = True
-            break
+            continue
+        if not kept:
+            kept, trimmed = [line[:max_chars]], True
+        break
     final = tuple(reversed(kept) if keep_tail else kept)
     return BudgetedLines(final, (total - len(final)) > 0 or trimmed, total - len(final), total)
 
@@ -383,12 +380,10 @@ def _extract_pytest_groups(job: JobSummary, lines: Sequence[LogLine]) -> list[Fa
     errors = [l.text for l in lines if l.text.startswith("##[error]")]
     groups: list[FailureGroup] = []
     for line in lines:
-        match = _PYTEST_FAIL_RE.match(line.text)
-        if not match:
-            continue
-        node_id, reason = match.group(1), (match.group(2) or "FAILED").strip()
-        excerpt = tuple(item for item in (line.text, summary_line, *errors[:1]) if item)
-        groups.append(FailureGroup(f"pytest:{node_id}", "pytest", f"{node_id} - {reason}", (job.name,), (job.job_id,), job.failed_step, excerpt))
+        if match := _PYTEST_FAIL_RE.match(line.text):
+            node_id, reason = match.group(1), (match.group(2) or "FAILED").strip()
+            excerpt = tuple(item for item in (line.text, summary_line, *errors[:1]) if item)
+            groups.append(FailureGroup(f"pytest:{node_id}", "pytest", f"{node_id} - {reason}", (job.name,), (job.job_id,), job.failed_step, excerpt))
     return groups
 
 
@@ -462,18 +457,23 @@ def _resolve_run(repo: str, gh: GhTransport, *, run_id: str | None, failed_only:
     raise InspectError("no matching workflow run found", exit_code=1)
 
 
+def _parse_job(raw: Mapping[str, Any]) -> JobSummary:
+    """Convert a GitHub Actions API job dictionary into a frozen JobSummary."""
+    steps = tuple(parse_step_info(item) for item in raw.get("steps", []))
+    failed = next((s.name for s in steps if s.conclusion == "failure"), None)
+    start, end = _parse_iso_utc(raw.get("started_at")), _parse_iso_utc(raw.get("completed_at"))
+    dur = (secs if (secs := int((end - start).total_seconds())) >= 0 else None) if start and end else None
+    return JobSummary(int(raw["id"]), str(raw.get("name", "")), str(raw.get("status", "")), str(raw.get("conclusion") or ""), dur, failed, steps)
+
+
 def _fetch_jobs(repo: str, run_id: int, gh: GhTransport) -> list[JobSummary]:
     """Fetch all paginated jobs for a workflow run."""
-    jobs, page = [], 1
+    jobs: list[JobSummary] = []
+    page = 1
     while True:
         data = _gh_api_json(gh, f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100&page={page}")
         batch = data.get("jobs", [])
-        for raw in batch:
-            steps = tuple(parse_step_info(item) for item in raw.get("steps", []))
-            failed = next((s.name for s in steps if s.conclusion == "failure"), None)
-            start, end = _parse_iso_utc(raw.get("started_at")), _parse_iso_utc(raw.get("completed_at"))
-            dur = int((end - start).total_seconds()) if start and end else None
-            jobs.append(JobSummary(int(raw["id"]), str(raw.get("name", "")), str(raw.get("status", "")), str(raw.get("conclusion") or ""), dur, failed, steps))
+        jobs.extend(_parse_job(raw) for raw in batch)
         if not batch or len(jobs) >= int(data.get("total_count", len(jobs))):
             return jobs
         page += 1
