@@ -39,15 +39,16 @@ def _create_symlink_loop_target() -> str:
 
 
 def _write_confined_workspace() -> str:
-    """Populate a confined workspace with nested files and internal relative symlinks."""
+    """Populate a confined workspace with nested files and internal symlinks."""
     Path("nested").mkdir(parents=True, exist_ok=True)
     Path("nested/out.txt").write_text("confined-nested", encoding="utf-8")
     Path("a/b").mkdir(parents=True, exist_ok=True)
     Path("a/c.txt").write_text("confined-parent-norm", encoding="utf-8")
     Path("target.txt").write_text("internal-link-payload", encoding="utf-8")
     Path("alias.txt").symlink_to("target.txt")
+    Path("abs_alias.txt").symlink_to(Path("target.txt").resolve())
     Path("sub").mkdir(parents=True, exist_ok=True)
-    Path("sub/back.txt").symlink_to("../target.txt")
+    Path("sub/back.txt").symlink_to(Path("..") / "target.txt")
     if os.name != "nt":
         Path("foo:bar.txt").write_text("colon-ok", encoding="utf-8")
     return "ok"
@@ -409,6 +410,7 @@ def test_post_fs_allows_confined_paths_and_internal_symlinks(tmp_path: Path) -> 
     (ref_dir / "a" / "c.txt").write_text("confined-parent-norm", encoding="utf-8")
     (ref_dir / "target.txt").write_text("internal-link-payload", encoding="utf-8")
     (ref_dir / "alias.txt").write_text("internal-link-payload", encoding="utf-8")
+    (ref_dir / "abs_alias.txt").write_text("internal-link-payload", encoding="utf-8")
     (ref_dir / "sub").mkdir()
     (ref_dir / "sub" / "back.txt").write_text("internal-link-payload", encoding="utf-8")
     if os.name != "nt":
@@ -419,6 +421,7 @@ def test_post_fs_allows_confined_paths_and_internal_symlinks(tmp_path: Path) -> 
         "nested/out.txt": str(ref_dir / "nested" / "out.txt"),
         "a/b/../c.txt": str(ref_dir / "a" / "c.txt"),
         "alias.txt": _is_symlink_predicate,
+        "abs_alias.txt": str(ref_dir / "target.txt"),
         "sub/back.txt": str(ref_dir / "target.txt"),
     }
     if os.name != "nt":
