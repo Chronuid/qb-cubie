@@ -117,12 +117,37 @@ Redundante Zustandshaltung zwischen dem statischen Planungsdokument (`RUN-*.md`)
 
 ---
 
+### [BUG-015] Arena-Hydration (`hydration.py`) normalisiert unter Windows keine `\\?\`-/`\\?\UNC\`-Extended-Length-Präfixe nach `readlink()` / `resolve()`
+
+- **Status:** Offen
+- **Schweregrad:** Niedrig
+- **Bereich:** `src/qb_cubie/core/arenas/hydration.py` (`_Hydrator._follow`, `_Hydrator._absolute_link`, `_Hydrator._junction`)
+- **Umgebung / Version:** `v0.1.6` / Commit `8cd1ba0c`, Python `3.13` / `3.14`, Windows (NTFS)
+
+**Ist-Verhalten:**  
+In `src/qb_cubie/core/arenas/hydration.py` vergleicht `_Hydrator._follow()` (Zeile `117`, `link = candidate.readlink()`) bzw. `_Hydrator._absolute_link()` (Zeilen `126`–`129`) das gelesene Symlink-Ziel direkt per `link.is_relative_to(self.root)`. Analog vergleicht `_Hydrator._junction()` (Zeilen `131`–`134`) das Ergebnis von `candidate.resolve()` über `self._confined()` direkt gegen `self.root`. Liefert Windows (NTFS) bei `readlink()` oder `resolve()` einen Extended-Length-Pfad (`\\?\C:\...` oder `\\?\UNC\...`), während `self.root` ohne `\\?\`-Präfix vorliegt (oder umgekehrt), unterscheiden sich die Laufwerks-/Anchor-Bestandteile; `is_relative_to(self.root)` liefert fälschlich `False`, und die Hydration lehnt einen legitimen absoluten internen Symlink bzw. eine interne Junction mit `ValueError: Invalid pre.fs destination ...: symlink escapes workspace` (bzw. `junction escapes workspace`) ab.
+
+**Soll-Verhalten:**  
+`_Hydrator._follow()` / `_Hydrator._absolute_link()` und `_Hydrator._junction()` normalisieren Windows-Extended-Length-Präfixe (`\\?\` und `\\?\UNC\`) symmetrisch auf beiden Vergleichsseiten (`link`/`current` und `self.root`), **ausschließlich** wenn der bereinigte Pfad weiterhin `is_absolute() == True` ist (sodass Pfade wie `\\?\Volume{...}\...` oder `\\?\relative\...` ihren `anchor` behalten und weiter als Escape abgelehnt werden).
+
+**Reproduktion:**  
+1. Unter Windows (NTFS) einen absoluten internen Symlink (oder eine interne Junction) im `pre.fs`-Quellbaum anlegen, bei dem `Path.readlink()` bzw. `Path.resolve()` ein `\\?\`-/`\\?\UNC\`-Präfix zurückgibt, während `self.root` ohne Präfix (oder asymmetrisch mit Präfix) vorliegt.
+2. Arena-Hydration über `_Hydrator` ausführen; Ergebnis: `ValueError: Invalid pre.fs destination ...: symlink escapes workspace`.
+
+**Workaround:**  
+In `pre.fs`-Fixtures unter Windows relative interne Symlinks statt absoluter Symlinks verwenden.
+
+**Hinweise / Ursache:**  
+Latenter Querverweis-Befund aus `RUN-004-2` (bewusst außerhalb des `EBT`-`post.fs`-Scopes belassen). Das identische Windows-`\\?\`-Problem wurde für `EBT` `post.fs`-Confinement in Commit `8cd1ba0c` (`src/qb_cubie/core/_ebt_evaluation.py`) über den `is_absolute()`-gesicherten Helper `_strip_extended_length_prefix()` behoben; dasselbe Muster lässt sich gezielt auf `src/qb_cubie/core/arenas/hydration.py` übertragen.
+
+---
+
 ## Bekannte Einschränkungen / Plattform-Spezifika
 
 Die folgenden Rahmenbedingungen sind dokumentiertes Verhalten (keine unerwarteten Bugs), aber für den produktiven Einsatz zu beachten:
 
 - **Keine OS-Sicherheitsgrenze in Core-Arenen:** `TempFS` und `PyVenv` laufen mit Benutzerrechten des Hosts und eignen sich nur für vertrauenswürdigen Code (siehe [Arena-Management](./docs/core/GUIDE_Arena-Management.md)).
-- **Plattformabdeckung & unterstützte Venv-Launcher (Linux Tier 1 aktiv; macOS & Windows CI-grün unter Vorbehalt):** Die vollständige Testsuite (`Wheel` + `Repository`) ist in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) für Linux (`ubuntu-24.04`), macOS (`macos-15`) und Windows (`windows-2022`) aktiviert und grün (`Python 3.13` & `3.14`), inkl. Multi-Platform-Mypy (`linux`/`darwin`/`win32`) und LF-invarianter Benchmark-Templates; reine Dokumentations-Commits routet der vorgeschaltete Job `changes` ([`scripts/classify_ci_changes.py`](./scripts/classify_ci_changes.py)) direkt auf den schlanken Job `docs` (`Documentation Gates` auf `ubuntu-24.04`, Python `3.13`). Der Support für `macos-15` (eigenständiger Test mangels macOS-System nicht möglich) und `windows-2022` (eigenständiger Praxistest durch den Projektverantwortlichen steht noch aus) steht jedoch jeweils unter Vorbehalt (siehe [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md)). In `PyVenv` werden neben POSIX-Shebangs/-Trampolinen (inkl. CRLF) auch Windows-`python.exe`/`pythonw.exe`-Text-Shebangs, verifizierte `uv`-PE-Ressourcen-Trampolines und `distlib`/`pip`-Wrapper kontrolliert auf den Klon angepasst; beliebige sonstige native `.exe`-Binaries sowie unbekannte `#!`-Skripte bleiben bewusst mit `RuntimeError` ausgeschlossen. Intrinsische OS-Checks (`/proc`-Watchdog auf Linux, `SIGKILL`-Crash-Check auf POSIX, nativer `cowsay.exe`-Test auf Windows) laufen plattformbezogen (siehe [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md)).
+- **Plattformabdeckung & unterstützte Venv-Launcher (Linux Tier 1 aktiv; macOS CI-grün unter Vorbehalt; Windows CI-Bestätigung nach lokalem Fix ausstehend):** Die vollständige Testsuite (`Wheel` + `Repository`) ist in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) für Linux (`ubuntu-24.04`), macOS (`macos-15`) und Windows (`windows-2022`) aktiviert (`Python 3.13` & `3.14`), inkl. Multi-Platform-Mypy (`linux`/`darwin`/`win32`) und LF-invarianter Benchmark-Templates; reine Dokumentations-Commits routet der vorgeschaltete Job `changes` ([`scripts/classify_ci_changes.py`](./scripts/classify_ci_changes.py)) direkt auf den schlanken Job `docs` (`Documentation Gates` auf `ubuntu-24.04`, Python `3.13`). Im letzten verifizierten CI-Lauf (Run `48002644099` / `af02610b` / `v0.1.6`) waren `ubuntu-24.04`, `macos-15` sowie alle `6` `Wheel`-Jobs (inkl. `windows-2022`) grün, während `Repository / windows-2022` in Step `7` zwei Regressionen meldete (Step `8` `slow` geskippt); beide Regressionen wurden lokal unter Linux behoben (`cc288ccc`, `8cd1ba0c`), die finale `windows-2022`-CI-Bestätigung steht bis zum Maintainer-Push aus. Der Support für `macos-15` (eigenständiger Test mangels macOS-System nicht möglich) und `windows-2022` (eigenständiger Praxistest durch den Projektverantwortlichen steht noch aus) steht zudem jeweils unter Vorbehalt (siehe [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md)). In `PyVenv` werden neben POSIX-Shebangs/-Trampolinen (inkl. CRLF) auch Windows-`python.exe`/`pythonw.exe`-Text-Shebangs, verifizierte `uv`-PE-Ressourcen-Trampolines und `distlib`/`pip`-Wrapper kontrolliert auf den Klon angepasst; beliebige sonstige native `.exe`-Binaries sowie unbekannte `#!`-Skripte bleiben bewusst mit `RuntimeError` ausgeschlossen. Intrinsische OS-Checks (`/proc`-Watchdog auf Linux, `SIGKILL`-Crash-Check auf POSIX, nativer `cowsay.exe`-Test auf Windows) laufen plattformbezogen (siehe [CI_PLATFORM_STATUS.md](CI_PLATFORM_STATUS.md)).
 - **Prädikate und externe Daten:** Erwartungsobjekte müssen tief kopierbar sein. Funktionen behalten Referenzen auf Closures, globale Variablen und externe Ressourcen; deren Zustand wird nicht eingefroren. Historische Traces archivieren keine Dateiinhalte.
 - **PyVenv-Importhilfen (`decontams`):** `decontams` ersetzt nur ausdrücklich gewählte Module. Ohne installiertes `pytest` unterstützt eine begrenzte Importhilfe dessen Testdeklarationen; Laufzeitaufrufe benötigen die echte Bibliothek.
 - **Grafischer Reviewer (`tkinter`):** Nur der Start der GUI benötigt `tkinter` und eine grafische Umgebung. Paketimport, EBT und Headless-RBT funktionieren ohne Tk.
