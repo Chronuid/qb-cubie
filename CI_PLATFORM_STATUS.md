@@ -40,22 +40,87 @@ Dieses Dokument erfasst den aktuellen Plattformsupport in der Continuous Integra
 
 ## 2. Agentische CI-Log-Einsicht (`scripts/inspect_ci.py`)
 
-Für die lokale und agentische Triage von GitHub-Actions-Läufen steht das reine Stdlib-Skript [`scripts/inspect_ci.py`](scripts/inspect_ci.py) bereit. Es nutzt ausschließlich `gh api` (insbesondere `repos/{owner}/{repo}/actions/jobs/{job_id}/logs`) und umgeht damit den `gh run view --log`-Defekt in `gh 2.45.0` (stilles Exit `0` bei `0` Bytes Ausgabe durch das flache Job-Log-ZIP-Layout von GitHub Actions). Rohlogs werden standardmäßig normalisiert (UTF-8-BOM, `CRLF`, ANSI und Timestamps entfernt), über Matrix-Jobs hinweg dedupliziert und strikt auf ein Ausgabe-Budget (`--max-lines 120`, `--max-chars 16000`) begrenzt.
+Für die lokale und agentische Triage von GitHub-Actions-Läufen steht das direkt ausführbare Stdlib-Skript [`scripts/inspect_ci.py`](scripts/inspect_ci.py) bereit. Es nutzt ausschließlich `gh api` (insbesondere `repos/{owner}/{repo}/actions/jobs/{job_id}/logs`) und umgeht damit den `gh run view --log`-Defekt in `gh 2.45.0` (stilles Exit `0` bei `0` Bytes Ausgabe durch das flache Job-Log-ZIP-Layout von GitHub Actions). Rohlogs werden standardmäßig normalisiert (UTF-8-BOM, `CRLF`, ANSI und Timestamps entfernt), über Matrix-Jobs hinweg dedupliziert und strikt auf ein Ausgabe-Budget (`--max-lines 120`, `--max-chars 16000`) begrenzt.
+
+Alle Standard-Aufrufe funktionieren ohne Pflicht-Flags auf Basis von Defaults (`latest run` bzw. neuester fehlgeschlagener Run); jedes Flag dient ausschließlich der optionalen Verfeinerung.
+
+### Standard-Aufrufe (ohne Pflicht-Flags)
+
+Direktaufruf (Default: `summary` auf dem neuesten Run):
 
 ```bash
-# Letzte Workflow-Runs auflisten
-.venv/bin/python scripts/inspect_ci.py runs --limit 5
-
-# Kompakte Job-Matrix eines Runs (Default: neuester Run; optional --failed-run)
-.venv/bin/python scripts/inspect_ci.py summary --run <RUN_ID>
-
-# Dedupliziertes Fehler-Digest der fehlgeschlagenen Jobs (Default: neuester fehlgeschlagener Run)
-.venv/bin/python scripts/inspect_ci.py failures --run <RUN_ID>
-.venv/bin/python scripts/inspect_ci.py failures --run <RUN_ID> --format json --no-dedup
-
-# Gezielter Einzeljob-Drill-Down per Job-ID oder Namens-Substring
-.venv/bin/python scripts/inspect_ci.py log --run <RUN_ID> --job "windows-2022 / Python 3.14" --step 7 --grep "FAILED " --context 2
+./scripts/inspect_ci.py
 ```
+
+Aufruf über das Projekt-`.venv` (identischer Default `summary` auf dem neuesten Run):
+
+```bash
+.venv/bin/python scripts/inspect_ci.py
+```
+
+Letzte `10` Workflow-Runs auflisten (`runs`):
+
+```bash
+./scripts/inspect_ci.py runs
+```
+
+Kompakte Job-Matrix des neuesten Runs anzeigen (`summary`):
+
+```bash
+./scripts/inspect_ci.py summary
+```
+
+Dedupliziertes Fehler-Digest des neuesten fehlgeschlagenen Runs (`failures`):
+
+```bash
+./scripts/inspect_ci.py failures
+```
+
+Log des ersten fehlgeschlagenen Jobs im neuesten Run (Fallback: erster Job bei grünem Run):
+
+```bash
+./scripts/inspect_ci.py log
+```
+
+### Optionale Verfeinerungs-Beispiele
+
+Maschinenlesbare JSON-Ausgabe direkt über den Default-Einstieg:
+
+```bash
+./scripts/inspect_ci.py --format json
+```
+
+Job-Matrix des neuesten fehlgeschlagenen Runs über `--failed-run`:
+
+```bash
+./scripts/inspect_ci.py --failed-run
+```
+
+Fehler-Digest als JSON ohne Matrix-Deduplizierung:
+
+```bash
+./scripts/inspect_ci.py failures --format json --no-dedup
+```
+
+Gezielter Einzeljob-Drill-Down mit eindeutigem Matrix-Namen, Step-Slicing und Regex-Kontext:
+
+```bash
+./scripts/inspect_ci.py log --failed-run --job "Repository / windows-2022 / Python 3.14" --step 7 --grep "FAILED " --context 2
+```
+
+### Wichtige optionale Flags (Auszug)
+
+| Flag | Gilt für | Zweck |
+| :--- | :--- | :--- |
+| `--run <id>` | `summary`, `failures`, `log` | Gezielten Workflow-Run statt `latest run` auswählen |
+| `--failed-run` | Default/`summary`, `log` | Neuesten fehlgeschlagenen Run statt `latest run` wählen |
+| `--job <id\|substring>` | `failures`, `log` | Job per numerischer ID (bei `log --step` direkt über `actions/jobs/{id}`) oder eindeutigem Substring wählen |
+| `--step <nr\|name>` | `log` | Log auf einen einzelnen Step per Nummer oder Namens-Substring eingrenzen |
+| `--grep <regex>` / `--context <n>` | `log` | Trefferzeilen per Regex inkl. `n` Kontextzeilen filtern |
+| `--tail <n>` / `--head <n>` / `--lines <A:B>` | `log` | Log-Ausgabe auf End-, Anfangs- oder Zeilenbereich begrenzen |
+| `--no-dedup` | `failures` | Matrix-übergreifende Fehler-Deduplizierung deaktivieren |
+| `--format json` | Alle Befehle | Deterministisches JSON-Objekt statt Text ausgeben |
+| `--max-lines <n>` / `--max-chars <n>` | Alle Befehle | Ausgabe-Budget anpassen (Defaults: `120` Zeilen, `16000` Zeichen) |
 
 <!-- qb:frame id="CUBIE_DOC_FRAME_1" zone="foot" -->
 
