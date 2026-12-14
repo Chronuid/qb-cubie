@@ -92,6 +92,31 @@ In `src/qb_cubie/core/service_core/markdown.py` nutzt `DirectiveSpanScanner.__in
 
 ---
 
+### [BUG-014] Redundante `Status`-Spalte in `RUN`-Orchestrierungs-Fahrplänen veraltet gegenüber `WORKSPACE-*/STATUS.md`
+
+- **Status:** Offen
+- **Schweregrad:** Niedrig
+- **Bereich:** `docs/misc/runs/RUN-001.md` (§4 Orchestrierungs-Fahrplan) / `docs/dev/DEV-GUIDE_Run-Documents.md`
+- **Umgebung / Version:** `v0.1.6`, Doku-Prozess (`RUN`-Dokumente)
+
+**Ist-Verhalten:**  
+In [`docs/misc/runs/RUN-001.md`](./docs/misc/runs/RUN-001.md) führt Abschnitt `4. Orchestrierungs-Fahrplan (Serie docs/misc/runs/WORKSPACE-001/)` in der Planungs-Tabelle eine eigene Spalte `Status` (`Bereit (Next)`, `Wartend`), die beim Abarbeiten der Serie nicht aktualisiert wurde, da der Live-Fortschritt stattdessen in `docs/misc/runs/WORKSPACE-001/STATUS.md` gepflegt wird. Dadurch zeigt das `RUN`-Dokument einen veralteten, irreführenden Zustand.
+
+**Soll-Verhalten:**  
+Planungs-Tabellen in `RUN`-Orchestrierungs-Fahrplänen sollten künftig **keine** eigene `Status`-Spalte enthalten, sondern stattdessen explizit auf die `STATUS.md` im zugehörigen Workspace (z. B. `docs/misc/runs/WORKSPACE-001/STATUS.md`) als Single Source of Truth verweisen.
+
+**Reproduktion:**  
+1. [`docs/misc/runs/RUN-001.md`](./docs/misc/runs/RUN-001.md) (Abschnitt `4. Orchestrierungs-Fahrplan`) öffnen.
+2. Die Spalte `Status` in der Tabelle mit dem tatsächlichen Stand der Serie in `WORKSPACE-001/STATUS.md` vergleichen.
+
+**Workaround:**  
+Für den aktuellen Ausführungsstand ausschließlich `STATUS.md` im jeweiligen Workspace konsultieren und die `Status`-Spalte in `RUN-001.md` ignorieren.
+
+**Hinweise / Ursache:**  
+Redundante Zustandshaltung zwischen dem statischen Planungsdokument (`RUN-*.md`) und dem dynamischen Ausführungsprotokoll (`WORKSPACE-*/STATUS.md`). Künftige `RUN`-Dokumente bzw. [`DEV-GUIDE_Run-Documents.md`](./docs/dev/DEV-GUIDE_Run-Documents.md) sollten diese Trennung verbindlich vorsehen.
+
+---
+
 ## Bekannte Einschränkungen / Plattform-Spezifika
 
 Die folgenden Rahmenbedingungen sind dokumentiertes Verhalten (keine unerwarteten Bugs), aber für den produktiven Einsatz zu beachten:
